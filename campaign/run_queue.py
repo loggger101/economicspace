@@ -34,9 +34,9 @@ RUN_CELL = os.path.join(CAMP, "run_cell.py")
 # the 2026-09 campaign was queued, no cell had ever been run at either, and a
 # campaign measured in days should learn its unknowns early.  That campaign
 # measured them (MEASURED_DEST_SECONDS), so the order is kept for continuity,
-# not need.  `gto` joins this list only once a cell is measured.
+# not need.  `gto` joined last, once the 2026-11/12 campaign measured it.
 DESTS = ["cislunar", "lunar_surface", "geo", "mars_orbit",
-         "leo", "mars_surface", "earth_surface"]
+         "leo", "mars_surface", "earth_surface", "gto"]
 CELLS = [("raw", "off"), ("raw", "on"), ("benef", "off"), ("benef", "on")]
 
 QUEUE = [(d, o, s) for d in DESTS for (o, s) in CELLS]

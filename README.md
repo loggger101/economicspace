@@ -301,7 +301,7 @@ semantics, so `./run.sh quick leo` does what `run.bat quick leo` does:
 ./run.sh quick     400-row sample, all four stages
 ./run.sh rerun     Stage 4 only, against the catalogs already on disk
 ./run.sh standard  20,000-row sample, Stage 4 only
-./run.sh full      THE PIPELINE DEFAULTS (3.2 h at cislunar, 6.1 h at earth_surface)
+./run.sh full      THE PIPELINE DEFAULTS (9.0 h at cislunar, 12.3 h at earth_surface)
 ./run.sh verify    verify_stage1.py, then verify.py against the newest baseline
 ./run.sh campaign  the resumable measurement queue
 ./run.sh ui        the dashboard, in the foreground, reachable over the network
@@ -342,7 +342,7 @@ run.bat ui         open the dashboard (hands off to _START HERE.vbs, then
 run.bat quick      400-row sample, all four stages
 run.bat rerun      Stage 4 only, against the catalogs already on disk
 run.bat standard   20,000-row sample, Stage 4 only
-run.bat full       THE PIPELINE DEFAULTS (3.2 h at cislunar, 6.1 h at earth_surface)
+run.bat full       THE PIPELINE DEFAULTS (9.0 h at cislunar, 12.3 h at earth_surface)
 run.bat verify     verify_stage1.py, then verify.py against the baseline
 run.bat help       run_pipeline.py --help
 ```
@@ -532,8 +532,8 @@ full `master.py` at least once, or run stages 1-3 individually first.
 
 ### What a first run costs
 
-> ⚠️  **The catalog is ~1.57 M asteroids**, and a default end-to-end run is
-> not a coffee break; budget an afternoon, and cap Stage 4's rows for anything
+> ⚠️  **The catalog is ~1.58 M asteroids**, and a default end-to-end run is
+> not a coffee break; budget a working day, and cap Stage 4's rows for anything
 > interactive.
 
 - **Stage 1** downloads the pinned catalog release once: a **~320 MB** gzip
@@ -545,52 +545,52 @@ full `master.py` at least once, or run stages 1-3 individually first.
   A re-run at the same pin downloads nothing and takes ~30 s, the checksum and
   the CSV read.
 - **Stage 4 is the long pole by far**, because `eval_row_cap` defaults to `0`
-  (evaluate everything), "everything" is 1.55 M rows, and both beneficiation
-  and the programme search are on by default. The twenty-eight measured cells
-  are tabulated below: at cislunar the default cell is **2.7 h**, and the other six
-  destinations span **0.73-2.95×** that, `lunar_surface` being the one that
-  runs FASTER rather than slower. Set `eval_row_cap` for anything
+  (evaluate everything), "everything" is 1.58 M rows, and both beneficiation
+  and the programme search are on by default. The thirty-two measured cells
+  are tabulated below: at cislunar the default cell is **9.0 h**, and the other
+  seven destinations span **0.71-3.06×** that, `lunar_surface` being the one
+  that runs FASTER rather than slower. Set `eval_row_cap` for anything
   interactive: as of calc v1.13.0 a capped run is an evenly-spaced sample of
   the whole belt rather than the innermost N bodies, so it is actually
   representative.
-
-  ⚠️  **Those wall clocks, and the run banners derived from them, predate
-  spacecost `v0.4.0`'s 48-vehicle grid** (1,008 vehicle x propellant
-  combinations per asteroid against 357). Measured whole on it, the default
-  cislunar cell took **16,862 s on `v0.4.0`** (2026-09-24) and **12,062 s on
-  master v1.40.0** (2026-09-30), so budget a default cislunar run at
-  **3.5-5 h**. See
-  [the v1.40.0 default cell](versions.md#the-full-catalog-default-cell-at-this-release-2026-09-30),
-  and never budget from a slice of one run
-  ([the sampling rule](CLAUDE.md#reading-a-result-without-fooling-yourself)).
 - **The catalog's size is not a dial here any more.** Which bodies exist, which
   surveys contributed and whether diameters are derived from H are decided
   when a catalog release is built, in the AsteroidCatalog repository. To study
   a subset -- measured diameters only, km-class bodies -- filter the catalog
   (`derived_diameter_is_estimate`, `diameter_km`) rather than rebuilding it.
 
-⚠️  **The search costs runtime: beneficiation is 5.24× the raw path.** Full
-1,555,667-row catalog, six physical cores / 12 workers, calc v1.21.2, measured
-2026-09-11/13, the complete wall clock for all twenty-eight cells:
+⚠️  **The search costs runtime: beneficiation is 7.92× the raw path at
+cislunar** (searched cells; 7.10-12.06× across destinations), while the
+programme search costs 0.98-1.30× (1.03× on raw ore at cislunar). Full catalog (`data-2026-11-13`, 1,580,321
+rows evaluated), six physical cores / 12 workers, calc v1.48.0 at master
+v1.87.1 with Stage 4 in Rust, measured 2026-11-23 to 2026-12-05, the wall clock
+of every cell:
 
 | destination | raw, N = 1 | raw, searched | benef, N = 1 | **benef + searched** |
 |---|---|---|---|---|
-| `cislunar` | 947 s | 2,888 s | 4,967 s | **9,878 s** |
-| `lunar_surface` | 633 s | 1,160 s | 3,021 s | 7,253 s |
-| `geo` | 1,221 s | 2,558 s | 7,382 s | 19,902 s |
-| `mars_orbit` | 2,065 s | 4,399 s | 13,135 s | 29,174 s |
-| `leo` | 1,426 s | 2,583 s | 8,558 s | 23,335 s† |
-| `mars_surface` | 1,799 s | 3,982 s | 12,113 s | 25,270 s |
-| `earth_surface` | 1,747 s | 3,386 s | 11,000 s | 21,860 s |
+| `cislunar` | 3,978 s | 4,113 s | 30,754 s | **32,574 s** |
+| `lunar_surface` | 3,195 s | 3,273 s | 20,992 s | 23,230 s |
+| `earth_surface` | 5,320 s | 5,404 s | 36,373 s | 44,390 s |
+| `geo` | 6,499 s | 6,765 s | 47,342 s | 51,605 s |
+| `leo` | 6,158 s | 6,216 s | 49,044 s | 54,973 s |
+| `mars_surface` | 6,437 s | 7,025 s | 45,484 s | 59,043 s |
+| `gto` | 7,832 s | 8,453 s | 69,511 s | 81,699 s |
+| `mars_orbit` | 8,447 s | 8,267 s | 93,003 s | 99,701 s |
 
-The whole twenty-eight-cell matrix is **63.2 hours**. Tune with
+The whole thirty-two-cell matrix is **260.3 hours**. Tune with
 `.calc.concentration_search_steps`, and cap `.calc.eval_row_cap` for anything
-interactive.
+interactive. Each cell's record (wall clock, winner, median, archive sha256)
+is committed in
+[`campaign/logs/run10_2x2_calc-1.48.0.progress.json`](campaign/logs/run10_2x2_calc-1.48.0.progress.json),
+and the campaign is written up in
+[master v1.88.0](versions.md#master-v1880).
 
-† `campaign/results.csv` records 27,817 s for that cell, which is a true wall
-clock and not a comparable one: the campaign was suspended 5.7 h into it and
-`run_cell.py` times with a wall clock, so a 74.7 min pause is inside the
-measurement. The ledger is deliberately not corrected; see
+On a host without the Rust extensions Stage 4 runs in Python. Three of these
+cells (`geo` raw at both settings, and beneficiated at N = 1) were also run in
+Python at the same release and give byte-identical archives; Python took
+**1.95×, 2.01× and 3.31×** as long, in a separate session at below-normal
+priority, so read those as what a Python host should expect rather than as a
+clean speed-up. The 2026-09 matrix (calc v1.21.2, Python) is in
 [the 28-cell campaign](versions.md#the-28-cell-campaign-2026-09).
 
 ⚠️  **A wall clock is true only of the release and catalog it names.**
@@ -1094,86 +1094,88 @@ question downstream.
 
 ### What a configure-nothing run answers today
 
-**4.8379x, and still zero viable missions.** The default cell (`cislunar`,
+**4.9024x, and still zero viable missions.** The default cell (`cislunar`,
 concentrate, programme search on) was run over every row of
-`data-2026-09-29c` on master v1.40.0 (calc 1.26.0, spacecost `v0.5.0`,
-mineral_value 1.12.0) on 2026-09-30, 12 workers, 12,062 s of Stage 4:
+`data-2026-11-13` on master v1.87.1 (calc 1.48.0, spacecost `v0.19.0`,
+spacevalue `v0.8.7`, `prices-2026-11-20`) on 2026-12-04/05, 12 workers, Stage 4
+in Rust, 32,574 s:
 
 | | |
 |---|---|
-| best case | **2018 DT (M), 4.8379x**: New Glenn on krypton Hall thrusters, one ship flying 3 campaigns of 103,701 kg, concentrated 2.11x |
-| next | 2021 CX5 (D) 4.9899x, 2010 CE55 (X) 5.0547x, 2015 DS (X) 5.0585x, 2005 QP87 (X) 5.0936x |
-| evaluable bodies | 604,422 of 1,568,878 |
-| median body | 20.9073x |
+| best case | **2018 DT (M), 4.9024x**: New Glenn on iodine Hall thrusters, one ship flying 3 missions, concentrated 1.95x |
+| next | 2021 CX5 (D) 5.0065x, 2016 GS2 (D) 5.1128x, 2010 CE55 (X) 5.1636x, 2005 QP87 (X) 5.1643x |
+| evaluable bodies | 795,944 of 1,580,321 |
+| median body | 31.7599x |
 
-🚨  **THE BEST CASE IMPROVED AND THE MEDIAN BODY GOT WORSE**, against the
-last full default cell (5.1275x on spacecost `v0.4.0`, 2026-09-24): the winner
-by 5.6%, the median of 603,366 paired bodies by **19.3% the other way**. Taken
-apart on a sample, the worsening is almost entirely the **catalog**: its 1.5.0
-correction cut S-complex metal to 0.06 and V to 0.01, which costs the median
-body a third, and the mineral phases and the refinery give back about an
-eighth. 2018 DT's own composition did not change; its hold is worth 29% more
-a kilogram sold as minerals. The decomposition, the population and the
-invariants are in
-[the v1.40.0 default cell](versions.md#the-full-catalog-default-cell-at-this-release-2026-09-30).
+🚨  **THE WINNER DID NOT MOVE AND THE POPULATION DID**, against the last full
+default cell (calc 1.46.0, 2026-11-14): 2018 DT is 4.9027x there and 4.9024x
+here, while **601,713 of the 1,397,657 bodies that closed at 1.46.0 no longer
+close**, and the 795,944 that still do are worse by a paired median of
+**1.59x**. The release that removes bodies is calc 1.47.0, whose electric stage
+flies home instead of being left behind uncounted (its sample kept 57 of 106
+rows, at a median 2.05x); calc 1.48.0's cheaper dig moved a median 0.98x. The
+paired comparison at every destination is in
+[master v1.88.0](versions.md#master-v1880).
 
-#### Every destination at this release: Mars surface is now the best case
+#### Every destination at this release: Mars surface is still the best case
 
-The six other destinations' default cells were run on the same inputs on
-2026-10-01/03, so the seven together are the answer to "where is it best to
-deliver" as of those runs, and no full cell has been run since. "What has moved
-since" below supersedes three rows (`cislunar`, `earth_surface` and
-`lunar_surface`) and moves every in-space winner by 0.55% to 5.04%. `gto`, added
-at master v1.54.0, has no cell here and has never been run on the full catalog,
-so it is not ranked:
+All thirty-two cells (eight destinations, both ore states, both programme
+settings) were run on the same inputs from 2026-11-23 to 2026-12-05, so the
+table below is the answer to "where is it best to deliver" at this release. The
+default cell:
 
 | destination | cost / revenue | winner | median body |
 |---|---|---|---|
-| **`mars_surface`** | **1.0914x** | 2015 DS (X), Falcon Heavy (expendable) on iodine, aerocaptured, 2 missions | **2.0246x** |
-| `lunar_surface` | 2.9353x‡ | 2005 QP87 (X), Falcon Heavy (expendable) on iodine | 8.2537x |
-| `mars_orbit` | 4.5908x | 350751 (B), New Glenn on iodine | 13.9410x |
-| `cislunar` | 4.8379x | 2018 DT (M), above | 20.9073x |
-| `geo` | 6.8572x | 2016 GS2 (D), New Glenn on iodine | 92.9549x |
-| `leo` | 17.0106x | 2005 QP87 (X), Falcon Heavy (expendable) on iodine | 60.4780x |
-| `earth_surface` | 6,154.06x† | 2018 DT (M), Falcon Heavy (expendable) on iodine | 24,301.21x |
+| **`mars_surface`** | **1.2117x** | 2005 QP87 (X), New Glenn on iodine, 3 missions, concentrated 5.10x | **2.7913x** |
+| `lunar_surface` | 2.7873x | 2018 DT (M), Falcon Heavy (expendable) on iodine, 3 missions | 19.8774x |
+| `mars_orbit` | 4.6076x | 350751 (B), New Glenn on iodine, 12 missions by 4 ships | 16.3661x |
+| `cislunar` | 4.9024x | 2018 DT (M), above | 31.7599x |
+| `geo` | 6.9883x | 2021 CX5 (D), New Glenn on iodine, 12 missions by 3 ships | 153.1090x |
+| `gto` | 9.4187x | 2021 CX5 (D), New Glenn on water-electric, 21 missions by 7 ships | 179.8635x |
+| `leo` | 17.4172x | 2018 DT (M), Falcon Heavy (expendable) on xenon, 21 missions by 7 ships | 93.7232x |
+| `earth_surface` | 5,482.60x† | 2014 YN (M), Falcon Heavy (expendable) on iodine, 128 missions by 64 ships | 40,448.20x |
 
-† At `max_fleet_ships` on every row, so the ladder's top rung, not an optimum.
+† At `max_fleet_ships`, so the ladder's top rung, not an optimum.
 
-‡ Re-run over the full catalog at master v1.43.0 (calc 1.27.0, mineral_value
-1.12.2) on 2026-10-06. 2018 DT's 2.9068x at v1.40.0 rested on schreibersite
-being priced at the base utility on the Moon, which made it the dearest phase
-in the hold; with that corrected 2018 DT scores 2.9996x. See
-[the full cell](versions.md#the-full-lunar_surface-cell-at-this-release).
+The best case of every cell, and how much each setting buys the median body
+(`median(1 - r)` over bodies paired by designation; `r` is the setting on over
+off):
 
-#### What has moved since, on samples
+| destination | raw, N = 1 | raw, searched | benef, N = 1 | benef + searched | beneficiation | programme search |
+|---|---|---|---|---|---|---|
+| `mars_surface` | 2.3921x | 1.9174x | 1.3576x | **1.2117x** | 79.7% | 28.6-30.2% |
+| `lunar_surface` | 5.6836x | 4.7136x | 3.1995x | **2.7873x** | 74.7-77.2% | 40.5-42.0% |
+| `mars_orbit` | 8.9090x | 6.6063x | 6.8364x | **4.6076x** | 53.3-54.2% | 37.8-38.7% |
+| `cislunar` | 8.5114x | 6.0318x | 7.1606x | **4.9024x** | 58.7-60.0% | 42.1-45.4% |
+| `geo` | 31.2351x | 18.0880x | 11.8712x | **6.9883x** | 63.1-64.0% | 40.3-41.6% |
+| `gto` | 36.7272x | 21.4913x | 17.3795x | **9.4187x** | 72.6-74.0% | 39.4-42.4% |
+| `leo` | 35.6877x | 24.0874x | 25.5358x | **17.4172x** | 59.9-61.3% | 39.8-44.2% |
+| `earth_surface` | 13,434.89x | 10,513.07x | 7,394.19x | **5,482.60x** | 91.6-92.0% | 37.5-42.3% |
 
-No full cell has been re-run since. Each release below was measured on a sample
-holding each cell's top bodies, and its release note has the detail.
+Each range is the setting's effect at the other setting's two values. Neither
+setting made any body worse, with one exception: one `gto` body is 0.015%
+worse searched than at N = 1 (versions.md has it).
 
-| release | what changed | what it did to the table above |
-|---|---|---|
-| [master v1.43.0](versions.md#master-v1430--calc-v1270) (calc 1.27.0) | a settled stack a fraction of a percent over its vehicle is re-solved with less payload instead of refused | about two bodies in five got a better mission; no best case moved. The `lunar_surface` row is this release's full cell |
-| [master v1.46.0](versions.md#master-v1460--mineral_value-v1130--transportation-v1180) (mineral_value 1.13.0) | nickel, iron, iridium, ruthenium and four more reference prices re-pinned to their sources | `earth_surface` only: **2018 DT 6,154.06x to 5,374.37x**; the other winners move under 2% |
-| [master v1.47.0](versions.md#master-v1470--calc-v1280) (calc 1.28.0) | the sizing loop backs off toward the last state that closed instead of refusing at pass 2 | evaluable bodies go from 36-56% of the catalog to about 89%; no body worse, every winner the same float. Compare paired bodies, not the medians of two evaluable sets |
-| [master v1.50.0](versions.md#master-v1500--mineral_value-v1140--transportation-v1200) (spacecost 0.8.0) | the LEO anchor rises to $2,555/kg | each in-space winner improves by 0.55% (`mars_surface`, 1.09136x to 1.08536x) to 5.04% (`leo`); `earth_surface` is 0.32% worse. A dearer launch reads as better mining, because a kilogram in space is worth the launch it avoids |
-| [master v1.51.0](versions.md#master-v1510--calc-v1290) (calc 1.29.0) | the overshoot repair stops refusing its own exact fit | 8 to 328 bodies per destination improve by a median 1-18%; the `lunar_surface` winner becomes **2014 YN, 2.86091x**; every other winner is the same float |
-| [master v1.52.0](versions.md#master-v1520--calc-v1300--mineral_value-v1150--transportation-v1210) (spacecost 0.9.0) | lunar descent re-pinned to Apollo's 2,050 m/s | `lunar_surface` only: **2014 YN 2.86091x to 2.61433x** |
-| [master v1.53.0](versions.md#master-v1530--transportation-v1220) (spacecost 0.10.0) | krypton priced at $794/kg, where it was an unsourced $300 | the `cislunar` winner, 2018 DT, moves to iodine at **4.61562x**; every other winner is the same float |
-| [master v1.55.0](versions.md#master-v1550--calc-v1320--transportation-v1230) (calc 1.32.0) | ISRU hydrolox pays for its electrolysis and liquefaction | charged, hydrolox ISRU wins no sampled row; see [What the model charges for](MODEL.md#what-the-model-charges-for) |
-| [master v1.56.0](versions.md#master-v1560--catalog-v1100) (catalog 1.10.0) | the catalog repins to `data-2026-10-21b`: PGM factors computed for the S complex, Q, K and L, and Tagish Lake's carbon for D, Z, T and P | on a 3,922-body sample, `earth_surface` S bodies better by a median 18-21% and the default best becomes 2018 RT1; the `lunar_surface` raw best becomes 2024 SE4; in space hundredths of a percent |
-
-⚠️  **Seven cells, one setting.** The raw and N = 1 cells have not been run on
-these inputs at any destination.
+⚠️  **The winners moved little since the last full cells and the populations
+moved a lot.** Against each destination's last full default cell, paired by
+body, the winner changed by -11% (`earth_surface`, better) to +11%
+(`mars_surface`, worse), while the median body is worse by 3% (`earth_surface`)
+to 185% (`lunar_surface`). Compare paired bodies, never the medians of two
+evaluable sets. The paired table is in
+[master v1.88.0](versions.md#master-v1880).
 
 #### Older full matrices
 
-The last full matrices measured older models on older inputs, and are kept in
-the history:
+The earlier full measurements tested older models on older inputs, and are kept
+in the history:
 
+- **The seven default cells of 2026-09-30 to 2026-10-03** (calc 1.26.0, with
+  `lunar_surface` re-run at calc 1.27.0), where a configure-nothing run
+  answered 4.8379x and `mars_surface` first became the best case:
+  [the v1.40.0 default cell](versions.md#the-full-catalog-default-cell-at-this-release-2026-09-30).
 - **The 28-cell matrix** (calc 1.21.2, 2026-09-11/13): every destination the
   model then had, at both ore states and both programme settings, on the full
-  catalog, 63.2 h of compute. It is the only measurement of the raw and N = 1
-  cells at every destination. Reproducing a cell takes the four calc v1.22.0
+  catalog, 63.2 h of compute. Reproducing a cell takes the four calc v1.22.0
   flags above, `model_mineral_phases`, `model_refinery` and
   `model_detailed_phases` off, and the inputs frozen under `campaign/stage2/`
   and `campaign/stage3/`. See [`campaign/FINDINGS.md`](campaign/FINDINGS.md)
@@ -1182,7 +1184,7 @@ the history:
   configure-nothing run answered 3.1822x:
   [the full-catalog cislunar 2x2](versions.md#the-full-catalog-cislunar-2x2-at-these-defaults-2026-09-16).
 
-Neither found a viable mission, and neither does anything since.
+None found a viable mission, and neither does this one.
 
 ## Version history
 

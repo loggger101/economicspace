@@ -543,8 +543,8 @@ beneficiating runs from +39.5% at `cislunar` to **+77.7%** at `earth_surface`.
 **"Can never make a mission worse" is checked, not assumed**, and it is one of
 the checks in `verify.py`: join the raw and beneficiated catalogs on
 `designation` and assert the beneficiated cost/revenue is never higher, row by
-row. On the full catalog it holds across **all twenty-eight cells with zero
-exceptions**, and the worst case is exactly 1.000000, which is beneficiation
+row. On the full catalog it holds at every destination in both full
+campaigns (2026-09, and 2026-11/12 at calc 1.48.0) **with zero exceptions**, and the worst case is exactly 1.000000, which is beneficiation
 declining and falling back on the baseline. **That is the signature to expect:
 never worse, and equal wherever it declines.** A maximum above 1.0 means the
 search is optimising something other than what gets reported.
@@ -1248,8 +1248,9 @@ Stated plainly so results aren't over-read:
   (development NRE, autonomy NRE, rig, capsule, contingency) run to
   billions, while the best bulk material is worth a few dollars per kg on
   Earth. The best case the model reaches today, `mars_surface` delivery plus
-  beneficiation plus a searched programme, comes within about 8.5% of breakeven (see
-  [every destination at this release](README.md#every-destination-at-this-release-mars-surface-is-now-the-best-case)),
+  beneficiation plus a searched programme, costs 1.21x what it earns at calc
+  1.48.0 (see
+  [every destination at this release](README.md#every-destination-at-this-release-mars-surface-is-still-the-best-case)),
   and what put it there is the delivered price of a kilogram on Mars, not the
   asteroids. There is no "don't fly" option, so the ranking is really *which
   target loses least*. **Scale does not rescue it**: market saturation sees the
