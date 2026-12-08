@@ -1029,7 +1029,9 @@ def s_composition(out):
                             prec(C["hw_rates"]["entry"], 8),
                             prec(step["hw"], 12)),
                          "the entry system this leg discards, at the TPS "
-                         "rate"))
+                         "rate" if not C["hw_rates"].get("entry_blend")
+                         else "the entry system this leg discards, at the "
+                         "TPS, capsule and expendable-stage blend"))
                 continue
             steps += [
                 ("leg %d" % i, "%s m/s on an Isp %s s stage, %s dry"

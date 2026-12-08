@@ -13,16 +13,20 @@ treatment. This file mirrors `campaign/stage3/PROVENANCE.md`.
 Every entry keeps the frozen value. None proposes a replacement. The rc-
 numbers are revision candidates in
 [General_Research](https://github.com/loggger101/General_Research); "current
-spacevalue" means spacevalue main at 0.8.2 (data contract 1.22.1), which this
-repository has not repinned to.
+spacevalue" means spacevalue main at 0.8.2 (data contract 1.22.1) when the
+entries were written; since master v1.89.0 this repository pins spacevalue
+v0.9.0 (data contract 1.23.0), whose treatments of the columns below are
+unchanged.
 
 The sets this file covers are `mineral_value-1.12.0/` (cislunar) and the
 top-level `mineral_value_catalog.mars_surface.csv` and
 `mineral_value_catalog.mars_orbit.csv` (Stage 2 1.9.0). Where the same value
 sits in the pinned price release a live cell reads
-(`asteroid_pipeline/mineral_value/prices-2026-11-20/`, lunar_surface; its prices are
-`prices-2026-11-12`'s), it
-carries the same limits.
+(`asteroid_pipeline/mineral_value/prices-2026-12-02b/`, lunar_surface since
+master v1.89.0; it re-prices the five quoted metals from the 2026-12-02 closes
+and moves every other price used in space with its delivered cost, by a few
+parts per million at the Moon and about a quarter at the Mars surface, and none
+of the columns below), it carries the same limits.
 
 Since master v1.84.0 the verification worksheet prints the entry beside any
 Stage 2 input whose row carries the value below, in a span that part 18 strips

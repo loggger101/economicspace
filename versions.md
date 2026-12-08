@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
 - [master v1.88.0](#master-v1880)
 - [master v1.87.1](#master-v1871)
 - [master v1.87.0](#master-v1870)
@@ -141,11 +142,11 @@ one that does not say is not to be used.
 
 | Stage | Module | Version | Last changed |
 |---|---|---|---|
-| 1 | `modules/catalog.py` | **1.11.0** | v1.11.0, `data-2026-11-13`: an identity read by its grammar, a sigma kept with the value it came from, an orbit taken whole from one source, NEOWISE fits pooled once, the diameter floor applied last; two columns added (`orbit_provider`, `element_epoch_timescale`); see [master v1.76.0](#master-v1760--catalog-v1110). v1.10.0, `data-2026-10-21b`: the S complex, Q, K and L carry PGM factors computed from CI bulk over their metal fraction (1.9.0), D, Z, T and P Tagish Lake's carbon (1.10.0), and Eros, Vesta and Bennu their spacecraft shape volumes; no column added. The stamp is [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog)'s data contract; since master v1.34.0 Stage 1 installs a published release of that catalog and checks the contract rather than stamping it |
-| 2 | `modules/mineral_value.py` | **1.22.1** | v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
-| 3 | `modules/transportation.py` | **1.28.0** | v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
-| 4 | `modules/calc.py` | **1.48.0** | v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.88.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| 1 | `modules/catalog.py` | **1.13.0** | v1.13.0, `data-2026-12-03`: AKARI AcuA and Gaia DR4 as fifth and sixth sources, 23,904 bodies typed from a Gaia spectrum, two provenance labels and 31 columns added; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.11.0, `data-2026-11-13`: an identity read by its grammar, a sigma kept with the value it came from, an orbit taken whole from one source, NEOWISE fits pooled once, the diameter floor applied last; two columns added (`orbit_provider`, `element_epoch_timescale`); see [master v1.76.0](#master-v1760--catalog-v1110). v1.10.0, `data-2026-10-21b`: the S complex, Q, K and L carry PGM factors computed from CI bulk over their metal fraction (1.9.0), D, Z, T and P Tagish Lake's carbon (1.10.0), and Eros, Vesta and Bennu their spacecraft shape volumes; no column added. The stamp is [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog)'s data contract; since master v1.34.0 Stage 1 installs a published release of that catalog and checks the contract rather than stamping it |
+| 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
+| 3 | `modules/transportation.py` | **1.31.1** | v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
+| 4 | `modules/calc.py` | **1.49.0** | v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
+| - | `master.py` | **1.89.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -248,6 +249,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490) | 2026-12-08 | **spacecost `v0.23.0`, spacevalue `v0.9.0`, `prices-2026-12-02b` and catalog `data-2026-12-03`**: every published upstream release adopted; on samples Mars surface 32.4% and earth_surface up to 8.3% worse, in space parts per million to 0.1%; Gaia DR4 retypes 23,904 bodies and moves no winner |
 | [master v1.88.0](#master-v1880) | 2026-12-08 | **every destination's 2x2 measured whole at calc 1.48.0, Stage 4 in Rust**: 32 cells, 260.3 h, `gto`'s first; the runtime table, banners and launcher hours move to it (default cell 9.0 h at cislunar); the default cell's winner unmoved while the median body is worse at every destination since its last full cell; one `gto` body worse searched than at N = 1. No stamp and no model number moves |
 | [master v1.87.1](#master-v1871) | 2026-11-23 | **the Rust shadow's verdict requires each path only where it was due to run** (outside-solver calls only with a prune on; cargo calls counted from their arguments), after an audit found two clean runs failed; harness only, no stamp and no number moves |
 | [master v1.87.0](#master-v1870) | 2026-11-23 | **Rust by default for Stage 4 wherever it is installed** (`ECONOMICSPACE_RUST` unset or `auto`; `=0` forces Python, `=1` requires Rust); a host without it runs Python as before; no stamp and no number moves |
@@ -347,6 +349,186 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0
+
+**spacecost `v0.23.0`, spacevalue `v0.9.0`, `prices-2026-12-02b` and the
+catalog `data-2026-12-03`: every upstream release already published since
+master v1.86.0, adopted together.** Nothing was built or published for this
+release; the owner chose on 2026-12-08 to repin only what was published.
+Default numbers move. On the default cell, every sampled Mars surface body is
+32.4% worse and every sampled earth_surface body 0.1% to 8.3% worse, from the
+delivered price and the precious-metal closes. The in-space destinations move
+by parts per million to a tenth of a percent. The catalog moves the 28,344
+bodies whose Stage 4 inputs changed and none of the destinations' winners.
+Every number below is a sample; the 2x2 campaign of
+[master v1.88.0](#master-v1880) predates all of it.
+
+Not adopted, because nothing has been published from them: spacevalue
+v0.10.0 (data contract 1.25.0: six prices and production ceilings re-pinned
+to USGS MCS 2026, the ammonia ceiling in NH3 mass) has no `prices-*` release,
+and AsteroidCatalog 0.16.0 to 0.20.0 (contracts 1.14.0 to 1.18.0, including
+binary systems and a `mass_method` column) has no `data-*` release.
+
+### What moved upstream
+
+- **spacecost v0.19.0 to v0.23.0, data contract 1.28.0 to 1.31.1.** The Mars
+  surface chain drops its separate 800 m/s lander burn (the 0.30
+  entry-to-rover fraction already discards the descent stage,
+  General_Research rc-981) and prices what an entry discards as a blend of
+  the TPS, capsule and expendable-stage rows (rc-982): **$186,307 to
+  $140,732/kg delivered**. LOX $0.37 to $0.327/kg (rc-311) makes the tug's
+  hydrolox cheaper, so every other in-space delivered price falls by under
+  0.001%. Iodine **$60 to $73/kg** (rc-292); MMH/NTO $59.53 to $313.41/kg and
+  every NTO blend with it (rc-326); HTP $5 to $65/kg and HTP/RP-1 to $57.19
+  (rc-319); electrospray and FEEP Isp and efficiency (rc-953, rc-955,
+  rc-956); mercury ion's Isp; Neutron's and Alpha's prices; Sea Dragon's LEO
+  payload; Eclipse's core propellant and Vulcan VC6's first flight; and about
+  a hundred notes. Stage 3's rebuild at the pinned `fuel-2026-10-17` snapshot
+  writes 84,132 summary rows, as before.
+- **spacevalue v0.8.7 to v0.9.0, data contract 1.22.1 to 1.23.0, and
+  `prices-2026-12-02b`.** The release is built from the `metals-2026-12-02`
+  snapshot (2026-12-01 closes), where every release since `prices-2026-10-07`
+  used `metals-2026-10-07`. Against `prices-2026-11-20`, at `earth_surface`:
+  gold -13.1%, platinum -24.4%, palladium -27.2%, silver -30.1%, copper -17.2%;
+  a metal shipped home from space falls further, since its downleg does not
+  fall with it (platinum from the Moon and palladium from Mars orbit to zero).
+  Every Mars surface price used there falls 24.5% to 26.2%, and every other
+  in-space one by 3e-6 to 1.1e-5 of itself. No column, utility factor or
+  market ceiling moves.
+- **AsteroidCatalog `data-2026-11-13` to `data-2026-12-03`, data contract
+  1.11.0 to 1.13.0.** AKARI AcuA is a fifth source (one albedo moves) and
+  ESA's Gaia DR4 a sixth, under CC BY-NC 3.0 IGO. 23,904 bodies that no
+  source had typed are typed from a Gaia spectrum (`gaia_placeholder`), 7,339
+  of them changing class, and 9,145 re-sized from that class's albedo; 16,089
+  gain a measured rotation period. JPL refit 1,950 orbits and 248 H values and
+  added 16,557 bodies; none left: 1,580,325 to 1,596,882 rows, 104 to 135
+  columns. On the columns Stage 4 reads, **28,344 bodies moved**.
+
+### What changes here
+
+- `CatalogConfig.catalog_release` and `pipeline_version` (`data-2026-12-03`,
+  1.13.0); `MineralValueConfig.price_release` and `pipeline_version`
+  (`prices-2026-12-02b`, 1.23.0); the spacecost and spacevalue pins in all
+  five places each; the Rust binding's ref in `requirements-rust.txt` and
+  `es_core`'s `spacevalue_cargo_core` tag (the crate is unchanged: spacevalue
+  0.8.7 to 0.9.0 changed comments in `cargo.py` and nothing in the crate).
+  transportation's stamp follows spacecost's contract, 1.31.1.
+- **calc 1.49.0, with only its stamp changed**, because the numbers under it
+  move. `MEASURED_CELL_CALC` stays 1.48.0, so every banner now says its
+  runtime figure was measured at calc 1.48.0.
+- **Stage 1's two new labels are read**: `verify_stage1.py` admits
+  `gaia_placeholder` and `derived_h_gaia_class_albedo` and holds the new
+  build's census; the worksheet glosses both; the dashboard's provenance panel
+  counts `gaia_placeholder` as inferred, a placeholder model's reading of a
+  spectrum, until DR4 publishes its own classes.
+- **CITATIONS.md carries Gaia DR4 and AKARI**, and says that Gaia's terms are
+  non-commercial and travel with a Gaia-typed or Gaia-sized body.
+- **The worked calculation follows.** `delivery_pricing` reproduces a Stage 2
+  table stamped before 1.23.0: the tug's fuel at its v0.16.0-v0.20.0 price
+  (1.21.0 to 1.22.x), and a Mars surface table through the chain with its
+  lander burn and every discarded kilogram at the TPS row. The worksheet and
+  the document cite the entry rate the table was priced at, the blend or the
+  TPS row. The spacecost v0.19.0 tables every row since master v1.86.0 read
+  are frozen under `campaign/stage3/spacecost-0.19.0/`, and the registers
+  list `prices-2026-12-02b` and stamp 1.31.1.
+- **The frozen-table provenance files** name the new pins; spacecost's
+  adoption of the $65/kg HTP listing is recorded beside the two frozen HTP
+  rows, whose values stand.
+- `default_rotation_period_h`'s help: the pinned catalog's 62,248 measured
+  periods have a median of 8.82 h (46,159 at 8.068 h before Gaia).
+- The module changelogs gain the lines for mineral_value 1.22.1 and calc
+  1.47.0 and 1.48.0, which their releases had not added.
+- The inputs before the repin are backed up under
+  `asteroid_pipeline/_inputs_backup_2026-12-08_pre-v1.89.0/`.
+
+### What was measured
+
+| harness | result |
+|---|---|
+| `verify.py check --tag 1.88.0`, new packages and prices on `data-2026-11-13` | check 1 DIFFERS on all four cells (137 to 145 of 153 columns identical), as a repin must; checks 2 to 8 pass: prune on/off and serial/parallel identical, mass ledger 0 kg, never-worse 0 worse on all three pairings, Stage 2 recomputed identical (59 rows), 0 cap-beat-unbounded, bounds 0 violations with every planted floor caught |
+| `verify.py invariants`, `data-2026-12-03` | checks 4 to 8 pass: mass ledger 0 kg on all four cells, never-worse 0 worse on all three pairings (205 to 208 pairs), Stage 2 recomputed identical (59 rows) and 34/34 phases resolve to a market, the cap beat unbounded on 0 pairs, bounds 0 violations with every planted floor caught |
+| `verify_stage1.py`, `data-2026-12-03` | 4 checks, 0 wrong; the census reproduces; a planted wrong count reports NOT VERIFIED |
+| `platform_check.py` | every probe matches |
+| the worked calculation | the default archived row (cislunar, calc 1.26.0): 90 of 90 bit-exact. `delivery_pricing` against both releases' tables at Mars surface and cislunar: each reproduced exactly (worst 0.0), where the live chain misses `prices-2026-11-20` by 26% at Mars surface and 1.1e-5 at cislunar, either of which the derivation refuses. A calc 1.48.0 Mars surface row (2019 YS, raw, N = 1) clears the pricing check and DIFFERs on its masses, the heat-shield known gap it prints; a calc 1.26.0 one (2015 DS) reproduces 88 of 90, `bulk_value_usd_per_kg` 0.6% off, from frozen Stage 2 and 3 tables and a body whose row is the same in `data-2026-11-13` and `data-2026-12-03`, so not this release's. The entry-blend citation is reachable only on a Mars surface row priced at 1.23.0, and every such row stops at that known gap: written, not exercised |
+| `verify_docs.py`, `tree_check.py` | pass |
+
+**The packages and prices, on one catalog.** The default cell over a
+3,000-row stride sample at every destination, `data-2026-11-13`, before and
+after; cost over revenue, new / old, `r - 1`, paired on designation. No body
+enters or leaves an evaluable set.
+
+| destination | paired | better | worse | median | 10th to 90th percentile | range |
+|---|---|---|---|---|---|---|
+| `mars_surface` | 1,642 | 0 | 1,642 | **+32.4%** | +32.4% to +32.4% | +32.4% to +32.4% |
+| `earth_surface` | 1,657 | 0 | 1,657 | **+7.7%** | +2.0% to +8.1% | +0.13% to +8.3% |
+| `gto` | 1,644 | 0 | 1,644 | +5.7e-4 | +5.5e-6 to +9.2e-4 | to +9.5e-4 |
+| `geo` | 1,536 | 6 | 1,530 | +2.6e-4 | +7.6e-6 to +3.0e-4 | -3.6% to +5.7e-4 |
+| `leo` | 1,642 | 244 | 905 | +1.6e-4 | -9.3e-7 to +2.6e-4 | -9.9e-4 to +4.8e-4 |
+| `mars_orbit` | 1,763 | 0 | 1,763 | +7.9e-6 | +7.9e-6 to +7.9e-6 | to +3.6e-4 |
+| `cislunar` | 1,517 | 0 | 1,517 | +7.1e-6 | +7.1e-6 to +7.1e-6 | to +3.9e-4 |
+| `lunar_surface` | 1,283 | 0 | 1,283 | +2.9e-6 | +2.9e-6 to +1.9e-5 | to +3.2e-4 |
+
+- **Mars surface moves as one**: what a kilogram there sells for fell a
+  quarter, so every mission there costs a third more for what it earns.
+- **earth_surface moves with the precious metals**, the only prices there
+  that changed; a body's move should be the share of its revenue they
+  carried, which this sample did not decompose.
+- **In space, iodine is the tell**: its $60 to $73/kg puts iodine missions
+  2e-4 to 7e-4 worse where water missions move parts per million. At GEO,
+  GTO and LEO xenon missions move about as much as iodine ones, which the
+  lower metal closes would explain and this sample did not decompose.
+
+**The catalog, on the new packages.** The same 2,612 bodies cut from both
+catalogs and run through the default cell at every destination: the top 30
+bodies of each destination's campaign cell (113 distinct), 2,000 drawn from the
+28,344 whose Stage 4 inputs moved, and 500 from those whose did not.
+
+| destination | control: bit-identical | movers paired | lost / gained | better | same | worse | 10th to 90th percentile |
+|---|---|---|---|---|---|---|---|
+| `cislunar` | 255 of 255 | 990 | 44 / 33 | 348 | 289 | 353 | -52.2% to +34.6% |
+| `lunar_surface` | 212 of 212 | 685 | 85 / 93 | 220 | 261 | 204 | -10.5% to +9.7% |
+| `mars_surface` | 281 of 281 | 1,171 | 9 / 7 | 349 | 354 | 468 | -2.2% to +40.9% |
+| `mars_orbit` | 291 of 291 | 1,272 | 0 / 0 | 439 | 368 | 465 | -43.5% to +64.0% |
+| `geo` | 257 of 257 | 992 | 42 / 32 | 349 | 296 | 347 | -89.1% to +20.2% |
+| `gto` | 280 of 280 | 1,149 | 14 / 13 | 405 | 327 | 417 | -87.7% to +51.9% |
+| `leo` | 280 of 280 | 1,149 | 14 / 13 | 402 | 331 | 416 | -54.8% to +52.1% |
+| `earth_surface` | 281 of 281 | 1,163 | 12 / 12 | 306 | 337 | 520 | -0.17% to +143% |
+
+- **Every unmoved body is bit-identical**, on every column but provenance, at
+  every destination: the new columns reach no number.
+- **What a body moves by depends on what moved in its row**, broken down at
+  cislunar, GEO, earth_surface and Mars surface. Of the 2,000 movers, the 533
+  whose class changed all move, by a median 24% (Mars
+  surface) to 128% (earth_surface) and at the extreme by a factor of about
+  50,000: a class re-prices a body's whole composition. The 1,009 that gained
+  a period move a median 0.1% to 1%, through the night-side battery. About
+  four in five of the 330 re-sized without a class change, and all 606 whose
+  change was elsewhere in the row (mass, H, the PGM factor), do not move at
+  all, so the median mover is exactly unchanged. One cut is not a census of
+  28,344 bodies, and a body that a new class made good would sit in the
+  tails.
+
+**The winners.** Each destination's campaign winner (calc 1.48.0, old pins and
+catalog) at the new pins and catalog, and still the best body in the cut:
+
+| destination | winner | calc 1.48.0 | now | |
+|---|---|---|---|---|
+| `mars_surface` | 2005 QP87 | 1.21169x | **1.60419x** | +32.4% |
+| `lunar_surface` | 2018 DT | 2.78734x | 2.78782x | +0.017% |
+| `mars_orbit` | 350751 | 4.60761x | 4.60875x | +0.025% |
+| `cislunar` | 2018 DT | 4.90243x | 4.90304x | +0.012% |
+| `geo` | 2021 CX5 | 6.98827x | 6.99030x | +0.029% |
+| `gto` | 2021 CX5 | 9.41870x | 9.41875x | +0.0005% |
+| `leo` | 2018 DT | 17.41724x | 17.41864x | +0.008% |
+| `earth_surface` | 2014 YN | 5,482.60x | 5,935.04x | +8.25% |
+
+The catalog moved none of the eight: each gives the same value on both cuts.
+Mars surface is still the best case, a third further from breakeven. Whether a
+body outside the cut, among the 16,557 new or the 26,000 moved bodies not
+drawn, now beats one of them only a full cell can say.
+
+These are samples; [THE SAMPLING RULE](LESSONS.md#the-sampling-rule) applies.
 
 ## master v1.88.0
 
@@ -11946,6 +12128,8 @@ Config: `catalog_release` and `pipeline_version` moved; no field added.
 
 **`1.11.0` installed, `data-2026-11-13` (master v1.76.0).** AsteroidCatalog 0.13.0's contract, the first release built at it (0.13.1 and 0.13.2 changed comments only). Designations are read by their grammar before a leading number; a measured value keeps its own row's sigma and provenance; an orbit is taken whole from one source; NEOWISE fits are pooled once, from the raw fits; `min_diameter_km` judges the final diameter; non-finite source values are refused. Full write-up: [master v1.76.0 / catalog v1.11.0](#master-v1760--catalog-v1110).
 
+**`1.13.0` installed, `data-2026-12-03` (master v1.89.0).** Crosses AsteroidCatalog's contracts 1.12.0 (0.14.0: AKARI AcuA, a fifth source) and 1.13.0 (0.15.0: Gaia DR4, a sixth, under CC BY-NC 3.0 IGO). Schema: 104 to 135 columns; 1.12.0 adds `akari_n_detections` and `source_akari`, and 1.13.0 the `gaia_*` spin, pole, axis-ratio, proper-element, family, binary-candidate and class columns, `spectral_type_gaia_agrees` and `source_gaia`; none removed. **Two provenance labels are new**: `spectral_type_source = "gaia_placeholder"` (a four-class reading of a Gaia spectrum, filling a class only where no source gave one, inside 4.6 AU) and `diameter_source = "derived_h_gaia_class_albedo"`; `verify_stage1.py`, the worksheet and the dashboard's provenance panel know both. Stage 4 reads none of the new columns; it reads the classes, diameters and periods they changed. Full write-up: [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490).
+
 New columns: `orbit_provider` (whose elements a row carries) and `element_epoch_timescale` (the source's own label for the epoch, TDB for JPL). Nothing here reads either. The manifest's `rejected_rows` now counts bodies, not lines of the per-reason log; nothing here reads it. No provenance label is new. `verify_stage1.py` gains this release's census.
 
 Config: `catalog_release` and `pipeline_version` moved; no field added.
@@ -12339,6 +12523,10 @@ market's ceiling over its rows when the column is there and keeps a market
 per name when it is not, so an archived 1.17.0 table reads as it did. No
 column left. This module's config moves `price_release` and
 `pipeline_version` only.
+
+**`1.22.1`  Stage 2 installs `prices-2026-11-20`.** Full write-up: [master v1.86.0 / mineral_value v1.22.1 / transportation v1.28.0 / calc v1.48.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). spacevalue 0.8.7's contract: the destination notes name their sources, and every price, yield and value column equals `prices-2026-11-12`'s. No column added or removed. (Recorded here at master v1.89.0; the release did not add the line.)
+
+**`1.23.0`  Stage 2 installs `prices-2026-12-02b`.** Full write-up: [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). spacevalue 0.9.0 on spacecost v0.23.0, from the `metals-2026-12-02` closes: the five quoted metals re-priced, every Mars surface price used in space about a quarter lower (the landing chain), every other in-space price lower by parts per million (the tug's LOX). No column added or removed. This module's config moves `price_release` and `pipeline_version` only.
 
 **Where a new entry goes now.** A price changes in spacevalue, so it is a
 spacevalue release and a `prices-*` release, recorded in that repo's
@@ -13396,6 +13584,19 @@ high-inclination arrival. No config field or output column moved, and
   in-space demand class instead of one per commodity.
 - A Stage 2 table without `market_id` (contract before 1.19.0) keeps a
   market per name, so an archived run reads as it did.
+- **No new config field, function or output column.**
+
+**`1.47.0`  the heat shield scales with entry speed; the electric stage that burns on the way home flies home.** Full write-up: [master v1.85.0 / calc v1.47.0](#master-v1850--calc-v1470).
+- **New config fields**: `separate_ep_units` (default `True`, supersedes `carry_ep_home`) and `scale_tps_with_entry_speed` (default `True`).
+- **New output columns**: `tps_frac` and `ep_return_unit_kg`.
+- (Recorded here at master v1.89.0; the release did not add the lines.)
+
+**`1.48.0`  Stage 3's spacecost v0.19.0 tables.** Full write-up: [master v1.86.0 / mineral_value v1.22.1 / transportation v1.28.0 / calc v1.48.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480).
+- **No line of this module's model changed**; the stamp moves because the tables under it did.
+- **No new config field, function or output column.**
+
+**`1.49.0`  spacecost v0.23.0, spacevalue v0.9.0, `prices-2026-12-02b` and `data-2026-12-03` under it.** Full write-up: [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490).
+- **No line of this module's model changed**; the stamp moves because the catalog, prices and tables under it did.
 - **No new config field, function or output column.**
 
 **`1.44.0`  the FAA per-event fee, opt-in.** Full write-up: [master v1.72.0 / calc v1.44.0](#master-v1720--calc-v1440).

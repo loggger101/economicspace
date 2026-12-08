@@ -683,9 +683,10 @@ class CalcConfig:
     # rc-382).
     # 10.222 h is a HISTORICAL PRIOR, not the pinned catalog's median: the
     # 2026-08-08 figure names no release and records no filter, so it cannot
-    # be reproduced.  The pinned AsteroidCatalog data-2026-11-13 release has
-    # 46,159 measured periods with a median of 8.068 h, no filter, the same as
-    # data-2026-10-21b; 10.222 is 21% longer.  It is kept for the bodies whose
+    # be reproduced.  The pinned AsteroidCatalog data-2026-12-03 release has
+    # 62,248 measured periods with a median of 8.82 h, no filter (Gaia DR4
+    # added 16,089; data-2026-11-13 had 46,159 at 8.068 h); 10.222 is 16%
+    # longer.  It is kept for the bodies whose
     # period is MISSING, in the conservative direction argued above (a longer
     # night, a heavier battery), and is not meant to represent all measured
     # asteroids (GR rc-579).
@@ -1412,7 +1413,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.48.0"
+    pipeline_version: str = "1.49.0"
 
 
 # ═════════════════════════════════════════════════════════════════════════════

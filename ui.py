@@ -1079,10 +1079,12 @@ def _taxonomy_counts(path: str, mtime: float) -> Dict[str, int]:
             .value_counts().to_dict())
 
 
-# `spectral_type_source` labels that rest on a spectrum.  Everything else the
-# catalog writes -- `albedo`, `albedo_assumed`, `orbit` (new in data contract
-# 1.4.0: an untyped body from the Trojans out is typed D) and `unknown` -- is
-# an INFERENCE, and counting any of them as measured is what this panel did
+# `spectral_type_source` labels that rest on a PUBLISHED class.  Everything
+# else the catalog writes -- `albedo`, `albedo_assumed`, `orbit` (new in data
+# contract 1.4.0: an untyped body from the Trojans out is typed D),
+# `gaia_placeholder` (1.13.0: a four-class model's reading of a Gaia DR4
+# spectrum, cross-validated at 76.5%, pending DR4's own taxonomy) and
+# `unknown` -- is an INFERENCE, and counting any of them as measured is what this panel did
 # with `albedo_assumed` until master v1.36.0: it reported ~95% of the taxonomy
 # measured when ~11% is.
 _TAXONOMY_MEASURED = ("source", "tholen")
@@ -1119,7 +1121,10 @@ def render_provenance() -> None:
         st.caption(
             "`source` and `tholen` rest on a spectrum. `albedo` and "
             "`albedo_assumed` infer a class from brightness, `orbit` types a "
-            "body from the Trojans outward as D, and `unknown` is neither. "
+            "body from the Trojans outward as D, `gaia_placeholder` is a "
+            "placeholder model's reading of a Gaia DR4 spectrum (counted as "
+            "inferred until DR4 publishes its own classes), and `unknown` is "
+            "neither. "
             "Filter on `spectral_type_source` before treating a class as a "
             "measurement."
         )

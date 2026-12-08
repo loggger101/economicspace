@@ -102,6 +102,29 @@ CATALOG = os.path.join(PIPELINE_DIR, "asteroid_catalog.csv")
 # `spectral_type_source`.  Reading all three off one column is the obvious
 # misreading and it is why they are written out per column here.
 CENSUS = {
+    # data contract 1.13.0, `data-2026-12-03` (master v1.89.0).  Crosses 1.12.0
+    # (AKARI AcuA, which supplied one albedo and no diameter) and 1.13.0 (Gaia
+    # DR4): 23,904 bodies typed `gaia_placeholder` where no source gave a class,
+    # 9,145 of them re-sized `derived_h_gaia_class_albedo`, and the 16,557
+    # bodies JPL added since `data-2026-11-13`.
+    ("1.13.0", "2026-12-03"): {
+        "rows": 1596882,
+        "diameter_source": {
+            "measured":                    149717,
+            "derived_h_taxonomy_albedo":   105885,
+            "derived_h_orbit_albedo":     1332087,
+            "derived_h_gaia_class_albedo":   9145,
+            "derived_h_measured_albedo":       32,
+            "derived_mass":                    16,
+        },
+        "spectral_type_source": {
+            "source":           171109,
+            "albedo":            68647,
+            "albedo_assumed":  1308251,
+            "orbit":             24971,
+            "gaia_placeholder":  23904,
+        },
+    },
     # data contract 1.11.0, `data-2026-11-13` (master v1.76.0).  1.11.0 adds
     # `orbit_provider` and `element_epoch_timescale` and no provenance label,
     # so the counts are 1.10.0's plus the 4,436 bodies JPL added since, every
@@ -419,7 +442,9 @@ def check_provenance(df) -> bool:
     dashboard's provenance panel sorts `spectral_type_source` into measured
     and inferred.  A label neither knows is a body both would describe wrongly,
     and nothing else here would notice.  Data contract 1.4.0 added two:
-    `derived_mass` and `orbit`.
+    `derived_mass` and `orbit`; 1.13.0 two more, `derived_h_gaia_class_albedo`
+    and `gaia_placeholder`, which the worksheet and the dashboard learned in
+    master v1.89.0.
 
     The counts are compared only against the catalog identity they were taken
     from; see `CENSUS`.  A different build is reported, not failed, because
@@ -430,9 +455,15 @@ def check_provenance(df) -> bool:
         "diameter_source": {"measured", "derived_h_measured_albedo",
                             "derived_h_taxonomy_albedo",
                             "derived_h_orbit_albedo", "derived_mass",
+                            # data contract 1.13.0: H and the albedo of
+                            # a Gaia DR4 placeholder class
+                            "derived_h_gaia_class_albedo",
                             "none"},
         "spectral_type_source": {"source", "tholen", "albedo",
-                                 "albedo_assumed", "orbit", "unknown"},
+                                 "albedo_assumed", "orbit", "unknown",
+                                 # 1.13.0: AsteroidCatalog's four-class
+                                 # reading of a Gaia DR4 spectrum
+                                 "gaia_placeholder"},
     }
     bad = []
     for col, allowed in domains.items():
