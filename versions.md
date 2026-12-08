@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.88.0](#master-v1880)
 - [master v1.87.1](#master-v1871)
 - [master v1.87.0](#master-v1870)
 - [master v1.86.1](#master-v1861)
@@ -144,7 +145,7 @@ one that does not say is not to be used.
 | 2 | `modules/mineral_value.py` | **1.22.1** | v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.28.0** | v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
 | 4 | `modules/calc.py` | **1.48.0** | v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.87.1** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| - | `master.py` | **1.88.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -247,6 +248,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.88.0](#master-v1880) | 2026-12-08 | **every destination's 2x2 measured whole at calc 1.48.0, Stage 4 in Rust**: 32 cells, 260.3 h, `gto`'s first; the runtime table, banners and launcher hours move to it (default cell 9.0 h at cislunar); the default cell's winner unmoved while the median body is worse at every destination since its last full cell; one `gto` body worse searched than at N = 1. No stamp and no model number moves |
 | [master v1.87.1](#master-v1871) | 2026-11-23 | **the Rust shadow's verdict requires each path only where it was due to run** (outside-solver calls only with a prune on; cargo calls counted from their arguments), after an audit found two clean runs failed; harness only, no stamp and no number moves |
 | [master v1.87.0](#master-v1870) | 2026-11-23 | **Rust by default for Stage 4 wherever it is installed** (`ECONOMICSPACE_RUST` unset or `auto`; `=0` forces Python, `=1` requires Rust); a host without it runs Python as before; no stamp and no number moves |
 | [master v1.86.1](#master-v1861) | 2026-11-23 | **the opt-in Rust sizing loop models `separate_ep_units`**, so under the defaults it answers every loop again (0% since master v1.85.0); no stamp and no number moves |
@@ -345,6 +347,164 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.88.0
+
+**Every destination's 2x2, measured whole at calc 1.48.0 with Stage 4 in
+Rust, and the runtime table moves to it.** All thirty-two cells (eight
+destinations; raw and beneficiated ore; programme search off and on) were run
+over every row of `data-2026-11-13` at commit `0c3ae36` (master 1.87.1, calc
+1.48.0), pinned `prices-2026-11-20`, spacecost `v0.19.0` and spacevalue
+`v0.8.7`, 12 workers, from 2026-11-23 to 2026-12-05. They are the first full
+cells at `gto` and the first raw and N = 1 cells at any destination since the
+2026-09 matrix. No model code changes and no stamp moves; what changes is the
+record:
+
+- `MEASURED_DEST_SECONDS` holds this campaign, with `gto`'s first row, under
+  a new `MEASURED_DEST_CALC = "1.48.0"`; `MEASURED_CELL_SECONDS` holds its
+  cislunar cells (`MEASURED_CELL_CALC = "1.48.0"`, `MEASURED_CELL_ROWS`
+  1,580,325). The run banners, `--help`, the confirmation prompt, the
+  dashboard estimate and both launcher menus derive from them: the default
+  cell now reads **9.0 h at cislunar and 12.3 h at earth_surface**, where they
+  read 3.2 h and 6.1 h from calc 1.22.0 and the 2026-09 campaign.
+- `campaign/logs/run10_2x2_calc-1.48.0.progress.json` is the per-cell record
+  (wall clock, Stage 4 time, winner, median, archive sha256), and `verify_docs.py`
+  check 9 reads the cislunar cells from it.
+- `campaign/run_queue.py`'s `DESTS` gains `gto`.
+- README's runtime table and Results, and MODEL.md's never-worse and best-case
+  sentences, quote this campaign.
+
+### How it was run
+
+A detached driver ran the cells in order with `ECONOMICSPACE_RUST=1`, so a
+cell that could not load the extensions would refuse rather than fall back.
+Before each cell it checked the model files' content against `0c3ae36`, both
+extensions' sha256, the four pinned packages, the inputs' hashes and free disk,
+and it would have halted on any change. Every cell:
+
+- exited 0, with every solver, sizing-loop, ladder and knapsack call answered
+  in Rust and none in Python, and no worker restarted;
+- wrote its archive to `campaign/cells/<cell>__calc-1.48.0__rust-0c3ae36.csv.gz`
+  (14.8 GB in all), read back against the CSV's sha256.
+
+Three `geo` cells (raw at both settings, beneficiated at N = 1) had been run in
+Python at the same release before the run was restarted in Rust, and each
+Rust archive is **byte-identical** to its Python one.
+
+The driver died once, at 2026-12-03 22:28, when Windows refused to rename its
+status file in the synced folder (`WinError 5`). No cell was running; it was
+resumed 16.5 h later, and the driver now retries that rename. No cell's wall
+clock contains the gap.
+
+### Runtime
+
+| destination | raw, N = 1 | raw, searched | benef, N = 1 | benef + searched | total |
+|---|---|---|---|---|---|
+| `lunar_surface` | 3,195 s | 3,273 s | 20,992 s | 23,230 s | 14.1 h |
+| `cislunar` | 3,978 s | 4,113 s | 30,754 s | 32,574 s | 19.8 h |
+| `earth_surface` | 5,320 s | 5,404 s | 36,373 s | 44,390 s | 25.4 h |
+| `geo` | 6,499 s | 6,765 s | 47,342 s | 51,605 s | 31.2 h |
+| `leo` | 6,158 s | 6,216 s | 49,044 s | 54,973 s | 32.3 h |
+| `mars_surface` | 6,437 s | 7,025 s | 45,484 s | 59,043 s | 32.8 h |
+| `gto` | 7,832 s | 8,453 s | 69,511 s | 81,699 s | 46.5 h |
+| `mars_orbit` | 8,447 s | 8,267 s | 93,003 s | 99,701 s | 58.2 h |
+
+260.3 h in all. Beneficiation costs 7.10x to 12.06x on the searched cells
+(`lunar_surface` to `mars_orbit`) and the programme search 0.98x to 1.30x
+(`mars_orbit` raw, where the searched cell finished first, to `mars_surface`
+beneficiated). On the default cell the other destinations run 0.71x
+(`lunar_surface`) to 3.06x (`mars_orbit`) cislunar's time.
+
+What this campaign does not measure is a speed-up. The same release in Python
+exists only for the three `geo` cells above, which took **1.95x, 2.01x and
+3.31x** as long, but in a separate session at below-normal priority. The
+cislunar default cell took 109,302 s in Python at calc 1.46.0 (2026-11-13/14) and
+47,806 s in Rust at the same release (2026-11-18, byte-identical, see
+[master v1.77.0](#master-v1770)); 32,574 s here is a later release on which
+43% fewer bodies close (below), so none of those three is a ratio of the other.
+
+### The default cell at every destination, against its last full cell
+
+Paired on `designation`, by cost over revenue (`r` = new / old; below 1 is
+better). Each destination's last full default cell is the one named; every
+release between it and calc 1.48.0 is inside the comparison.
+
+| destination | last full cell | winner then | winner now | bodies closing then / now | paired | `median(1 - r)` | better |
+|---|---|---|---|---|---|---|---|
+| `cislunar` | calc 1.46.0 | 2018 DT 4.9027x | 2018 DT 4.9024x | 1,397,657 / 795,944 | 795,944 | -58.8% | 1.4% |
+| `lunar_surface` | calc 1.46.0 | 2018 DT 2.7266x | 2018 DT 2.7873x | 1,393,575 / 662,882 | 662,882 | -184.9% | 0.4% |
+| `gto` | calc 1.34.0 | 2002 AT4 9.1012x | 2021 CX5 9.4187x | 1,399,484 / 861,487 | 859,505 | -72.8% | 2.1% |
+| `mars_surface` | calc 1.26.0 | 2015 DS 1.0914x | 2005 QP87 1.2117x | 813,471 / 861,698 | 790,123 | -26.0% | 23.4% |
+| `mars_orbit` | calc 1.26.0 | 350751 4.5908x | 350751 4.6076x | 872,321 / 919,646 | 864,001 | -10.0% | 42.2% |
+| `geo` | calc 1.26.0 | 2016 GS2 6.8572x | 2021 CX5 6.9883x | 625,730 / 805,774 | 606,162 | -105.0% | 23.3% |
+| `leo` | calc 1.26.0 | 2005 QP87 17.0106x | 2018 DT 17.4172x | 774,210 / 859,962 | 763,214 | -40.1% | 29.5% |
+| `earth_surface` | calc 1.26.0 | 2018 DT 6,154.06x | 2014 YN 5,482.60x | 867,142 / 867,684 | 806,263 | -3.4% | 47.4% |
+
+- **The winners barely move and the populations move a lot**: no winner by
+  more than 11%, while the median body is worse at every destination, by 3%
+  to 185%. A headline that reads "unchanged" here hides that.
+- **Between calc 1.46.0 and 1.48.0 the bodies that stop closing are calc
+  1.47.0's.** Its electric stage flies home instead of being left behind
+  uncounted, and its sample kept 57 of 106 cislunar rows at a median 2.05x
+  ([master v1.85.0](#master-v1850--calc-v1470)); the full cell keeps 57% of
+  bodies at a paired median 1.59x. calc 1.48.0's cheaper dig moved its sample
+  a median 0.98x the other way. `lunar_surface` loses 52% of its bodies on the
+  same change. That attribution rests on the two release notes, not on a
+  decomposition of these cells.
+- **Against calc 1.26.0 and 1.34.0 every release since is inside the
+  comparison** (from calc 1.26.0 that includes the overshoot repairs and
+  the damped sizing loop, two catalog repins, the move to published price
+  releases, the sixteen General_Research flags, the spacecost repins and
+  calc 1.47.0), so those rows say how far the answer has moved, not why.
+
+### Never-worse, at full scale
+
+Every pair of cells at every destination, joined on `designation` (`r` = the
+setting on over the setting off; a body closing only with the setting on is not
+paired):
+
+| destination | benef / raw, N = 1 | benef / raw, searched | searched / N = 1, raw | searched / N = 1, benef |
+|---|---|---|---|---|
+| `cislunar` | 781,995 paired, 0 worse, 60.0% | 781,995, 0, 58.7% | 781,995, 0, 45.4% | 795,944, 0, 42.1% |
+| `lunar_surface` | 646,835, 0, 74.7% | 646,835, 0, 77.2% | 646,835, 0, 42.0% | 662,882, 0, 40.5% |
+| `mars_orbit` | 917,723, 0, 53.3% | 917,723, 0, 54.2% | 917,723, 0, 38.7% | 919,646, 0, 37.8% |
+| `mars_surface` | 861,650, 0, 79.7% | 861,650, 0, 79.7% | 861,650, 0, 30.2% | 861,698, 0, 28.6% |
+| `geo` | 797,137, 0, 64.0% | 797,137, 0, 63.1% | 797,137, 0, 41.6% | 805,774, 0, 40.3% |
+| `gto` | 855,943, 0, 74.0% | 855,943, 0, 72.6% | 855,943, 0, 42.4% | 861,487, **1**, 39.4% |
+| `leo` | 855,952, 0, 61.3% | 855,952, 0, 59.9% | 855,952, 0, 44.2% | 859,962, 0, 39.8% |
+| `earth_surface` | 861,289, 0, 91.6% | 861,289, 0, 92.0% | 861,289, 0, 37.5% | 867,684, 0, 42.3% |
+
+Each cell gives bodies paired, bodies worse, and `median(1 - r)`. Beneficiation
+is never worse on any body at any destination, with a maximum `r` of exactly
+1.0 where it declines, and adds bodies that close only concentrated (48 at
+`mars_surface` to 16,047 at `lunar_surface`). The programme search adds none,
+as it cannot: N enters nothing in the mass cascade.
+
+🚨  **One body is worse searched than at N = 1**: `gto`, beneficiated,
+**2024 GY4**, 215.7444x searched against 215.7116x at N = 1 (`r` = 1.000152).
+Both rows fly one mission. The searched row concentrates 1.97188x where the
+N = 1 row concentrates 1.97120x, carries 15.5 kg less payload, and has the
+**higher profit** (-$3,347.19M against -$3,347.54M) and the worse cost over
+revenue. Nothing is profitable, so `selection_key` ranks by cost over revenue,
+and a search reporting a worse value of the key it ranks by is the shape
+CLAUDE.md names as optimising something other than what it reports. One body
+of 861,487 at 0.015% moves no headline and no winner, but it is a defect
+until shown otherwise; it is recorded here and not diagnosed. Both rows fly
+New Glenn on xenon. `verify.py` check 5 joins at a 400-row cap, which could
+not have seen a one-in-861,487 event.
+
+### Not done
+
+- `campaign/results.csv`, the run_queue ledger, has no rows for these cells:
+  they ran under their own driver, not `run_cell.py`. The progress log above is
+  their record.
+- `campaign/FINDINGS.md` still describes the 2026-09 matrix.
+- The worked calculation still does not model calc 1.47.0's electric units or
+  entry-speed shield (CLAUDE.md, "Worked calculation and verification sheet"),
+  so it reproduces none of this campaign's electric winners.
+- `MEASURED_DEST_SECONDS`'s cislunar row and `MEASURED_CELL_SECONDS` agree
+  because one campaign measured both; the next cislunar re-measurement moves
+  only the second.
 
 ## master v1.87.1
 

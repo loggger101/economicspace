@@ -241,7 +241,7 @@ STAGES = [
           "columns and silently flies every tank for free."),
     Stage("calc",      4, "Profitability",
           "The headline output, and the only stage whose runtime you choose. "
-          "Measured on the full 1.55 M-row catalog at cislunar, 12 workers, "
+          "Measured on the full 1.58 M-row catalog at cislunar, 12 workers, "
           "calc %s: %s raw at N = 1, "
           "%s with optimise_programme_scale, %s with use_beneficiation, and "
           "%s with both, and both of those flags DEFAULT ON as of calc "
@@ -249,10 +249,10 @@ STAGES = [
           "changes that: the other %d measured destinations span %.2f-%.2fx "
           "cislunar on that cell (%s is FASTER, %s dearest), so the default "
           "elsewhere runs %.1f-%.1f h%s. Seconds with eval_row_cap set low. "
-          "That span is the 2026-09 campaign's, the only %d-destination "
-          "measurement there is, so it is one release older than the cislunar "
-          "cells it is applied to: read it as the shape of the difference, "
-          "not as a second measurement of the others."
+          "That span is the %d-destination campaign at calc %s, the only "
+          "measurement of every destination at one release: read it as the "
+          "shape of the difference, and re-measure before trusting a level "
+          "at a newer release."
           % (master.MEASURED_CELL_CALC,
              _cell_time(False, False), _cell_time(False, True),
              _cell_time(True, False), _cell_time(True, True),
@@ -263,7 +263,7 @@ STAGES = [
              master.MEASURED_CELL_SECONDS[(True, True)] * _DEST_HI[0] / 3600.0,
              (" (%s: never run on the full catalog, so no figure)"
               % ", ".join(_UNMEASURED)) if _UNMEASURED else "",
-             _N_MEASURED)),
+             _N_MEASURED, master.MEASURED_DEST_CALC)),
 ]
 
 
@@ -628,11 +628,11 @@ def _stage_minutes(key: str) -> float:
     # Seconds per row, read straight off `master.MEASURED_CELL_SECONDS` --
     # the four cislunar cells at the newest release that measured them
     # (calc.MEASURED_CELL_CALC; the banner names it when it is behind),
-    # not README's twenty-eight, which are the 2026-09 campaign one release
-    # back.  The two disagree about this cell on purpose; see the block above
-    # the constant.  12 workers, over
-    # master.MEASURED_CELL_ROWS (the 1,555,667-row catalog those cells were
-    # measured on; 1,555,618 of them carry positive mass, a 0.003% difference
+    # not README's campaign table, which is `MEASURED_DEST_SECONDS`.  The two
+    # agree about this cell only while one campaign measured both; see the
+    # block above the constant.  12 workers, over
+    # master.MEASURED_CELL_ROWS (the 1,580,325-row catalog those cells were
+    # measured on; 1,580,321 of them carry positive mass, a 0.0003% difference
     # that does not matter to an estimate the stage bar replaces within a
     # minute).
     #
@@ -660,9 +660,9 @@ def _stage_minutes(key: str) -> float:
     _SECONDS_PER_ROW = {k: v / _CELL_ROWS
                         for k, v in master.MEASURED_CELL_SECONDS.items()}
     # Measured at CISLUNAR, which is the second-cheapest destination to RUN and
-    # not the cheapest: on the 28-cell campaign `lunar_surface` takes 0.40-0.73x
-    # these figures and every other destination 0.89-2.95x, so this prior reads
-    # HIGH at lunar_surface and LOW at the other five rather than low
+    # not the cheapest: in the campaign at calc 1.48.0 `lunar_surface` takes
+    # 0.68-0.80x these figures and every other destination 1.18-3.06x, so this
+    # prior reads HIGH at lunar_surface and LOW at the other six rather than low
     # everywhere.  It does not try to model that, because it is a prior and the
     # stage bar replaces it with measured progress within the first minute; the
     # span itself is derived by `master.dest_cost_span` for the sidebar blurb,

@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.11.0`, mineral_value `1.22.1`, transportation `1.28.0`,
-calc `1.48.0`, master `1.87.1` (checked by `verify_docs.py` check 2; the master
+calc `1.48.0`, master `1.88.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -253,9 +253,10 @@ Traps in that table:
   process). A wall clock, ratio or count is true only of the release and
   catalog it names. Runtime constants live in `MEASURED_CELL_SECONDS` (the
   cislunar cells at the current release: levels for banners) and
-  `MEASURED_DEST_SECONDS` (seven destinations at one release: the only source
-  for a cross-destination ratio). Their cislunar rows differ **on purpose**; do
-  not "fix" one to match the other. Every printed ratio derives from them.
+  `MEASURED_DEST_SECONDS` (every destination at one release,
+  `MEASURED_DEST_CALC`: the only source for a cross-destination ratio). Their
+  cislunar rows are two authorities that agree only while one campaign measured
+  both; never derive one from the other. Every printed ratio derives from them.
 - **A diagnostic inherits the shape of the term it watched.** When a term
   changes, check the diagnostics still **vary**: `saturation_multiplier` is
   identically 1.0 under `capacity_cap`, `unsold_payload_kg` reads 0 since calc

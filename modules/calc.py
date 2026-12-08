@@ -1273,15 +1273,15 @@ class CalcConfig:
     # preview, not something a full pipeline run should discover it inherited.
     #
     # ⚠️  Budget before setting this to 0 on a big catalog.  MEASURED
-    # 2026-09-11/13 at cislunar, six physical cores / 12 workers, calc 1.21.2,
-    # on the full 1,555,667-row catalog:
-    #     raw, N = 1            947 s     650,921 evaluable rows
-    #     raw, searched       2,888 s
-    #     beneficiated, N = 1 4,967 s     660,253 evaluable rows
-    #     beneficiated+search 9,878 s     <- BOTH DEFAULT ON since v1.17.0
+    # 2026-12-04/05 at cislunar, six physical cores / 12 workers, calc 1.48.0
+    # with Stage 4 in Rust, on the full 1,580,325-row catalog:
+    #     raw, N = 1           3,978 s     781,995 evaluable rows
+    #     raw, searched        4,113 s
+    #     beneficiated, N = 1 30,754 s     795,944 evaluable rows
+    #     beneficiated+search 32,574 s     <- BOTH DEFAULT ON since v1.17.0
     # ⚠️  Do NOT read cislunar as the cheapest destination to run: it is the
-    # second cheapest.  `lunar_surface` takes 0.40-0.73x these figures and the
-    # other five 0.89-2.95x.  All twenty-eight cells are in MEASURED_DEST_SECONDS
+    # second cheapest.  `lunar_surface` takes 0.68-0.80x these figures and the
+    # other six 1.18-3.06x.  All thirty-two cells are in MEASURED_DEST_SECONDS
     # below and in README.md; the figures above are that table's cislunar row.
     #
     # ⚠️  DO NOT BUDGET BY SCALING A SMALL RUN.  Scaling a 20,000-row sample
@@ -1418,10 +1418,14 @@ class CalcConfig:
 # ═════════════════════════════════════════════════════════════════════════════
 #  MEASURED RUNTIME: the ONE place these numbers live
 # ═════════════════════════════════════════════════════════════════════════════
-# Wall clock for all twenty-eight cells of the 2026-09 campaign, full
-# 1,555,667-row catalog, six physical cores / 12 workers, calc 1.21.2, measured
-# 2026-09-11/13.  The same table is in README.md under "What a first run costs", and
-# `verify_docs.py` check 9 holds every cell of it to this dict.
+# Wall clock for all thirty-two cells of the 2026-11/12 campaign: every
+# destination at both ore states and both programme settings, full
+# 1,580,321-row catalog (`data-2026-11-13`), six physical cores / 12 workers,
+# calc 1.48.0 at master 1.87.1, Stage 4 in Rust, measured 2026-11-23 to
+# 2026-12-05.  The per-cell records are committed in
+# `campaign/logs/run10_2x2_calc-1.48.0.progress.json`.  The same table is in
+# README.md under "What a first run costs", and `verify_docs.py` check 9 holds
+# every cell of it to this dict.
 #
 # 🚨  EVERY user-facing quote of these ratios DERIVES from here: the --help text
 # and run banner in run_pipeline.py, the MASTER CONFIG READY banner in
@@ -1433,86 +1437,63 @@ class CalcConfig:
 # this project and was the least checked.  Re-measure, edit here, and every
 # consumer moves with it.
 #
-# 🚨  CISLUNAR IS NOT THE CHEAPEST DESTINATION TO RUN, AND THIS COMMENT SAID IT
-# WAS UNTIL 2026-09-15.  `lunar_surface` is cheaper on ALL FOUR cells -- 0.40x
-# to 0.73x -- and on the raw searched cell `geo` (0.89x) and `leo` (0.89x) are
-# cheaper too.  The claim was a 20-cell summary nobody re-derived, it was
-# carried into this file, ui.py, run_pipeline.py, run.bat, run.sh, README and
-# CLAUDE.md, and the 28-cell campaign that retired it is the one these very
-# figures come from -- as did the 20-cell one before it, which already had
-# lunar_surface at 0.69-0.79x.  The span away from cislunar is 0.73x to 2.95x
-# on the default cell, so a destination factor is a RANGE THAT STRADDLES ONE,
-# not a penalty.  Derive it from this table (see `dest_cost_span`) rather than
-# typing it again.
+# 🚨  CISLUNAR IS NOT THE CHEAPEST DESTINATION TO RUN.  `lunar_surface` is
+# cheaper on all four cells (0.68x to 0.80x of cislunar in this campaign), and
+# the span away from cislunar on the default cell is 0.71x to 3.06x, so a
+# destination factor is a RANGE THAT STRADDLES ONE, not a penalty.  This
+# comment said otherwise until 2026-09-15; the claim was a summary nobody
+# re-derived and it had spread to six files.  Derive it from this table (see
+# `dest_cost_span`) rather than typing it again.
+#
+# The 2026-09 campaign this replaced (seven destinations, calc 1.21.2, Python)
+# is in versions.md with its figures; a ratio between the two campaigns is a
+# cross-release ratio and is not one this table answers.
+MEASURED_DEST_CALC = "1.48.0"          # the release the campaign below ran at
 MEASURED_DEST_SECONDS: Dict[str, Tuple[int, int, int, int]] = {
     # destination: (raw N=1, raw searched, benef N=1, benef + searched)
     # Ordered cheapest-default-cell first, which is NOT the delivery-cost order.
-    "lunar_surface": (  633,  1_160,  3_021,  7_253),
-    "cislunar":      (  947,  2_888,  4_967,  9_878),
-    "geo":           (1_221,  2_558,  7_382, 19_902),
-    "earth_surface": (1_747,  3_386, 11_000, 21_860),
-    # leo's default cell is the campaign ledger's 27,817 s MINUS a 74.7 min
-    # suspension that a wall clock cannot see: `campaign/results.csv` is
-    # deliberately left uncorrected, and 23,335 s is the comparable figure.
-    # README carries the same number behind a dagger.
-    "leo":           (1_426,  2_583,  8_558, 23_335),
-    "mars_surface":  (1_799,  3_982, 12_113, 25_270),
-    "mars_orbit":    (2_065,  4_399, 13_135, 29_174),
+    "lunar_surface": ( 3_195,  3_273, 20_992, 23_230),
+    "cislunar":      ( 3_978,  4_113, 30_754, 32_574),
+    "earth_surface": ( 5_320,  5_404, 36_373, 44_390),
+    "geo":           ( 6_499,  6_765, 47_342, 51_605),
+    "leo":           ( 6_158,  6_216, 49_044, 54_973),
+    "mars_surface":  ( 6_437,  7_025, 45_484, 59_043),
+    "gto":           ( 7_832,  8_453, 69_511, 81_699),
+    "mars_orbit":    ( 8_447,  8_267, 93_003, 99_701),
 }
 
 # The four cislunar cells, by (use_beneficiation, optimise_programme_scale),
-# AT THE CURRENT RELEASE.  Full catalog, 12 workers, measured 2026-09-16; the
-# archives and the wall clocks are under `campaign/logs/*calc-1.22.0*`, and
-# `verify_docs.py` check 9 reads them rather than trusting these four digits.
+# AT THE CURRENT RELEASE: what a run costs today, which is what every banner
+# needs.  `verify_docs.py` check 9 reads them from the campaign log in
+# `campaign/logs/` rather than trusting these four digits.
 #
-# 🚨  THIS USED TO BE DERIVED FROM THE CISLUNAR ROW ABOVE, AND UNPICKING THAT
-# IS THE POINT RATHER THAN AN OVERSIGHT.  The row above is the 2026-09
-# CAMPAIGN: seven destinations, one release, one construction, and what makes
-# it worth keeping whole is that a ratio ACROSS destinations is only meaningful
-# inside one release.  These four are the same cell one release later, and what
-# makes them worth keeping is that they are what a run costs TODAY.  They are
-# two measurements of one cell, not two copies of one measurement, so each
-# keeps its own authority and neither is edited to agree with the other.
+# 🚨  NEVER DERIVE THIS FROM THE CISLUNAR ROW ABOVE, OR THAT ROW FROM THIS.
+# The row above belongs to a campaign (every destination at one release),
+# these four to whichever release last measured the cislunar cells.  They
+# agree at calc 1.48.0 only because one campaign measured both; the first
+# cislunar re-measurement moves these and must leave the campaign alone.
 #
-# 🚨  AND THE SHAPE MOVED, NOT ONLY THE LEVEL, WHICH IS WHY DERIVING THE
-# BANNER FROM THE CAMPAIGN ROW HAD STOPPED BEING HONEST.  The two ratios every
-# banner prints:
+# The shape, which is what the two banner ratios print:
 #
-#     ratio                       calc 1.21.2     calc 1.22.0
-#     beneficiation, searched        3.42x          8.11x
-#     programme search, raw          3.05x          1.96x
-#     both on, against raw N = 1    10.43x         15.89x
+#     ratio                       calc 1.21.2   calc 1.22.0   calc 1.48.0 (Rust)
+#     beneficiation, searched        3.42x         8.11x          7.92x
+#     programme search, raw          3.05x         1.96x          1.03x
+#     both on, against raw N = 1    10.43x        15.89x          8.19x
 #
-# So the run banner was telling a user that concentrating costs 3.4x while the
-# release they were running measures 8.1x.  A banner is the most-read copy of
-# a number in this project, which is the whole argument of the block above.
-#
-# ⚠️  THE CROSS-RELEASE READING OF THAT TABLE IS NOT ONE MEASUREMENT, AND
-# NEITHER COLUMN IS A CLEAN RATIO EITHER.  The campaign cells were measured
-# across 2026-09-11/13 and these across 2026-09-16, both in separate sessions,
-# and this project has already scored what a ratio taken across sessions is
-# worth; see `versions.md`, "Runtime: NOT measured".  What is claimed here is
-# only that these four are the best available estimate of the cell they name,
-# measured at the release doing the running, which is what a banner needs.
-#
-# ✅  ONE HALF OF THE SHAPE CHANGE IS CORROBORATED WITHOUT A CLOCK, which is
-# the reason to believe the beneficiation ratio rose rather than drifted.
-# `programme_options_priced` is a deterministic output, so it compares across
-# releases the way a wall clock does not: summed over the searched cells it is
-# 26.86 M -> 26.76 M on raw (-0.4%) and 27.99 M -> 25.93 M beneficiated
-# (-7.4%), on identical row counts and an identical median concentration
-# ratio.  The beneficiated searched cell therefore prices FEWER programme
-# options and still takes longer, so what moved is the cost of a rung and not
-# the number of them -- consistent with this release pricing a second market
-# tier inside the payload knapsack, which is walked per rung.
-MEASURED_CELL_CALC = "1.22.0"          # the release these four were measured at
+# ⚠️  THE COLUMNS ARE DIFFERENT RELEASES MEASURED IN DIFFERENT SESSIONS, so
+# the table says what each release cost, not what moved the shape between
+# them (versions.md, "Runtime: NOT measured", scores what a cross-session
+# ratio is worth).  The programme search costing almost nothing on raw ore
+# at 1.48.0 is consistent with the rung bound (calc 1.42.0) and the ladder
+# running in Rust, and was not separately measured.
+MEASURED_CELL_CALC = "1.48.0"          # the release these four were measured at
 MEASURED_CELL_SECONDS: Dict[Tuple[bool, bool], int] = {
-    (False, False):     735,   # ore, one mission
-    (False, True):    1_439,   # ore, searched
-    (True,  False):   4_737,   # concentrate, N = 1
-    (True,  True):   11_676,   # both <- DEFAULT ON
+    (False, False):   3_978,   # ore, one mission
+    (False, True):    4_113,   # ore, searched
+    (True,  False):  30_754,   # concentrate, N = 1
+    (True,  True):   32_574,   # both <- DEFAULT ON
 }
-MEASURED_CELL_ROWS = 1_555_667   # catalog the cells above were measured on
+MEASURED_CELL_ROWS = 1_580_325   # catalog the cells above were measured on
 
 
 def measured_cell_provenance(current_version: str = None) -> str:
@@ -1536,12 +1517,13 @@ def expected_cell_seconds(destination: str, beneficiated: bool = True,
     """Best available wall clock for one cell, per destination.
 
     Cislunar comes from `MEASURED_CELL_SECONDS` (calc `MEASURED_CELL_CALC`) and
-    every other destination from `MEASURED_DEST_SECONDS` (the 2026-09
-    campaign), because that is the newest measurement each one has.  This is
+    every other destination from `MEASURED_DEST_SECONDS` (the campaign at
+    calc `MEASURED_DEST_CALC`), because that is the newest measurement each
+    one has.  This is
     what the launcher menus quote before somebody commits an afternoon.
 
     None for a destination that has never been run on the full catalog (`gto`
-    at master v1.54.0): it has no row, by the rule that a row is added only
+    from master v1.54.0 until the 2026-11/12 campaign): it has no row, by the rule that a row is added only
     once a cell is measured, and a KeyError here would crash the reader that
     asked instead of letting it say there is no figure.
 
@@ -1565,7 +1547,7 @@ def dest_cost_span(beneficiated: bool = True, search: bool = True,
 
     Returns `((ratio, name), (ratio, name))` -- cheapest and dearest of every
     destination except `base`, on the cell named by the two flags.  On the
-    default cell that is `((0.73, "lunar_surface"), (2.95, "mars_orbit"))`.
+    default cell that is `((0.71, "lunar_surface"), (3.06, "mars_orbit"))`.
 
     ⚠️  THE LOW END IS BELOW ONE, and that is the whole reason this exists.
     The hand-typed `_DEST_FACTOR = (2.2, 3.0)` it replaced was introduced as

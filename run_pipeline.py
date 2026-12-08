@@ -1029,7 +1029,8 @@ def confirm_long_run(cfg, rows) -> bool:
         print("  measured time for this setting there.")
     else:
         source = ((m.measured_cell_provenance() or " (at this release)")
-                  if dest == "cislunar" else " (the 2026-09 campaign)")
+                  if dest == "cislunar"
+                  else " (the campaign at calc %s)" % m.MEASURED_DEST_CALC)
         print("  The full catalog at this setting at %s measured %s%s;"
               % (dest, human(secs), source))
         print("  a wall clock is true only of the release that measured it.")
