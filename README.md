@@ -91,8 +91,10 @@ modules/               A package: master.py imports it
     mineral_value.py   Stage 2 - installs a published spacevalue price release
     transportation.py  Stage 3 - ADAPTER over the spacecost package
     calc.py            Stage 4 - profitability calculation
-campaign/              The 28-cell measurement campaign: results.csv, the
-                       archived cells, FINDINGS.md, and the scripts that ran it
+campaign/              The measurement campaigns: the 2026-09 28-cell matrix
+                       (results.csv, FINDINGS.md), the 2026-11/12 32-cell 2x2
+                       (logs/run10_2x2_calc-1.48.0.progress.json), the archived
+                       cells, and the scripts that ran them
                        (its job runner is quietqueue, pinned in
                        requirements-campaign.txt)
 README.md              This file: what it is, how to run it, current numbers
