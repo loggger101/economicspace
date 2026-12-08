@@ -1195,10 +1195,12 @@ PRICE_RELEASE_IN_FORCE = {
     "prices-2026-10-07": "2026-10-26",   # master v1.59.0
     "prices-2026-11-12": "2026-11-12",   # master v1.75.0
     "prices-2026-11-20": "2026-11-20",   # master v1.86.0
+    "prices-2026-12-02b": "2026-12-08",  # master v1.89.0
 }
 TRANSPORT_STAMP_IN_FORCE = {
     "1.26.1": "2026-11-12",              # master v1.75.0, spacecost v0.17.1
     "1.28.0": "2026-11-20",              # master v1.86.0, spacecost v0.19.0
+    "1.31.1": "2026-12-08",              # master v1.89.0, spacecost v0.23.0
 }
 
 
@@ -2345,6 +2347,17 @@ _FIRST_V090_STAGE2 = (1, 15, 0)        # mineral_value, the spacecost 0.9.0 repi
 # that was priced at the old fuel, which spacecost keeps reproducible as
 # `tug_fuel_usd_per_kg=TUG_PROPELLANT_USD_PER_KG_BEFORE_V0160`.
 _FIRST_V0160_STAGE2 = (1, 21, 0)       # mineral_value, the spacecost 0.16.0+ repin
+# ⚠️  AND THEN LOX AGAIN, AND THE MARS LANDING.  spacecost v0.21.0 priced LOX at
+# DLA's FY2026 figure (General_Research rc-311), so the tug's hydrolox moved a
+# third time, and v0.23.0 dropped the Mars surface chain's separate 800 m/s
+# lander burn (the 0.30 entry-to-rover fraction already discards the descent
+# stage, rc-981) and priced what an entry discards as a blend of the TPS,
+# capsule and expendable-stage rows rather than all of it at the TPS row
+# (rc-982).  Stage 2 moved to data contract 1.23.0 with both (spacevalue
+# 0.9.0, master v1.89.0).  A table stamped 1.21.0-1.22.x was priced at the
+# v0.16.0-v0.20.0 fuel, and a mars_surface table before 1.23.0 through the old
+# chain at the old entry rate; spacecost keeps all three reproducible.
+_FIRST_V0230_STAGE2 = (1, 23, 0)       # mineral_value, the spacecost 0.23.0 repin
 
 
 # 🚨  KNOWN GAP: TWO calc 1.47.0 TERMS ARE NOT DERIVED HERE.  master v1.85.0
@@ -2427,13 +2440,17 @@ def dv_nrho_to_lunar_surface(archived):
 
 
 def delivery_pricing(minerals):
-    """`(c_LEO, stage_hardware, label, burn_dv, tug_fuel)` for the model that
-    priced `minerals`.  `burn_dv` is None unless the destination's chain has
-    moved since the table was priced, as the lunar one did in spacecost
-    v0.9.0; `tug_fuel` is None unless the tug's fuel price has, as it did in
-    spacecost v0.16.0."""
+    """`(c_LEO, stage_hardware, label, burn_dv, tug_fuel, legs, entry)` for
+    the model that priced `minerals`.  `burn_dv` is None unless the
+    destination's chain has moved since the table was priced, as the lunar one
+    did in spacecost v0.9.0; `tug_fuel` is None unless the tug's fuel price
+    has, as it did in spacecost v0.16.0 and v0.21.0; `legs` and `entry` are
+    None unless the whole chain and the entry rate have, as Mars surface's did
+    in spacecost v0.23.0."""
     burn_dv = None
     tug_fuel = None
+    legs = None
+    entry = None
     if "delivery_destination" in minerals.columns and len(minerals):
         st = (str(minerals["pipeline_version"].iloc[0])
               if "pipeline_version" in minerals.columns else None)
@@ -2443,6 +2460,13 @@ def delivery_pricing(minerals):
                 str(minerals["delivery_destination"].iloc[0]).strip())
         if k is not None and k < _FIRST_V0160_STAGE2:
             tug_fuel = _sd.TUG_PROPELLANT_USD_PER_KG_BEFORE_V0160
+        elif k is not None and k < _FIRST_V0230_STAGE2:
+            tug_fuel = _sd.TUG_PROPELLANT_USD_PER_KG_BEFORE_V0210
+        dest = str(minerals["delivery_destination"].iloc[0]).strip()
+        if (k is not None and k < _FIRST_V0230_STAGE2
+                and dest in _sd.DELIVERY_CHAINS_BEFORE_V0230):
+            legs = _sd.DELIVERY_CHAINS_BEFORE_V0230[dest]
+            entry = _sd.ENTRY_SYSTEM_USD_PER_KG_BEFORE_V0230
     c_leo, hardware, label = _delivery_pricing(minerals)
     if burn_dv is not None:
         label += ("; and the chain's burns at %s m/s, as they were before "
@@ -2450,8 +2474,13 @@ def delivery_pricing(minerals):
                   % " + ".join(format(dv, ",.0f") for dv in burn_dv))
     if tug_fuel is not None:
         label += ("; and the tug's hydrolox at $%.3f/kg, as it was before "
-                  "spacecost 0.16.0 repriced LOX" % tug_fuel)
-    return c_leo, hardware, label, burn_dv, tug_fuel
+                  "spacecost %s repriced LOX"
+                  % (tug_fuel, "0.16.0" if k < _FIRST_V0160_STAGE2 else "0.21.0"))
+    if legs is not None:
+        label += ("; and the chain with its separate lander burn, every kg an "
+                  "entry discards at $%s, as they were before spacecost "
+                  "0.23.0" % format(entry, ",.0f"))
+    return c_leo, hardware, label, burn_dv, tug_fuel, legs, entry
 
 
 def _delivery_pricing(minerals):
@@ -2740,6 +2769,10 @@ def context(body, archived, tables):
     # `delivery_chain` and the renderer both test with `is not None`.
     legs = master._DELIVERY_LEGS.get(cfg.delivery_destination)
     pricing = delivery_pricing(tables["minerals"])
+    # The whole chain the table was priced through, where it has been
+    # replaced since (Mars surface before spacecost v0.23.0).
+    if pricing[5] is not None:
+        legs = list(pricing[5])
     # The chain the table was priced through, which is not the live one for a
     # lunar_surface table from before spacecost v0.9.0: its descent leg burns
     # what that release replaced.  Same legs, the old Delta-v in each burn.
@@ -2795,10 +2828,16 @@ def context(body, archived, tables):
         hw_rates=dict(stage=dict(_sd.STAGE_HARDWARE_USD_PER_KG),
                       propellant=(_sd.TUG_PROPELLANT_USD_PER_KG
                                   if pricing[4] is None else pricing[4]),
-                      entry=_sd.ENTRY_SYSTEM_USD_PER_KG),
+                      entry=(_sd.ENTRY_SYSTEM_USD_PER_KG
+                             if pricing[6] is None else pricing[6]),
+                      # True where the entry rate is spacecost v0.23.0's
+                      # blend of three rows rather than the TPS row alone.
+                      entry_blend=(pricing[6] is None
+                                   and hasattr(_sd, "MARS_EDL_TPS_SHARE"))),
         p_l=master.delivered_cost_usd_per_kg(
             cfg.delivery_destination, pricing[0], stage_hardware=pricing[1],
-            burn_dv=pricing[3], tug_fuel_usd_per_kg=pricing[4]),
+            burn_dv=pricing[3], tug_fuel_usd_per_kg=pricing[4],
+            legs=pricing[5], entry_usd_per_kg=pricing[6]),
         a_au=a_au, e=float(body["eccentricity"]),
         inc=float(body["inclination_deg"]),
         rho=float(body["density_gcm3"]),

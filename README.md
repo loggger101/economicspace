@@ -155,14 +155,14 @@ the data and the config are single-sourced (Stage 3's config is spacecost's
 is held to the pinned tag at import. The invariants are in
 [CLAUDE.md](CLAUDE.md#stages-1-2-and-3-live-in-other-repositories).
 
-**spacecost is pinned to a tagged release**, `v0.19.0`, in all five places
+**spacecost is pinned to a tagged release**, `v0.23.0`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stage 3 installs from at import); and in prose
 here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md).
 
 ### Stage 1 downloads the catalog; it does not build it
 
-`modules/catalog.py` builds nothing. The four survey fetchers, the cross-match,
+`modules/catalog.py` builds nothing. The survey fetchers, the cross-match,
 the diameter derivation, the validator and the Bus-DeMeo composition table are
 in [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog), and that
 repository **publishes** its builds: each `data-YYYY-MM-DD`
@@ -171,7 +171,7 @@ frozen catalog, gated before it is published (every source must have
 contributed, the stamps must be current, and it must not have shrunk) and
 checksummed.
 
-Stage 1 installs **one pinned release**. The pinned catalog release is `data-2026-11-13` (data contract 1.11.0),
+Stage 1 installs **one pinned release**. The pinned catalog release is `data-2026-12-03` (data contract 1.13.0),
 set by `CatalogConfig.catalog_release` in `modules/catalog.py`. Stage 1
 downloads the release's manifest, refuses it unless it is this pipeline's data
 contract (`CatalogConfig.pipeline_version`), downloads the gzipped catalog and
@@ -206,11 +206,12 @@ repository **publishes** price releases: each `prices-YYYY-MM-DD`
 destination's table built from one recorded quote snapshot, gated before it is
 published and checksummed.
 
-Stage 2 installs **one pinned release**. The pinned price release is `prices-2026-11-20`,
+Stage 2 installs **one pinned release**. The pinned price release is `prices-2026-12-02b`,
 set by `MineralValueConfig.price_release` in `modules/mineral_value.py`.
-It is priced from the same five COMEX and NYMEX closes as `prices-2026-10-07`,
-the release every measurement before master v1.75.0 was taken on; what
-moved between the two is spacevalue's model and spacecost's delivery chains. Stage 2 downloads the
+It is priced from the five COMEX and NYMEX closes of 2026-12-01 (the
+`metals-2026-12-02` snapshot), where every release from `prices-2026-10-07` to
+`prices-2026-11-20` used the `metals-2026-10-07` closes, by spacevalue 0.9.0 on
+spacecost's v0.23.0 delivery chains. Stage 2 downloads the
 release's manifest, refuses it unless it is this pipeline's data contract
 (`MineralValueConfig.pipeline_version`), downloads all eight tables, checks
 every byte against the manifest, caches them under
@@ -228,7 +229,7 @@ factor or a reference price is a spacevalue change and a new `prices-*`
 release; this repository then moves `price_release` and records it in
 [versions.md](versions.md). It moves every number downstream.
 
-**spacevalue is pinned to a tagged release**, `v0.8.7`, in all five places
+**spacevalue is pinned to a tagged release**, `v0.9.0`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stages 2 and 4 install at import: Stage 2 for the
 names it re-exports, Stage 4 for `spacevalue.cargo`, the cargo valuation that
@@ -246,10 +247,10 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 
 | Stage | Module | Version | What it does |
 |-------|--------|---------|--------------|
-| 1 | `modules/catalog.py` | 1.11.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
-| 2 | `modules/mineral_value.py` | 1.22.1 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
-| 3 | `modules/transportation.py` | 1.28.0 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](MODEL.md#the-propulsion-and-storage-catalog) |
-| 4 | `modules/calc.py` | 1.48.0 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
+| 1 | `modules/catalog.py` | 1.13.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE + AKARI AcuA + Gaia DR4, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
+| 2 | `modules/mineral_value.py` | 1.23.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
+| 3 | `modules/transportation.py` | 1.31.1 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](MODEL.md#the-propulsion-and-storage-catalog) |
+| 4 | `modules/calc.py` | 1.49.0 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
@@ -536,12 +537,12 @@ full `master.py` at least once, or run stages 1-3 individually first.
 > not a coffee break; budget a working day, and cap Stage 4's rows for anything
 > interactive.
 
-- **Stage 1** downloads the pinned catalog release once: a **~320 MB** gzip
-  that decompresses to a **~2.4 GB** CSV (the `data-2026-11-13` release:
-  1,580,325 bodies, 104 columns; the `comp_phases` column added at 1.7.0 is
+- **Stage 1** downloads the pinned catalog release once: a **~350 MB** gzip
+  that decompresses to a **~2.5 GB** CSV (the `data-2026-12-03` release:
+  1,596,882 bodies, 135 columns; the `comp_phases` column added at 1.7.0 is
   ~320 MB of it and `comp_phases_detailed`, added at 1.8.0, ~430 MB),
   checksummed before it replaces anything. Installing it on
-  2026-11-13 took **2 min 49 s** end to end.
+  2026-12-08 took **2 min 34 s** end to end.
   A re-run at the same pin downloads nothing and takes ~30 s, the checksum and
   the CSV read.
 - **Stage 4 is the long pole by far**, because `eval_row_cap` defaults to `0`
@@ -637,7 +638,7 @@ that actually move the answer:
 | `.calc.mining_rate_kg_per_day_per_kg_rig` | `0.10` | Extraction throughput per kg of rig; caps payload and sets time at the asteroid |
 | `.calc.max_mining_duration_yr` | `3.0` | Ceiling on time at the asteroid, binds how much you can return |
 | `.calc.nre_recurring_overlap_fraction` | `0.30` | Development share already inside the per-kg recurring rate; `0.0` books both in full |
-| `.catalog.catalog_release` | `"data-2026-11-13"` | Which published catalog build Stage 1 installs. Changing it replaces the catalog every stage reads and moves every result; record a repin in versions.md. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
+| `.catalog.catalog_release` | `"data-2026-12-03"` | Which published catalog build Stage 1 installs. Changing it replaces the catalog every stage reads and moves every result; record a repin in versions.md. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
 | `.calc.eval_row_cap` | `0` | Stage-4 evaluation cap; `0` evaluates every row. |
 | `.calc.eval_row_sampling` | `"stride"` | How a cap picks rows. `"stride"` samples the whole belt evenly; `"head"` is the pre-v1.13.0 innermost-N behaviour |
 | `.calc.parallel_workers` | `0` | Stage-4 worker processes. `0` picks a count from the CPU count and the amount of work; `1` forces the single-core path. See [Parallel evaluation](#parallel-evaluation) |
@@ -673,7 +674,7 @@ that actually move the answer:
 | `.calc.model_reliability_growth` | `True` | Let `p_mining` grow across a programme under the Duane model rather than sitting at the first-of-kind figure. Inert while `model_reliability` is off |
 | `.calc.model_learning_curve` | `False` | Apply a learning curve to recurring hardware across a programme. **Off since calc v1.22.0**: it is a statement about a factory's learning, fitted to programmes that built dozens of articles, and this one prices the marginal physics. Exactly inert at N = 1 either way |
 | `.calc.learning_curve_rate` | `0.85` | Crawford unit-curve rate: each doubling of cumulative production cuts the nth unit's cost to this. Read ONLY when `model_learning_curve` is `True` |
-| `.mineral.price_release` | `"prices-2026-11-20"` | The spacevalue price release Stage 2 installs. A repin moves every price |
+| `.mineral.price_release` | `"prices-2026-12-02b"` | The spacevalue price release Stage 2 installs. A repin moves every price |
 | `.transport.quote_snapshot` | `"fuel-2026-10-17"` | The recorded fuel quotes Stage 3 prices from. A repin moves the propellant prices |
 
 ⚠️  **`use_isru_return_propellant` and `use_aerocapture_return` mean
@@ -1164,6 +1165,34 @@ to 185% (`lunar_surface`). Compare paired bodies, never the medians of two
 evaluable sets. The paired table is in
 [master v1.88.0](versions.md#master-v1880).
 
+#### What has moved since, on samples
+
+The tables above are full cells at calc 1.48.0 on `data-2026-11-13`,
+`prices-2026-11-20` and spacecost `v0.19.0`. [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
+repins all three, and was measured on samples, not cells:
+
+| destination | winner | calc 1.48.0 (cell) | calc 1.49.0 (sample) | a sampled body, median |
+|---|---|---|---|---|
+| **`mars_surface`** | 2005 QP87 | 1.21169x | **1.60419x** | +32.4% |
+| `lunar_surface` | 2018 DT | 2.78734x | 2.78782x | +2.9e-6 |
+| `mars_orbit` | 350751 | 4.60761x | 4.60875x | +7.9e-6 |
+| `cislunar` | 2018 DT | 4.90243x | 4.90304x | +7.1e-6 |
+| `geo` | 2021 CX5 | 6.98827x | 6.99030x | +2.6e-4 |
+| `gto` | 2021 CX5 | 9.41870x | 9.41875x | +5.7e-4 |
+| `leo` | 2018 DT | 17.41724x | 17.41864x | +1.6e-4 |
+| `earth_surface` | 2014 YN | 5,482.60x | 5,935.04x | +7.7% |
+
+- **Mars surface moves as one**: spacecost v0.23.0 drops the landing burn the
+  entry fraction already covered, so a kilogram there is worth a quarter less
+  and every mission costs a third more for what it earns. It is still the best
+  case.
+- **earth_surface follows the precious-metal closes** of 2026-12-01, which fell
+  13% (gold) to 30% (silver).
+- **The catalog moved no winner.** Gaia DR4 typed 23,904 bodies no source had
+  typed, 7,339 of them into a new class, and a class change moves a body a
+  median 24% to 128%; the 2,000 changed bodies sampled include none that
+  beats a winner, which only a full cell can rule out.
+
 #### Older full matrices
 
 The earlier full measurements tested older models on older inputs, and are kept
@@ -1227,11 +1256,14 @@ most here, because the model's mass, and so its ranking, rests on them:
 
 | column | values | read it as |
 |---|---|---|
-| `diameter_source` | `measured`, `derived_mass`, `derived_h_measured_albedo`, `derived_h_taxonomy_albedo`, `derived_h_orbit_albedo` | only `measured` is a size somebody observed; `derived_mass` is sized from a measured mass at the class density (data contract 1.4.0); the three `derived_h_*` are sized from H and an albedo |
-| `spectral_type_source` | `source`, `tholen`, `albedo`, `albedo_assumed`, `orbit`, `unknown` | only `source` and `tholen` rest on a spectrum; `orbit` types an untyped body from the Trojans outward as D (data contract 1.4.0) |
+| `diameter_source` | `measured`, `derived_mass`, `derived_h_measured_albedo`, `derived_h_taxonomy_albedo`, `derived_h_orbit_albedo`, `derived_h_gaia_class_albedo` | only `measured` is a size somebody observed; `derived_mass` is sized from a measured mass at the class density (data contract 1.4.0); the four `derived_h_*` are sized from H and an albedo, `derived_h_gaia_class_albedo` from the albedo of a Gaia placeholder class (1.13.0) |
+| `spectral_type_source` | `source`, `tholen`, `albedo`, `albedo_assumed`, `orbit`, `gaia_placeholder`, `unknown` | only `source` and `tholen` rest on a published class; `orbit` types an untyped body from the Trojans outward as D (data contract 1.4.0); `gaia_placeholder` (1.13.0) is AsteroidCatalog's four-class (S, C, V, D) reading of a Gaia DR4 spectrum, cross-validated at 76.5% and filling a class only where no source gave one, inside 4.6 AU |
 
-In `data-2026-11-13`, **149,718** of 1,580,325 bodies have a measured diameter
-and 171,109 a taxonomy from a source; the rest are inferred. ⚠️  **Mass is the
+In `data-2026-12-03`, **149,717** of 1,596,882 bodies have a measured diameter
+and 171,109 a taxonomy from a source; 23,904 are typed from a Gaia spectrum
+and the rest are inferred. ⚠️  **A Gaia-typed or Gaia-sized body carries
+Gaia DR4's non-commercial terms** ([CITATIONS.md](CITATIONS.md)): filter on the
+two labels before publishing a figure that rests on one. ⚠️  **Mass is the
 exposed quantity**: D scales as `p_V^-0.5` and mass as `p_V^-1.5`, so a
 factor-2 albedo error is a factor-2.8 mass error. Filter on
 `derived_diameter_is_estimate` before treating a derived row as comparable to

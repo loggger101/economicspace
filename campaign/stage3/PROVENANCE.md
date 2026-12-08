@@ -12,8 +12,10 @@ Every entry keeps the frozen value and range. None proposes a replacement. The
 rc- numbers are revision candidates in
 [General_Research](https://github.com/loggger101/General_Research); "current
 spacecost" means spacecost main at 0.18.4 (data contract 1.27.4) when the
-entries were written; since master v1.86.0 this repository is pinned to
-v0.19.0 (contract 1.28.0), which keeps each treatment named here.
+entries were written; since master v1.89.0 this repository is pinned to
+v0.23.0 (contract 1.31.1), which keeps each treatment named here but one:
+spacecost v0.21.0 adopted Epic Aerospace's $65/kg HTP listing (rc-319),
+which the two HTP entries below record. The frozen values are unchanged.
 
 ## Rows the same in every frozen set
 
@@ -180,7 +182,9 @@ does not credit a frozen value with a source its own row never named.
   and the derived **HTP / RP-1** $4.6875/kg. Unverified historical estimates:
   the HTP input is unsourced, and its current-source review is rc-319. Epic
   Aerospace's $65/kg listing is not a substitute until its date, order size
-  and shipping basis are matched (rc-705).
+  and shipping basis are matched (rc-705). Since spacecost v0.21.0 current
+  spacecost prices HTP at that listing, shipping excluded (rc-319), and the
+  blend at $57.19/kg; the frozen $5.00 and $4.6875 stand as written.
 
 ## `spacecost-0.14.0/` (pipeline 1.23.6)
 
@@ -262,7 +266,8 @@ does not credit a frozen value with a source its own row never named.
 ### propellants.csv
 
 - **HTP (98% peroxide monoprop)** and **HTP / RP-1**: as in 0.10.0 above,
-  unverified historical estimates under rc-319 (rc-706).
+  unverified historical estimates; current spacecost has since adopted the
+  $65/kg listing (rc-319, rc-706).
 - **MPD (lithium magnetoplasmadynamic)**, 4,000 s, 40 kg/N, 0.40. No source is
   recorded for the three values or the test device. Polk et al. (IEPC-2024-841,
   pp. 2, 6) summarise Princeton's facility capability and measured MAI lithium

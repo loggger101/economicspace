@@ -89,8 +89,8 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 
 ## Versions and release notes
 
-Current: catalog `1.11.0`, mineral_value `1.22.1`, transportation `1.28.0`,
-calc `1.48.0`, master `1.88.0` (checked by `verify_docs.py` check 2; the master
+Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
+calc `1.49.0`, master `1.89.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -505,7 +505,7 @@ lists every file it touched.
 ## Stages 1, 2 and 3 live in other repositories
 
 - **Stage 1 downloads a published catalog**; AsteroidCatalog builds and gates
-  it. The pinned catalog release is `data-2026-11-13`
+  it. The pinned catalog release is `data-2026-12-03`
   (`CatalogConfig.catalog_release`). Same pin, same bytes; nothing installs
   until every asset matches its sha256, manifest written last, staging in a
   fresh `mkdtemp`. `pipeline_version` there is the data contract, checked not
@@ -516,15 +516,15 @@ lists every file it touched.
   readers that branch on them updated (`verify_stage1.py` check 8 catches
   unknown ones).
 - **Stage 2 downloads published prices**; spacevalue builds and gates them.
-  The pinned price release is `prices-2026-11-20` (`MineralValueConfig.price_release`),
+  The pinned price release is `prices-2026-12-02b` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2 also
-  imports spacevalue itself, pinned to tag `v0.8.7`, for the names it re-exports
+  imports spacevalue itself, pinned to tag `v0.9.0`, for the names it re-exports
   (check 6 recomputes the installed table through them), and Stage 4 imports
   its `cargo` module, so a repin can move calc's numbers. The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence.
-- **Stage 3 is an adapter over spacecost, pinned to tag `v0.19.0`**, and
+- **Stage 3 is an adapter over spacecost, pinned to tag `v0.23.0`**, and
   spacevalue imports `spacecost.delivery` too, so a dropped name fails Stage 2
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.

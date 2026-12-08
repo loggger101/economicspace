@@ -27,11 +27,17 @@ attribution obligation.
 courtesy.** They are marked 🔔 below. If any figure derived from this pipeline
 is published, those citations travel with it.
 
+⚠️  **One source is non-commercial.** Since the catalog release
+`data-2026-12-03` (master v1.89.0), Stage 1 carries ESA Gaia DR4 values,
+which are CC BY-NC 3.0 IGO, and so is what is derived from them (section 1,
+Gaia). Every other source here permits commercial use.
+
 ---
 
 ## 1. Upstream data sources
 
-The four asteroid surveys reach this pipeline inside a published
+The asteroid surveys (SsODNet, NEOWISE, JPL's SBDB, MP3C, AKARI and Gaia
+DR4) reach this pipeline inside a published
 [AsteroidCatalog](https://github.com/loggger101/AsteroidCatalog) release,
 which Stage 1 installs; nothing here fetches them. Their endpoints, table names
 and fetch details are in that repository's `CITATIONS.md`, which is the
@@ -77,6 +83,57 @@ pipeline's ranking is in
 Physical-properties compilation, used as a supplement. MP3C asks to be
 acknowledged by name rather than through a single paper
 (`https://mp3c.oca.eu/citations/`).
+
+### AKARI AcuA V1.0 (ISAS/JAXA)
+
+Mid-infrared diameters and albedos for about 5,000 asteroids from a second
+spacecraft, in the catalog since data contract 1.12.0.
+
+> Usui, F., et al. (2011). Asteroid Catalog Using Akari: AKARI/IRC Mid-Infrared
+> Asteroid Survey. *Publications of the Astronomical Society of Japan*, 63,
+> 1117-1138. 2011PASJ...63.1117U
+
+**Terms**: the ISAS Data Policy permits commercial use and asks that the
+origin be given as "ISAS/JAXA" and a modification be described;
+AsteroidCatalog's `CITATIONS.md` says which two it makes.
+
+### ESA Gaia Data Release 4 (Solar System objects)
+
+Spin solutions, proper elements, binary candidates and reflectance spectra,
+in the catalog since data contract 1.13.0 (`data-2026-12-03`). What reaches
+this pipeline's numbers: a `spectral_type` whose `spectral_type_source` is
+`gaia_placeholder`, a diameter whose `diameter_source` is
+`derived_h_gaia_class_albedo`, and the composition, mass and mission that
+follow from them; and a `rotation_period_h` Gaia supplied, which sizes the
+night-side battery (`model_eclipse_power`, on by default) and the opt-in
+spin limit. The placeholder classes are AsteroidCatalog's
+classification of Gaia's spectra, not ESA's.
+
+ESA asks for this acknowledgement:
+
+> This work has made use of data from the European Space Agency (ESA) mission
+> Gaia (https://www.cosmos.esa.int/gaia), processed by the Gaia Data
+> Processing and Analysis Consortium (DPAC,
+> https://www.cosmos.esa.int/web/gaia/dpac/consortium). Funding for the DPAC
+> has been provided by national institutions, in particular the institutions
+> participating in the Gaia Multilateral Agreement.
+
+and that both of these be cited:
+
+> Gaia Collaboration, Prusti, T., et al. (2016). The Gaia mission.
+> *Astronomy & Astrophysics*, 595, A1.
+> https://doi.org/10.1051/0004-6361/201629272
+
+> Gaia Collaboration et al. (2026b). Gaia Data Release 4: content and
+> properties.
+
+**Terms: CC BY-NC 3.0 IGO** (`https://www.cosmos.esa.int/web/gaia-users/license`),
+with ESA's terms for its space-science archive governing commercial use.
+They travel with what is derived from Gaia's values, so a published figure
+resting on a Gaia-typed or Gaia-sized body carries them; filter on the two
+labels above, or build the catalog with `use_gaia=False` in AsteroidCatalog,
+to stay clear of them. AsteroidCatalog's `CITATIONS.md` is the authority
+for the fetch details and the DR4 papers still to come.
 
 ### Commodity prices and in-space demand
 
@@ -378,7 +435,7 @@ cuspaceflight/CamPyRoS, GPL-3.0; CelestiaProject/Celestia, GPL-2.0).
 
 ## 6. Software this pipeline depends on
 
-⚠️  **spacecost** is this project's own, extracted from Stage 3 and MIT licensed; it is pinned to tag `v0.19.0` and carries every launch, propellant, Delta-v, operational and storage row, with the citations for them, since `v0.3.0` the delivery chains Stage 2's prices are built on, and since `v0.14.0` the recorded fuel quotes.
+⚠️  **spacecost** is this project's own, extracted from Stage 3 and MIT licensed; it is pinned to tag `v0.23.0` and carries every launch, propellant, Delta-v, operational and storage row, with the citations for them, since `v0.3.0` the delivery chains Stage 2's prices are built on, and since `v0.14.0` the recorded fuel quotes.
 
 ⚠️  **asteroid_catalog** is this project's own too, extracted from Stage 1 and
 MIT licensed. It carries the four survey fetchers, the cross-match, the
@@ -389,7 +446,7 @@ travel with it**: its own `CITATIONS.md` carries every survey's endpoint and
 citation in full, each release's notes repeat them, and section 1 above is
 this repository's statement of what it owes them.
 
-⚠️  **spacevalue** is this project's own as well, extracted from Stage 2 and MIT licensed; it is pinned to tag `v0.8.7` and carries the mineral reference table, the destinations, the in-space utility and demand tables and the recorded metal quotes, with the citations for them, and since calc 1.33.0 Stage 4's cargo valuation (`spacevalue.cargo`), which cites nothing of its own: its prices and yields are the table's. Stage 2 installs one of its published price releases, pinned by `MineralValueConfig.price_release`.
+⚠️  **spacevalue** is this project's own as well, extracted from Stage 2 and MIT licensed; it is pinned to tag `v0.9.0` and carries the mineral reference table, the destinations, the in-space utility and demand tables and the recorded metal quotes, with the citations for them, and since calc 1.33.0 Stage 4's cargo valuation (`spacevalue.cargo`), which cites nothing of its own: its prices and yields are the table's. Stage 2 installs one of its published price releases, pinned by `MineralValueConfig.price_release`.
 
 Runtime, from `requirements.txt`: **requests**, **pandas**, **numpy**,
 **tqdm**, **spacecost** and **spacevalue**. Dashboard, from `requirements-ui.txt`:

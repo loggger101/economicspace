@@ -821,6 +821,9 @@ LABELS = {
         "albedo": "inferred from a measured albedo",
         "albedo_assumed": "inferred from the albedo assumed for the "
                           "diameter, the weakest class",
+        "gaia_placeholder": "classified from its Gaia DR4 reflectance "
+                            "spectrum by AsteroidCatalog's placeholder "
+                            "S/C/V/D model (CC BY-NC data)",
     },
     "diameter_source": {
         "measured": "measured",
@@ -831,6 +834,8 @@ LABELS = {
         "derived_h_measured_albedo": "from H and a measured albedo",
         "derived_h_fallback_albedo": "from H and a fallback albedo",
         "derived_mass": "from a measured mass at its class's density",
+        "derived_h_gaia_class_albedo": "from H and the albedo of its Gaia "
+                                       "placeholder class",
     },
 }
 
@@ -1601,17 +1606,32 @@ def part_prices(S, out):
             name = "Heat shield / TPS for Earth return"
             row = spacecost_row("load_operational_costs", "category", name,
                                 "value", rates["entry"])
+            # spacecost v0.23.0 prices what an entry discards as what it is
+            # made of (rc-982), a blend of three rows; before it, all of it
+            # at the TPS row, which is what a table priced earlier reads.
+            blend = row is None and bool(rates.get("entry_blend"))
             S.put("h_edl", "h_edl", "the entry system an edl leg discards",
                   rates["entry"], "$/kg",
                   cite_spacecost_row(
                       "load_operational_costs", name, "read as "
-                      "<i>ENTRY_SYSTEM_USD_PER_KG</i> in "
-                      "<b>spacecost/delivery.py</b>, the nearest priced "
-                      "article", row)
+                      "<i>ENTRY_SYSTEM_USD_PER_KG_BEFORE_V0230</i> in "
+                      "<b>spacecost/delivery.py</b>, the TPS row, which "
+                      "priced every kilogram an entry discarded before "
+                      "spacecost 0.23.0", row)
                   if row is not None else
-                  "<b>spacecost/delivery.py</b>, "
-                  "<i>ENTRY_SYSTEM_USD_PER_KG</i>: the TPS row, the nearest "
-                  "priced article.")
+                  ("<b>spacecost/delivery.py</b>, "
+                   "<i>ENTRY_SYSTEM_USD_PER_KG</i>: per kilogram discarded, "
+                   "%s at the TPS row (<i>Heat shield / TPS for Earth "
+                   "return</i>), %s at the return-capsule row and the rest, "
+                   "%s, at the expendable-upper-stage row "
+                   "(<i>MARS_EDL_*_SHARE</i>, the two 20 t designs of Dwyer "
+                   "Cianciolo et al. 2020, General_Research rc-982)."
+                   % (P(sd.MARS_EDL_TPS_SHARE), P(sd.MARS_EDL_STRUCTURE_SHARE),
+                      P(sd.MARS_EDL_OTHER_SHARE))
+                   if blend else
+                   "<b>spacecost/delivery.py</b>, "
+                   "<i>ENTRY_SYSTEM_USD_PER_KG</i>: the TPS row, the nearest "
+                   "priced article."))
     chain = C["chain"]
     prior = 1.0
     keys = ["c_LEO"]
