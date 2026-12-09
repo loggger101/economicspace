@@ -880,7 +880,8 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     # fails as blind.  The gate's check8_guard.py holds the rung, solve, ladder
     # and sale counts to Python mode's exactly.
     rust = getattr(calc, "_ES_LADDER", None) is not None
-    if rust and not hasattr(calc, "_ES_LADDER_HOOK"):
+    if rust and not (hasattr(calc, "_ES_LADDER_HOOK")
+                     and hasattr(calc, "_ES_SALE_HOOK")):
         print("\n*** NOT VERIFIED: this calc has no check 8 hook into the Rust "
               "ladder; run it with ECONOMICSPACE_RUST=0.")
         return False
@@ -893,7 +894,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     stats = dict(combos=0, prunable=0, solves=0, rungs=0, key=0, cost=0,
                  gross=0, payload=0, planted=0, unbounded=0,
                  ladders=0, sales=0, ceiling=0, planted_ceiling=0,
-                 rust_rungs=0, rust_planted=0, key_solves=0)
+                 rust_rungs=0, rust_planted=0, key_solves=0, rust_sales=0)
     state = {"cur": None, "best": None, "ceil": None}
 
     def evaluate_combo(asteroid_row, vehicle, propellant, bulk_value_per_kg,
@@ -938,6 +939,14 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
         out = orig_tail(*a, **k)
         rung(out["total_cost"] if isinstance(out, dict) else out)
         return out
+
+    def rust_sales(values):
+        """Every capped sale the Rust ladder made itself (calc 1.49.2,
+        calc._ES_SALE_HOOK): `sale` holds each to the ceiling as it would a
+        sale Python made."""
+        for value in values:
+            stats["rust_sales"] += 1
+            sale(value)
 
     def rust_rungs(totals):
         """Every rung the Rust ladder priced alone (calc._ES_LADDER_HOOK)."""
@@ -1004,6 +1013,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     calc._capped_sale_value = capped
     if rust:
         orig_hook, calc._ES_LADDER_HOOK = calc._ES_LADDER_HOOK, rust_rungs
+        orig_sale_hook, calc._ES_SALE_HOOK = calc._ES_SALE_HOOK, rust_sales
     try:
         for name in names:
             for k in stats:
@@ -1030,7 +1040,8 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
             if rust:
                 print(f"  {name:13s} Rust ladder:  {stats['rust_rungs']:8d} rungs "
                       f"priced in Rust alone, planted caught on "
-                      f"{stats['rust_planted']} of them")
+                      f"{stats['rust_planted']} of them; "
+                      f"{stats['rust_sales']} capped sales made in Rust")
             # calc v1.42.0: the rung ceiling.  Only a searched cell has a
             # ladder, so only a searched cell can be blind to it.
             searched = "search" in name
@@ -1049,6 +1060,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     finally:
         if rust:
             calc._ES_LADDER_HOOK = orig_hook
+            calc._ES_SALE_HOOK = orig_sale_hook
         calc.evaluate_combo, calc._mission_cost_tail = orig_ec, orig_tail
         calc._evaluate_combo_at_ratio, calc.evaluate_asteroid = orig_solve, orig_ea
         calc._rung_gross_ceiling, calc.optimal_payload_mix = orig_ceil, orig_knap

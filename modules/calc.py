@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.1"
+    pipeline_version: str = "1.49.2"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -6741,6 +6741,11 @@ _ES_LADDER = _ES_CORE.ProgrammeLadder() if _ES_CORE is not None else None
 # `_price_programme` (the rungs check 8's `_mission_cost_tail` wrapper cannot
 # see).  None, the default, collects nothing.
 _ES_LADDER_HOOK = None
+# calc 1.49.2: the same for the capped sales the Rust ladder makes itself
+# (`ladder.rs`, M1 of RATIO_SEARCH.md), which reach neither
+# `_capped_sale_value` nor `optimal_payload_mix`, so verify.py check 8 would
+# not see them.  None outside check 8.
+_ES_SALE_HOOK = None
 
 
 # What each Rust object answered and what it handed back to Python, in this
@@ -8543,6 +8548,14 @@ def _evaluate_combo_at_ratio(
             price=lambda n, f, w: _price_programme(n, f, w, full=False),
             refine=lambda f: _fleet_refinement_cached(f, fleet_ladder),
             rung_hook=_ES_LADDER_HOOK,
+            # calc 1.49.2: what a capped rung's sale reads, so a hold that is
+            # not engineered (`price_engineered_hold`, the default) is sold in
+            # Rust by spacevalue's own `capped_sale_value` rather than by
+            # calling `_price_programme` back.  An engineered hold still is.
+            sale_terms=sale_terms, surplus_frac=surplus_frac,
+            engineered=bool(beneficiate and payload_mix
+                            and not config.price_engineered_hold),
+            sale_hook=_ES_SALE_HOOK,
         )
     if _rl is not None and _rl[0] not in (0, 2):
         # a stale or mismatched build: never read an unknown answer

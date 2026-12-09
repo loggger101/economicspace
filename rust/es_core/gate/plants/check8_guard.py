@@ -14,6 +14,8 @@ REF.json caches the Python-mode counts (built when missing).  Exit 0 when the
 Rust leg passes check 8 and every count matches; 1 otherwise.
   --plant nohook   the ladder never receives the hook (a build that ignores it)
   --plant half     the hook sees every other total (a build that drops some)
+  --plant halfsales  the sale hook (calc 1.49.2) sees every other capped sale
+                   the ladder made itself
   --ladder-only    calc imported in Python mode with only `_ES_LADDER` swapped
                    for the installed es_core's, which is how a PLANTED es_core
                    (refused by calc's import guard) gets here
@@ -54,6 +56,13 @@ def counts(rust: str, plant: str) -> dict:
             """The real ladder, with the hook dropped or thinned."""
 
             def run(self, **kw):
+                if plant == "halfsales":
+                    # calc 1.49.2: the sale hook sees every other capped sale
+                    # the ladder made itself; the rung hook is left whole
+                    sales = kw.get("sale_hook")
+                    if sales is not None:
+                        kw["sale_hook"] = lambda values: sales(values[::2])
+                    return real.run(**kw)
                 hook = kw.pop("rung_hook", None)
                 if plant == "half" and hook is not None:
                     kw["rung_hook"] = lambda totals: hook(totals[::2])
@@ -110,6 +119,11 @@ def main(argv) -> int:
     print("rust leg (%s%s):" % (rust, ", plant " + plant if plant else ""))
     rs = child(rust, plant)
     good = bool(py["_ok"]) and bool(rs["_ok"])
+    # calc 1.49.2: a Rust leg that made no capped sale itself cannot show the
+    # sale hook works (`rust_sales` exists only in Rust mode)
+    if rust == "full" and not any(rs[name].get("rust_sales", 0) for name, _c in CELLS):
+        print("PARITY no capped sale was made in Rust: the sale hook is untested")
+        good = False
     for name, _cap in CELLS:
         diff = [k for k in SAME if py[name][k] != rs[name][k]]
         good &= not diff and rs[name]["rust_rungs"] > 0
