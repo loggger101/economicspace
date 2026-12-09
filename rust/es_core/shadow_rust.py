@@ -155,7 +155,11 @@ SWAP = ("max_return_payload_kg", "_ES_LOOP", "_ES_LADDER",
         "_capped_sale_value", "_hold_refining")
 current = ["rust"]          # the mode a top-level call (from evaluate_combo) is in
 stats = {"calls": 0, "mismatch": 0, "py_s": 0.0, "rs_s": 0.0,
-         "outside_calls": 0, "outside_mismatch": 0}
+         "outside_calls": 0, "outside_mismatch": 0,
+         "key_only": 0, "full": 0}
+# calc 1.49.1: the exact type of each CandKey field, on both modes' keys
+# (RATIO_SEARCH.md 5.1.3 step 8: it fixes what a Rust key must return).
+key_types = {}
 shown = []
 
 
@@ -179,6 +183,11 @@ def shadow(*a, **kw):
     r_py = run_in("python", a, kw)
     r_rs = run_in("rust", a, kw)
     stats["calls"] += 1
+    stats["key_only" if kw.get("key_only") else "full"] += 1
+    if kw.get("key_only"):
+        for r in (r_py, r_rs):
+            for f, v in (r or {}).items():
+                key_types.setdefault(f, set()).add(type(v).__name__)
     d = bitsame.diffs(r_py, r_rs, "result")
     if d:
         stats["mismatch"] += 1
@@ -228,6 +237,9 @@ print()
 print("SHADOW  %d calls compared, %d mismatches" % (stats["calls"], stats["mismatch"]))
 for d in shown:
     print("   ", "; ".join(d))
+print("KEYS    key-only calls %d, full calls %d; key field types %s"
+      % (stats["key_only"], stats["full"],
+         ", ".join("%s %s" % (f, "/".join(sorted(t))) for f, t in key_types.items())))
 print("LOOP    answered in Rust %d, handed to Python %d (%.1f%% Rust)" % (fast, slow, 100 * share))
 print("PATHS   " + ", ".join("%s %d" % kv for kv in coverage.items()))
 print("LADDER  " + ", ".join("%s %d" % kv for kv in sorted(RS_LADDER.stats().items())))
@@ -265,6 +277,7 @@ print("LADDER  %.1f%% of ladders in Rust; self-check mismatches %d" % (100 * lad
 outside_expected = (calc.CONFIG.prune_infeasible_combos
                     or calc.CONFIG.prune_dominated_combos)
 ok = (stats["mismatch"] == 0 and stats["calls"] > 0 and share > 0.5
+      and (stats["key_only"] > 0 or not calc._KEY_ONLY_SEARCH)
       and ladder_share > 0.5 and lst["selfcheck_mismatch"] == 0
       and (stats["outside_calls"] > 0 or not outside_expected)
       and stats["outside_mismatch"] == 0
