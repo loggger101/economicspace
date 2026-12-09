@@ -8548,7 +8548,7 @@ def _evaluate_combo_at_ratio(
         # a stale or mismatched build: never read an unknown answer
         raise RuntimeError("es_core.ProgrammeLadder returned kind %r" % (_rl[0],))
     if _rl is not None and _rl[0] == 2:
-        best_n, best_f, best_w, priced_count = _rl[1]
+        best_n, best_f, best_w, priced_count = _rl[1][:4]
         best_priced = (None,)       # re-priced in full below, as always
     else:
         best_n, best_f, best_w = programmes[0]
@@ -8600,13 +8600,15 @@ def _evaluate_combo_at_ratio(
     # calc 1.49.1, `key_only`: the search needs this candidate's total and
     # gross and nothing else, so the winning programme is priced on its total
     # alone (`full=False`, the float the ladder already compares on) and the
-    # dict below is never built.  The Rust ladder returns only its choice,
-    # hence the one price here; the Python ladder's winner is already priced.
-    # Nothing between here and the dict can refuse the candidate.
+    # dict below is never built.  Either ladder has priced the winner already:
+    # the Python one in `best_priced`, the Rust one in its answer, which
+    # carries the winning rung's total and gross (`ladder.rs`), so no rung is
+    # priced twice.  Nothing between here and the dict can refuse it.
     if key_only:
         if len(best_priced) == 1:
-            best_priced = _price_programme(best_n, best_f, best_w, full=False)
-        k_total, k_gross = best_priced[1], best_priced[2]
+            k_total, k_gross = _rl[1][4], _rl[1][5]
+        else:
+            k_total, k_gross = best_priced[1], best_priced[2]
         if _KEY_ONLY_AUDIT:
             _audit_key_totals(_price_programme(best_n, best_f, best_w, full=True),
                               k_total, k_gross)
