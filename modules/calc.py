@@ -8563,6 +8563,21 @@ def _evaluate_combo_at_ratio(
     if _rl is not None and _rl[0] == 2:
         best_n, best_f, best_w, priced_count = _rl[1][:4]
         best_priced = (None,)       # re-priced in full below, as always
+        # calc 1.49.2: a winning rung the Rust ladder SOLD itself (a capped
+        # sale, M1) was never seen by `cap_by_programme`, which Python's own
+        # ladder fills as it sells; the re-price below would sell it again.
+        # So its entry goes in as `_price_programme` builds one from
+        # `_capped_sale_value`'s answer, and the re-price reads it as it
+        # would have after a Python ladder.
+        if _rl[1][6] is not None:
+            cvalue, cunsold, csurplus = _rl[1][6]
+            cap_by_programme[(best_n, best_f)] = (
+                cvalue,
+                cvalue / gross_base if gross_base > 0 else 1.0,
+                cunsold,
+                cvalue / m_payload if m_payload > 0 else 0.0,
+                csurplus,
+            )
     else:
         best_n, best_f, best_w = programmes[0]
         best_priced  = _price_programme(best_n, best_f, best_w,

@@ -546,13 +546,16 @@ enum Cap {
     Plain,
     /// Python priced it (and holds the entry in its own memo)
     Py,
-    /// sold here (M1): the capped value, pre-reliability
-    Native(f64),
+    /// sold here (M1): `capped_sale_value`'s (value, unsold kg, surplus kg),
+    /// the value pre-reliability
+    Native(f64, f64, f64),
 }
 
 struct Rung {
     total: f64,
     g: f64,
+    /// M1: the capped sale this rung was priced with when it was made here
+    sale: Option<(f64, f64, f64)>,
 }
 
 /// One rung, as `_price_programme(n, f, w, full=False, incumbent)`; `None`
@@ -575,14 +578,16 @@ fn price_rung(
             stats[5] += 1;
             return Ok(None);
         }
-        return Ok(Some(Some(Rung { total, g })));
+        return Ok(Some(Some(Rung { total, g, sale: None })));
     }
     let mut g = x.gross_base;
+    let mut native_sale: Option<(f64, f64, f64)> = None;
     if x.capacity_applies {
         match caps.get(&(n, fleet)) {
             Some(Cap::Plain) => {}
-            Some(Cap::Native(v)) => {
+            Some(Cap::Native(v, u, sk)) => {
                 g = *v;
+                native_sale = Some((*v, *u, *sk));
             }
             Some(Cap::Py) => {
                 let (tc, gp) = tryc!(cb.price(n, fleet, w));
@@ -590,7 +595,7 @@ fn price_rung(
                     stats[5] += 1;
                     return Ok(None);
                 }
-                return Ok(Some(Some(Rung { total, g: gp })));
+                return Ok(Some(Some(Rung { total, g: gp, sale: None })));
             }
             None => {
                 let window = if x.model_market_wave_clock {
@@ -641,16 +646,17 @@ fn price_rung(
                     let native = match (terms, &x.native_sale) {
                         (Some(t), Some((_, surplus))) => {
                             let (v, u, sk) = core::capped_sale_value(t, window, *surplus);
-                            if v.is_nan() || u.is_nan() || sk.is_nan() { None } else { Some(planted_capped(v)) }
+                            if v.is_nan() || u.is_nan() || sk.is_nan() { None } else { Some((planted_capped(v), u, sk)) }
                         }
                         _ => None,
                     };
-                    if let Some(v) = native {
+                    if let Some((v, u, sk)) = native {
                         stats[6] += 1;
                         if let Some(s) = cb.sales.as_mut() {
                             s.push(v);
                         }
-                        caps.insert((n, fleet), Cap::Native(v));
+                        caps.insert((n, fleet), Cap::Native(v, u, sk));
+                        native_sale = Some((v, u, sk));
                         g = v;
                     } else {
                         stats[2] += 1;
@@ -660,7 +666,7 @@ fn price_rung(
                             return Ok(None);
                         }
                         caps.insert((n, fleet), Cap::Py);
-                        return Ok(Some(Some(Rung { total, g: gp })));
+                        return Ok(Some(Some(Rung { total, g: gp, sale: None })));
                     }
                 }
             }
@@ -678,7 +684,7 @@ fn price_rung(
     } else {
         cb.rust_only(total);
     }
-    Ok(Some(Some(Rung { total, g })))
+    Ok(Some(Some(Rung { total, g, sale: native_sale })))
 }
 
 /// `ProgrammeLadder.run`'s keywords: the required ones, then the optional
@@ -758,7 +764,7 @@ impl<'py> Got<'py> {
 /// or None for fallback.
 fn run_ladder(
     x: &In, p: &Pro, cb: &mut Cbs, refine: &Bound<'_, PyAny>, stats: &mut [u64; 7],
-) -> Step<(i64, i64, Option<i64>, i64, f64, f64)> {
+) -> Step<(i64, i64, Option<i64>, i64, f64, f64, Option<(f64, f64, f64)>)> {
     let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
     // borrowed once per ladder from the owned terms in `x`
     let owned_terms: Option<Vec<core::SaleTerm<'_>>> = x.native_sale.as_ref().map(|(t, _)| {
@@ -768,7 +774,7 @@ fn run_ladder(
     let (mut best_n, mut best_f, mut best_w) = x.programmes[0];
     let first = tryo!(tryc!(price_rung(x, terms, p, best_n, best_f, best_w, None, cb, &mut caps, stats)));
     let mut best_key = objective_key(first.g - first.total, first.g, first.total, x.on_profit);
-    let (mut best_total, mut best_g) = (first.total, first.g);
+    let (mut best_total, mut best_g, mut best_sale) = (first.total, first.g, first.sale);
     if key_nan(best_key) {
         return Ok(None);
     }
@@ -785,7 +791,7 @@ fn run_ladder(
         if key_gt(key, best_key) {
             best_key = key;
             (best_n, best_f, best_w) = (n, f, w);
-            (best_total, best_g) = (c.total, c.g);
+            (best_total, best_g, best_sale) = (c.total, c.g, c.sale);
         }
     }
     // `if len(programmes) > 1:` -- always, here: calc.py only calls with >1.
@@ -811,10 +817,10 @@ fn run_ladder(
         if key_gt(key, best_key) {
             best_key = key;
             (best_n, best_f) = (n, f);
-            (best_total, best_g) = (c.total, c.g);
+            (best_total, best_g, best_sale) = (c.total, c.g, c.sale);
         }
     }
-    Ok(Some((best_n, best_f, best_w, priced, best_total, best_g)))
+    Ok(Some((best_n, best_f, best_w, priced, best_total, best_g, best_sale)))
 }
 
 #[pyclass(frozen)]
@@ -975,7 +981,7 @@ impl ProgrammeLadder {
                 self.stats[i].fetch_add(*v, Relaxed);
             }
         }
-        let Some((bn, bf, bw, priced, btotal, bg)) = res else { return fallback(self) };
+        let Some((bn, bf, bw, priced, btotal, bg, bsale)) = res else { return fallback(self) };
         if let (Some(h), Some(totals)) = (hook.as_ref(), cb.rungs.take()) {
             h.call1((PyList::new(py, totals)?,))?;
         }
@@ -992,6 +998,10 @@ impl ProgrammeLadder {
             bn.into_pyobject(py)?.into_any(), bf.into_pyobject(py)?.into_any(),
             bw_obj, priced.into_pyobject(py)?.into_any(),
             btotal.into_pyobject(py)?.into_any(), bg.into_pyobject(py)?.into_any(),
+            match bsale {
+                Some((v, u, sk)) => PyTuple::new(py, [v, u, sk])?.into_any(),
+                None => py.None().into_bound(py),
+            },
         ])?;
         PyTuple::new(py, [KIND_DONE.into_pyobject(py)?.into_any(), inner.into_any()])
     }
