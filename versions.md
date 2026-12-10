@@ -419,7 +419,7 @@ M3c2 (containment and the plant settle), M3d-M3f, M4.
 
 | check | result |
 |---|---|
-| `gate/gate_all.sh` | %GATE% |
+| `gate/gate_all.sh`, with the M3b and M3c1 steps and plants | 58 steps, 0 bad |
 
 ## master v1.93.0
 
