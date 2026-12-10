@@ -400,6 +400,8 @@ OneDrive (this release's own environment, separate from master v1.90.0's):
 
 | check | result |
 |---|---|
+| `verify.py check` against the pre-M0 baseline, `ECONOMICSPACE_RUST=0` and the variable unset | ALL CHECKS PASSED in both: check 1 MATCH on all four cells; in Rust mode check 8 audited 294,668 capped sales on benef+search, every one made in Rust, the same count as Python mode |
+| `gate/gate_all.sh`, 43 steps (with `planted_capped_defect`, the thinned-sales plant and the engineered-hold shadow) | 43 as required, 0 bad |
 | shadow, benef/search, 40 rows | 193,799 calls compared, 0 mismatches; 94,297 capped rungs sold in Rust, 0 called back; ladder audit 0 mismatches |
 | shadow, raw/search, 60 rows | 23,655 calls, 0 mismatches; 17,988 capped rungs sold in Rust, 0 called back |
 | shadow, reliability + WACC + learning, 12 rows | 65,045 calls, 0 mismatches; 33,529 capped rungs sold in Rust |

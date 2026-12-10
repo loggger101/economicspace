@@ -342,24 +342,29 @@ asteroid, the time did not move and no collection ran.
 | remembering a combo's ratio solves inside `evaluate_combo` (the same ratio solved twice) | counted, not built | 6 repeats in 48,241 solves (0.01%) | declined: there is almost nothing to remember |
 | sharing pass 1, the EP stage floor and the second solve between the pre-filter (`_closes_carrying_its_own_stage`) and the combo bound (`_combo_key_bound`) | not built | sampler estimate ~0.5% of benef/search, ~1.5-3% of raw (not measured per call) | declined as an easy win: under the bar on the expensive cells, and it changes what the bound's admissibility proof reads (CLAUDE.md: a change to pass 1's inputs re-proves the bound) |
 
-### Open candidates (sized by the sampler only, not built)
+### Open candidates (2026-12-09, after M0 and M1)
 
-Each is above the ~2% bar on the sampler's figure, and each is a real port
-rather than an easy win. Measure one per call (the method above) before
-starting it.
+Sized from the full-catalog campaign and the sampler above ("Where the time
+goes now"); measure one per call before starting it.
 
-- **Price the ladder's capped rungs in `ladder.rs`.** The capacity branch of
-  `_price_programme` (window or wave clock, `_capped_sale_value`, the
-  reshaped knapsack with caps) and `_mission_cost_tail`, using
-  `spacevalue_cargo_core`, which es_core already links, rather than calling
-  back through Python. ~4% of benef search and ~3% of raw, at most ~7% and
-  ~5%. It touches the rung
-  ceiling's proof: check 8 audits every capped sale, and a change to the
-  capacity branch re-proves `_rung_gross_ceiling`.
+- **Done since the last list:** the ladder's capped rungs (M1, 4.3% of
+  search; the engineered hold still calls back, off by default) and, not on
+  the list, the key-only search (M0, 9-11% of beneficiated search).
+- **The evaluator itself (M3, then M4: RATIO_SEARCH.md).** Everything in
+  `_evaluate_combo_at_ratio` but the loop and ladder calls (the plant and
+  containment settles, the delivered value, the market and cost prologue
+  blocks, the repairs) plus `selection_key` reads roughly 37-43% of
+  beneficiated search on the sampler, and beneficiated cells are 90% of a
+  full 2x2's core time. It is the only lever left of that size, and the
+  plan's M2 (the cost prologue, replay-verified) is its first step.
 - **Port the raw pre-filter and combo bound** (`_closes_carrying_its_own_stage`,
-  `_pass1_cascade`, `_combo_key_bound`): ~18% of raw search, ~3% of benef.
-  The bound is admissible by a term-by-term proof, and `verify.py` check 8
-  must catch a planted floor on the Rust bound before it can be trusted.
+  `_pass1_cascade`, `_combo_key_bound`): 30.4% of raw/search at calc
+  1.49.0 (it was ~18% at 1.46.0), 3.3% of beneficiated. Raw cells are a tenth
+  of the campaign's core time, so at most ~3% of a full 2x2. The bound is
+  admissible by a term-by-term proof, and `verify.py` check 8 must catch a
+  planted floor on the Rust bound before it can be trusted.
+- **The engineered hold's capped rungs** (`price_engineered_hold=False`):
+  the knapsack with caps in `ladder.rs`; no default run reaches it.
 
 ## Build
 
