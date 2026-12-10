@@ -1476,7 +1476,12 @@ def m3f(argv):
     arguments to the key (`es_core.m3f_key`, every repair recursing in Rust),
     against what the frame returned: None for None; for a key or a full row,
     the six fields every chooser reads, bit for bit (and a key's candidate).
-    A hand-back is counted by its reason."""
+    A hand-back is counted by its reason.
+
+    calc 1.49.4: the handles are calc's own (`calc._m3f_handles`, what the
+    search evaluates its candidates from), and each frame's are also held to
+    the ones built here independently (`HANDLES` counts any that differ; the
+    knapsack callbacks are compared by what they answer, not by identity)."""
     expect = "--expect-defect" in argv
     argv = [x for x in argv if x != "--expect-defect"]
     if es_core.planted_defect() != expect:
@@ -1488,16 +1493,44 @@ def m3f(argv):
         setattr(calc.CONFIG, field, ast.literal_eval(value))
         print("SET     %s = %r" % (field, getattr(calc.CONFIG, field)))
         rest = rest[2:]
-    n = dict(frames=0, keys=0, rows=0, none=0, match=0, differ=0, rs_frames=0)
+    n = dict(frames=0, keys=0, rows=0, none=0, match=0, differ=0, rs_frames=0,
+             handles=0, handles_differ=0)
     back, shown, stack = {}, [], []
     mon = sys.monitoring
     tool = mon.PROFILER_ID
     mon.use_tool_id(tool, "verify_sections_m3f")
+    CB = ("hold_refining_ben", "hold_refining_raw", "cargo_water_ben", "cargo_water_raw")
+
+    def same(x, y):
+        """Equal value for value, floats by their bits."""
+        if isinstance(x, dict) and isinstance(y, dict):
+            return x.keys() == y.keys() and all(same(x[k], y[k]) for k in x)
+        if isinstance(x, (tuple, list)) and isinstance(y, (tuple, list)):
+            return type(x) is type(y) and len(x) == len(y) and all(map(same, x, y))
+        if isinstance(x, float) or isinstance(y, float):
+            return type(x) is type(y) and not bitsame.diffs(x, y)
+        return type(x) is type(y) and x == y
 
     def on_start(code, offset):
         a = {k: v for k, v in sys._getframe(1).f_locals.items() if k in ARGS}
         run, body, combo, cand = handles(a)
-        res = es_core.m3f_key(run, body, combo, cand, extra_dict(a), s1_dict(a), s2_dict(a),
+        h = calc._m3f_handles(a["asteroid_row"], a["vehicle"], a["propellant"],
+                              a["bulk_value_per_kg"], a["ops_df"], a["config"], a["phases"],
+                              a["markets"], a["isru"], a["ctx"], a["market_mode"], a["refinery"])
+        mine = (run, body, combo, extra_dict(a), s1_dict(a), s2_dict(a))
+        ex_c, ex_m = dict(h[3]), dict(mine[3])
+        ex_m["payload_cap_kg"] = None   # calc's is the top frame's; Rust sets each frame's
+        ok = all(same(x, y) for x, y in zip(h[:3] + h[4:], mine[:3] + mine[4:]))
+        probe = (500.0, 1000.0)
+        for k in CB:
+            ok &= same(ex_c.pop(k)(*probe), ex_m.pop(k)(*probe))
+        ok &= same(ex_c, ex_m)
+        n["handles"] += 1
+        if not ok:
+            n["handles_differ"] += 1
+            if len(shown) < 4:
+                shown.append("calc._m3f_handles differs from the replay's")
+        res = es_core.m3f_key(h[0], h[1], h[2], cand, h[3], h[4], h[5],
                               a["payload_cap_kg"], a["_repair_depth"], a["_damped_steps"],
                               a["_relax"], a["_resize_load"])
         stack.append(res)
@@ -1560,12 +1593,15 @@ def m3f(argv):
           "Rust frames, recursions included): %(keys)d keys and %(rows)d full rows compared, "
           "%(none)d None; %(match)d as Python did, %(differ)d not" % n)
     print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
+    print("HANDLES %(handles)d frames' calc._m3f_handles held to the replay's: "
+          "%(handles_differ)d differ" % n)
     for s_ in shown:
         print("   ", s_)
     if expect:
         print("PLANT", "CAUGHT" if n["differ"] else "MISSED")
         return 0 if n["differ"] else 1
-    ok = n["frames"] > 0 and n["differ"] == 0 and n["keys"] + n["rows"] > 0
+    ok = (n["frames"] > 0 and n["differ"] == 0 and n["keys"] + n["rows"] > 0
+          and n["handles_differ"] == 0)
     print("VERDICT", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 

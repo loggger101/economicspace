@@ -74,6 +74,7 @@ pub struct Ops {
 }
 
 /// Everything the prologue reads, after Python's own conversions.
+#[derive(Clone, Copy)]
 pub struct In {
     pub ops: Ops,
     // the mass cascade (`float(...)`, `.get(..., default)` already applied)

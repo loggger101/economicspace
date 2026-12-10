@@ -669,8 +669,14 @@ fn read_handles<'py>(
     run: &Bound<'py, PyDict>, body: &Bound<'py, PyDict>,
     combo: &Bound<'py, PyDict>, cand: &Bound<'py, PyDict>,
 ) -> PyResult<Option<(evaluator::Run, evaluator::Body, evaluator::Combo, evaluator::Cand)>> {
+    let Some((r, bd, c)) = read_rbc(run, body, combo)? else { return Ok(None) };
+    let Some(x) = read_cand(cand)? else { return Ok(None) };
+    Ok(Some((r, bd, c, x)))
+}
+
+/// The candidate's own arguments, each of the type Python's arithmetic sees.
+fn read_cand<'py>(cand: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Cand>> {
     use pyo3::exceptions::PyTypeError;
-    let (run, body, combo, cand) = (run.clone(), body.clone(), combo.clone(), cand.clone());
     let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
         d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
     };
@@ -680,6 +686,30 @@ fn read_handles<'py>(
     macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
     macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
     macro_rules! bo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match bx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
+    Ok(Some(evaluator::Cand {
+        dv_out_m_s: f!(cand, "dv_out_m_s"), dv_ret_m_s: f!(cand, "dv_ret_m_s"),
+        aero: bo!(cand, "aero"), tps_frac: fo!(cand, "tps_frac"), isru: b!(cand, "isru"),
+        power_rtg: b!(cand, "power_rtg"), target_ratio: f!(cand, "target_ratio"),
+        beneficiate: bo!(cand, "beneficiate"), dv_capture_m_s: f!(cand, "dv_capture_m_s"),
+        relax: b!(cand, "relax"),
+    }))
+}
+
+/// The per-run, per-body and per-combo handles, each value of the type
+/// Python's arithmetic sees.
+fn read_rbc<'py>(
+    run: &Bound<'py, PyDict>, body: &Bound<'py, PyDict>, combo: &Bound<'py, PyDict>,
+) -> PyResult<Option<(evaluator::Run, evaluator::Body, evaluator::Combo)>> {
+    use pyo3::exceptions::PyTypeError;
+    let (run, body, combo) = (run.clone(), body.clone(), combo.clone());
+    let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
+        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+    };
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
+    macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
+    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
+    macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
     let ops_t = item(&body, "ops")?;
     let Ok(ops_t) = ops_t.downcast_exact::<PyTuple>() else { return Ok(None) };
     if ops_t.len() != 12 { return Ok(None); }
@@ -719,14 +749,7 @@ fn read_handles<'py>(
         isru_water_per_kg_prop: f!(&combo, "isru_water_per_kg_prop"),
         isru_processing_wh: fo!(&combo, "isru_processing_wh"),
     };
-    let x = evaluator::Cand {
-        dv_out_m_s: f!(&cand, "dv_out_m_s"), dv_ret_m_s: f!(&cand, "dv_ret_m_s"),
-        aero: bo!(&cand, "aero"), tps_frac: fo!(&cand, "tps_frac"), isru: b!(&cand, "isru"),
-        power_rtg: b!(&cand, "power_rtg"), target_ratio: f!(&cand, "target_ratio"),
-        beneficiate: bo!(&cand, "beneficiate"), dv_capture_m_s: f!(&cand, "dv_capture_m_s"),
-        relax: b!(&cand, "relax"),
-    };
-    Ok(Some((r, bd, c, x)))
+    Ok(Some((r, bd, c)))
 }
 
 #[pyfunction]
@@ -1249,35 +1272,14 @@ fn m3c2a_settle<'py>(
 /// ("key", {...}, frames), ("none", frames) or ("handback", why, frames).
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(signature = (run, body, combo, cand, extra, s1, s2, cap, depth, damped, relax, resize))]
+#[pyo3(signature = (run, body, combo, cand, extra, s1, s2, cap, depth, damped, relax, resize, trace=false))]
 fn m3f_key<'py>(
     py: Python<'py>, run: Bound<'py, PyDict>, body: Bound<'py, PyDict>, combo: Bound<'py, PyDict>,
     cand: Bound<'py, PyDict>, extra: Bound<'py, PyDict>, s1: Bound<'py, PyDict>, s2: Bound<'py, PyDict>,
-    cap: Option<f64>, depth: i64, damped: i64, relax: Option<bool>, resize: bool,
+    cap: Option<f64>, depth: i64, damped: i64, relax: Option<bool>, resize: bool, trace: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let h = frame::Handles { run, body, combo, cand, extra, s1, s2 };
-    let mut t = frame::Tally::default();
-    let ans = frame::eval_frame(py, &h, frame::Args { cap, depth, damped, relax, resize }, &mut t)?;
-    let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
-    let nf = t.frames.into_pyobject(py)?.into_any();
-    Ok(match ans {
-        Err(why) => PyTuple::new(py, [s("handback")?, s(why)?, nf])?.into_any(),
-        Ok(None) => PyTuple::new(py, [s("none")?, nf])?.into_any(),
-        Ok(Some(k)) => {
-            let d = PyDict::new(py);
-            #[cfg(feature = "planted_sec_m3f")]
-            let k = frame::Key { payload: f64::from_bits(k.payload.to_bits() ^ 1), ..k };
-            d.set_item("profit_usd", k.profit)?;
-            d.set_item("gross_value_usd", k.gross)?;
-            d.set_item("total_cost_usd", k.total)?;
-            d.set_item("settle_repairs", k.settle_repairs)?;
-            d.set_item("sizing_damped", k.sizing_damped)?;
-            d.set_item("max_payload_kg", k.payload)?;
-            d.set_item("_target_ratio", k.target_ratio)?;
-            d.set_item("_beneficiate", k.beneficiate)?;
-            PyTuple::new(py, [s("key")?, d.into_any(), nf])?.into_any()
-        }
-    })
+    let h = frame::M3fHandle::from_dicts(&frame::Handles { run, body, combo, extra, s1, s2 })?;
+    h.answer(py, &cand, frame::Args { cap, depth, damped, relax, resize }, trace)
 }
 
 /// M3e's replay entry: from Python's locals at the cost prologue's first line
@@ -1344,7 +1346,7 @@ fn m3e_programme<'py>(py: Python<'py>, pro_kw: Bound<'py, PyDict>, d: Bound<'py,
         model_market_wave_clock: b!("model_market_wave_clock"),
         surplus_frac: f!("surplus_frac"), bound_rel: f!("bound_rel"),
     };
-    Ok(match ladder::key_native(&x, &pro) {
+    Ok(match ladder::key_native(&x, &pro, None) {
         ladder::KeyNext::Refuse => PyTuple::new(py, [s("refuse")?])?.into_any(),
         ladder::KeyNext::HandBack(why) => back(why)?,
         ladder::KeyNext::Key(total, gross, n, fl, w, priced) => {
@@ -1428,6 +1430,9 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(m3c2a_settle, m)?)?;
     m.add_function(wrap_pyfunction!(m3e_programme, m)?)?;
     m.add_function(wrap_pyfunction!(m3f_key, m)?)?;
+    m.add_class::<frame::M3fHandle>()?;
+    // the kinds of `m3f_key`'s check 8 events; calc refuses a build without them
+    m.add("M3F_EVENTS", ("solve", "ladder"))?;
     m.add_function(wrap_pyfunction!(helper_learning_curve, m)?)?;
     m.add_function(wrap_pyfunction!(helper_calendar, m)?)?;
     m.add_function(wrap_pyfunction!(helper_mining_reliability, m)?)?;

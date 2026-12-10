@@ -60,14 +60,14 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e; do
+for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
 cd "$SV/rust/cargo_py"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/spacevalue_cargo"
 python -m maturin build --release -o "$B/svgood" < /dev/null 2>&1 | tail -1
 python -m maturin build --release --features planted_knapsack_defect -o "$B/svplant" < /dev/null 2>&1 | tail -1
-n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 19 ]; rec build_19_wheels 0 $?
+n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 20 ]; rec build_20_wheels 0 $?
 cd "$REPO"
 inst_es good; inst_sv svgood
 python -c "import es_core, spacevalue_cargo_rs; print('installed good:', es_core.planted_defect(), spacevalue_cargo_rs.planted_defect())" < /dev/null
@@ -94,6 +94,8 @@ $PY "$C8" parity "$C8REF" --plant nohook < /dev/null 2>&1 | grep -E "^PARITY|^CH
 $PY "$C8" parity "$C8REF" --plant half < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_check8_half 1 ${PIPESTATUS[0]}
 echo "== STEP plant: check 8 sale hook thinned (calc 1.49.2: capped sales made in Rust)"
 $PY "$C8" parity "$C8REF" --plant halfsales < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_check8_halfsales 1 ${PIPESTATUS[0]}
+echo "== STEP plant: check 8 sees every other frame answer of a candidate Rust evaluated whole (calc 1.49.4)"
+$PY "$C8" parity "$C8REF" --plant halfsolves < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_check8_halfsolves 1 ${PIPESTATUS[0]}
 echo "== STEP control: the good build passes with only the ladder swapped (the planted build's leg)"
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec check8_parity_ladder_only 0 ${PIPESTATUS[0]}
 
@@ -138,6 +140,11 @@ $PY $VS --m3e "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3E|^BACK|^VERDICT"; r
 $PY $VS --m3e "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3E|^BACK|^VERDICT"; rec m3e_live_raw 0 ${PIPESTATUS[0]}
 $PY $VS --m3e "$OUT" 8 --set model_reliability=True --set apply_wacc_compounding=True --set model_learning_curve=True $BEN < /dev/null 2>&1 | grep -E "^M3E|^BACK|^VERDICT"; rec m3e_live_dials 0 ${PIPESTATUS[0]}
 $PY $VS --m3e "$OUT" 6 --set price_engineered_hold=False $BEN < /dev/null 2>&1 | grep -E "^M3E|^BACK|^VERDICT"; rec m3e_live_engineered 0 ${PIPESTATUS[0]}
+echo "== STEP M3f: every candidate frame evaluated whole from calc's handles, against live frames"
+$PY $VS --m3f "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3f "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live_raw 0 ${PIPESTATUS[0]}
+$PY $VS --m3f "$OUT" 8 --set model_reliability=True --set apply_wacc_compounding=True --set model_learning_curve=True $BEN < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live_dials 0 ${PIPESTATUS[0]}
+$PY $VS --m3f "$OUT" 6 --set price_engineered_hold=False $BEN < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live_engineered 0 ${PIPESTATUS[0]}
 
 echo "== STEP shadow benef/search 40"
 $PY $SH "$OUT" 40 $BEN < /dev/null 2>&1 | tail -14; rec shadow_benef 0 ${PIPESTATUS[0]}
@@ -196,6 +203,9 @@ $PY $SH --expect-defect --set model_reliability=True --set apply_wacc_compoundin
 echo "== STEP plant: planted_sec_m3e (one ulp of the key's total cost)"
 inst_es planted_sec_m3e
 $PY $VS --m3e "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3E|^PLANT"; rec plant_m3e 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_sec_m3f (one ulp of the native key's payload)"
+inst_es planted_sec_m3f
+$PY $VS --m3f "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3F|^PLANT"; rec plant_m3f 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_hook_defect (check 8 hook, ladder only)"
 inst_es planted_hook_defect
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_planted_hook_defect 1 ${PIPESTATUS[0]}

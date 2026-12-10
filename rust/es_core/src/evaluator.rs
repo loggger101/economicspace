@@ -65,6 +65,7 @@ pub struct Combo {
 }
 
 /// The candidate: the evaluator's own arguments.
+#[derive(Clone, Copy)]
 pub struct Cand {
     pub dv_out_m_s: f64,
     pub dv_ret_m_s: f64,

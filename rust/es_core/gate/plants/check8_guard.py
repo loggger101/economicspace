@@ -16,6 +16,12 @@ Rust leg passes check 8 and every count matches; 1 otherwise.
   --plant half     the hook sees every other total (a build that drops some)
   --plant halfsales  the sale hook (calc 1.49.2) sees every other capped sale
                    the ladder made itself
+  --plant halfsolves  (calc 1.49.4) check 8 sees every other frame answer of
+                   a candidate Rust evaluated whole
+Since calc 1.49.4 a key-only candidate is evaluated in Rust whole
+(`es_core.m3f_key`) and reaches check 8 through `calc._ES_FRAME_HOOK`'s
+events, so each plant thins those too: nohook drops every ladder's rungs,
+half every other rung, halfsales every other sale.
   --ladder-only    calc imported in Python mode with only `_ES_LADDER` swapped
                    for the installed es_core's, which is how a PLANTED es_core
                    (refused by calc's import guard) gets here
@@ -49,6 +55,47 @@ def counts(rust: str, plant: str) -> dict:
     if rust == "ladder":
         import es_core
         calc._ES_LADDER = es_core.ProgrammeLadder()
+    if plant and calc._ES_CORE is not None:
+        real_core = calc._ES_CORE
+        seen = [0]
+
+        def thin(events):
+            """A candidate's check 8 events, thinned as the plant says."""
+            out = []
+            for ev in events:
+                if ev[0] == "solve":
+                    seen[0] += 1
+                    if plant == "halfsolves" and seen[0] % 2:
+                        continue
+                    out.append(ev)
+                elif plant == "nohook":
+                    out.append((ev[0], ev[1], [], ev[3]))
+                elif plant == "half":
+                    out.append((ev[0], ev[1], ev[2][::2], ev[3]))
+                elif plant == "halfsales":
+                    out.append((ev[0], ev[1], ev[2], ev[3][::2]))
+                else:
+                    out.append(ev)
+            return out
+
+        class Handle:
+            """A real M3fHandle whose check 8 events are thinned."""
+            def __init__(self, *a):
+                self.h = real_core.M3fHandle(*a)
+
+            def key(self, cand, **k):
+                res = self.h.key(cand, **k)
+                if not k.get("trace") or res[0] == "handback":
+                    return res
+                return res[:-1] + (thin(res[-1]),)
+
+        class Core:
+            """The real es_core, its candidate handles' events thinned."""
+            M3fHandle = Handle
+
+            def __getattr__(self, name):
+                return getattr(real_core, name)
+        calc._ES_CORE = Core()
     if plant:
         real = calc._ES_LADDER
 

@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.3"
+    pipeline_version: str = "1.49.4"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -4953,6 +4953,11 @@ _ES_LADDER_INPUTS = (
 )
 
 
+# calc 1.49.4: what `es_core.m3f_key` reports to verify.py check 8 (its
+# `trace` events); a build without them predates the native candidate.
+_ES_FRAME_EVENTS = ("solve", "ladder")
+
+
 def _load_rust():
     """`(es_core, spacevalue_cargo_rs, status)` for this process, or
     `(None, None, status)` to run the Python; see the block above."""
@@ -4991,7 +4996,9 @@ def _load_rust():
             or tuple(getattr(es_core.ProgrammeLadder, "ANSWER_NAMES", ()))
             != _ES_LADDER_ANSWER
             or tuple(getattr(es_core.ProgrammeLadder, "INPUT_NAMES", ()))
-            != _ES_LADDER_INPUTS):
+            != _ES_LADDER_INPUTS
+            or tuple(getattr(es_core, "M3F_EVENTS", ())) != _ES_FRAME_EVENTS
+            or not hasattr(es_core, "M3fHandle")):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -6768,6 +6775,22 @@ _ES_LADDER_HOOK = None
 # `_capped_sale_value` nor `optimal_payload_mix`, so verify.py check 8 would
 # not see them.  None outside check 8.
 _ES_SALE_HOOK = None
+# calc 1.49.4, M3f of rust/es_core/RATIO_SEARCH.md: the search's candidates
+# are evaluated in Rust whole (`es_core.m3f_key`, `frame.rs`), every repair
+# recursing there too, from the handles `_m3f_handles` builds once per
+# `evaluate_combo`.  A candidate Rust cannot reproduce exactly is handed back
+# by reason and evaluated here from the top, so a hand-back costs time and
+# never a number; each body's winner is evaluated here in full either way and
+# held to its key (`_check_winner`).  Read at call time: a measurement switch
+# for the A/B harness and the gate, never a fallback.
+_NATIVE_FRAME = True
+# verify.py check 8's window into a candidate Rust evaluated whole: called with
+# its events (every frame's answer; every ladder's ceiling, rung totals and
+# capped sales), which check 8's wrappers of the Python cannot see.  None,
+# the default, collects nothing.
+_ES_FRAME_HOOK = None
+# [candidates answered in Rust, handed back to Python], this process
+_FRAME_COUNTS = [0, 0]
 
 
 # What each Rust object answered and what it handed back to Python, in this
@@ -6778,6 +6801,7 @@ _RUST_COUNTER_NAMES = (
     "solver_rust", "solver_python", "loop_rust", "loop_python",
     "loop_knapsack_rust", "loop_knapsack_python", "ladder_rust",
     "ladder_python", "ladder_selfcheck_mismatch", "cargo_rust", "cargo_python",
+    "frame_rust", "frame_python",
 )
 
 
@@ -6789,7 +6813,7 @@ def _rust_counters() -> Optional[Tuple[int, ...]]:
     st = _ES_LADDER.stats()
     return (_ES_SOLVER.counts() + _ES_LOOP.counts() + _ES_LOOP.knapsack_counts()
             + (st["fast"], st["fallback"], st["selfcheck_mismatch"])
-            + tuple(_sv_cargo_rs.counts()))
+            + tuple(_sv_cargo_rs.counts()) + tuple(_FRAME_COUNTS))
 
 
 def _counter_delta(after: Tuple[int, ...], before: Tuple[int, ...]) -> Tuple[int, ...]:
@@ -6821,7 +6845,8 @@ def _report_rust_counters(totals: Tuple[int, ...]) -> None:
             ("sizing loop  ", "loop_rust", "loop_python"),
             ("loop knapsack", "loop_knapsack_rust", "loop_knapsack_python"),
             ("ladder       ", "ladder_rust", "ladder_python"),
-            ("cargo calls  ", "cargo_rust", "cargo_python")):
+            ("cargo calls  ", "cargo_rust", "cargo_python"),
+            ("candidates   ", "frame_rust", "frame_python")):
         print(f"    {label}  {share(fast, slow)}")
         if c[fast] == 0 and c[slow] > 0:
             print(f"     WARN   every {label.strip()} call fell back to Python")
@@ -9508,6 +9533,250 @@ def _combo_key_bound(
     return (key, payload_ub, gross_ub, cost_lb)
 
 
+def _m3f_body_dicts(asteroid_row: Row, bulk_value_per_kg: float,
+                    ops_df: pd.DataFrame, config: CalcConfig, phases, markets,
+                    ctx: AsteroidContext, market_mode: Optional[str],
+                    refinery) -> Tuple[Dict[str, Any], ...]:
+    """The per-body half of `_m3f_handles`: `(run, body, extra, s1, s2)`,
+    `s1` and `s2` without their vehicle and propellant entries."""
+    run = dict(
+        model_tank_mass=bool(config.model_tank_mass),
+        uses_tps=uses_tps(config),
+        heat_shield_frac_of_payload=config.heat_shield_frac_of_payload,
+        model_isru_processing=bool(config.model_isru_processing),
+        use_beneficiation=config.use_beneficiation,
+        model_low_thrust_time=bool(config.model_low_thrust_time),
+        model_propellant_boiloff=bool(config.model_propellant_boiloff),
+        model_return_coast_boiloff=bool(config.model_return_coast_boiloff),
+        station_keeping_floor_yr=config.station_keeping_floor_yr,
+        damp_sizing_loop=bool(getattr(config, "damp_sizing_loop", False)),
+        separate_ep_units=bool(config.separate_ep_units),
+        refinery_throughput=_ops_value(
+            ops_df, "In-space processing plant throughput", default=100.0),
+        isru_plant_throughput=_ops_value(
+            ops_df, "ISRU propellant plant throughput", default=7.28),
+        water_wh=_ops_value(
+            ops_df, "Water liberation energy (bound water)", default=2_500.0),
+        g0=G0_M_S2, water_kg_per_kg_hydrolox=WATER_KG_PER_KG_HYDROLOX)
+    body = dict(
+        mineable_kg=ctx.mineable_kg, throughput_cap_kg=ctx.throughput_cap_kg,
+        structure_frac=ctx.structure_frac, window_wait_yr=ctx.window_wait_yr,
+        ops=tuple(ctx.ops), solar_w_per_kg=ctx.solar_w_per_kg,
+        plant_w_per_kg_solar=ctx.plant_w_per_kg_solar,
+        has_refinery=refinery is not None)
+    rec = config.beneficiation_recovery
+    extra = dict(
+        ep_target_thrust_yr=config.ep_target_thrust_yr,
+        rtg_max_power_w=config.rtg_max_power_w,
+        mining_hardware_kg=config.mining_hardware_kg,
+        return_vehicle_dry_kg=config.return_vehicle_dry_kg,
+        station_keeping_floor_yr=config.station_keeping_floor_yr,
+        mine_rate_kg_per_day=(config.mining_hardware_kg
+                              * config.mining_rate_kg_per_day_per_kg_rig),
+        ice_frac=ctx.cargo_ice_frac, carry_ep_home=config.carry_ep_home,
+        model_isru_feed_budget=config.model_isru_feed_budget,
+        size_ep_on_flown_load=config.size_ep_on_flown_load,
+        model_raw_excavation_power=config.model_raw_excavation_power,
+        model_water_liberation=config.model_water_liberation,
+        model_volatile_containment=config.model_volatile_containment,
+        refit_rtg_ceiling=config.refit_rtg_ceiling,
+        has_refinery=refinery is not None, has_phases=bool(phases),
+        payload_cap_kg=None,
+        cargo=(refinery, phases, rec),
+        relax_oscillating_sizing=bool(config.relax_oscillating_sizing))
+    # the knapsack callbacks close over `beneficiate`, so both pairs go in
+    for tag, ben in (("ben", True), ("raw", False)):
+        extra["hold_refining_" + tag] = (lambda p, f, b=ben: _hold_refining(
+            refinery, phases, p, f, b, rec))
+        extra["cargo_water_" + tag] = (lambda p, f, b=ben: _cargo_water_kg(
+            asteroid_row, phases, p, f, b, config, ctx.cargo_ice_frac))
+    d = asteroid_row.get("density_gcm3")
+    ops_c = _ops_cost_constants(ops_df)
+    pdk = ctx.phase_density_kg_per_L or {}
+    s1 = dict(
+        density_gcm3=None if d is None or pd.isna(d) else float(d),
+        model_isru_feed_budget=bool(config.model_isru_feed_budget),
+        reclose_volume_capped_hold=bool(config.reclose_volume_capped_hold),
+        launch_capacity_rtol=float(getattr(config, "launch_capacity_rtol", 0.0)),
+        repair_settled_overshoot=bool(getattr(config, "repair_settled_overshoot", False)),
+        model_launch_liquid_volume=bool(config.model_launch_liquid_volume),
+        bulk_value_per_kg=float(bulk_value_per_kg),
+        model_cargo_volume=bool(config.model_cargo_volume),
+        phase_density=[(str(k), float(v)) for k, v in pdk.items()],
+        max_mission_duration_yr=float(config.max_mission_duration_yr),
+        model_launch_windows=bool(config.model_launch_windows),
+        synodic_yr=float(ctx.synodic_yr),
+        model_rig_service_life=bool(config.model_rig_service_life),
+        life_yr=float(ops_c[1]), max_trips_raw=float(ops_c[3]),
+        model_rig_calendar_cadence=bool(config.model_rig_calendar_cadence),
+        model_rig_trip_limit=bool(config.model_rig_trip_limit),
+        market_mode=market_mode or _market_mode(config),
+        has_markets=markets is not None,
+        sell_surplus_at_discount=bool(config.sell_surplus_at_discount),
+        surplus_price_fraction=float(config.surplus_price_fraction),
+        phases=[(n, float(f), float(pr), float(phase_market_kg(markets, n)),
+                 str(phase_market_key(markets, n))) for n, f, pr in (phases or [])],
+        model_reliability=bool(config.model_reliability),
+        reliability=(tuple(float(v) for v in _ops_reliability_constants(ops_df))
+                     if config.model_reliability else (1.0, 0.0, 1.0, 1.0, 1.0)))
+    # the cost prologue's fixed keywords (`es_core.mission_cost_prologue`'s;
+    # Rust sets the ones each frame computes) and the programme choice's dials
+    arch = delivery_architecture(config.delivery_destination)
+    body_kg = None
+    if config.model_body_resource_budget:
+        try:
+            body_kg = float(asteroid_row.get("estimated_mass_kg"))
+        except (TypeError, ValueError):
+            body_kg = None
+    s2 = dict(
+        ops=ops_c, m_launch=0.0, m_outbound_prop=0.0, m_return_prop=0.0,
+        refinery_kg=0.0, isru_plant_kg=0.0, m_dry_return=0.0, m_tank_return=0.0,
+        m_tank_outbound=0.0, m_tps=0.0, m_at_asteroid_strict=0.0,
+        m_tank_outbound_strict=0.0,
+        mission_duration_yr=0.0, processing_power_w=0.0, stay_yr=0.0,
+        isru_return=bool(config.use_isru_return_propellant), ep_power_w=0.0,
+        power_is_rtg=False, cadence_yr=None, rig_trips=(1, 1, None),
+        plant_rated_per_w=1.0, ep_rated_per_w=1.0,
+        needs_lander=bool(arch.get("needs_lander")),
+        returns_to_earth=bool(arch["returns_to_earth"]),
+        charge_insurance=bool(config.charge_insurance),
+        charge_tanker_flights=bool(config.charge_tanker_flights),
+        escape_direct_launch=bool(getattr(config, "escape_direct_launch", False)),
+        charge_faa_event_fee=bool(config.charge_faa_event_fee),
+        isru_processing_usd_per_kg=float(config.isru_processing_usd_per_kg),
+        mining_hardware_kg=float(config.mining_hardware_kg),
+        nre_recurring_overlap_fraction=float(config.nre_recurring_overlap_fraction),
+        contingency_fraction=config.contingency_fraction,
+        apply_wacc_compounding=bool(config.apply_wacc_compounding),
+        model_repeat_manifest=bool(config.model_repeat_manifest),
+        model_learning_curve=bool(config.model_learning_curve),
+        learning_curve_rate=config.learning_curve_rate,
+        model_programme_calendar=config.model_programme_calendar,
+        nre_amortization_missions=config.nre_amortization_missions,
+        model_rig_calendar_cadence=config.model_rig_calendar_cadence,
+        on_profit=bool(_selects_on_profit(config.selection_objective)),
+        model_rated_array_cost=bool(config.model_rated_array_cost),
+        array_oversize_factor=float(ctx.array_oversize_factor),
+        optimise_programme_scale=bool(config.optimise_programme_scale),
+        max_fleet_ships=int(config.max_fleet_ships),
+        programme_search_steps=int(config.programme_search_steps),
+        model_body_resource_budget=bool(config.model_body_resource_budget),
+        body_kg=body_kg,
+        price_engineered_hold=bool(config.price_engineered_hold),
+        prune_dominated_rungs=bool(getattr(config, "prune_dominated_rungs", True)),
+        model_reliability_growth=bool(config.model_reliability_growth),
+        model_market_wave_clock=bool(config.model_market_wave_clock),
+        bound_rel=float(_BOUND_REL))
+    return run, body, extra, s1, s2
+
+
+def _m3f_combo_dicts(asteroid_row: Row, vehicle: Row, propellant: Row,
+                     config: CalcConfig, isru: bool, s1: Dict[str, Any],
+                     s2: Dict[str, Any]) -> Tuple[Dict[str, Any], ...]:
+    """The per-combo half of `_m3f_handles`: `(combo, s1, s2)`, the body's
+    `s1` and `s2` with the vehicle's and propellant's entries added."""
+    vconsts = vehicle.get(_VEHICLE_CONSTS_KEY) or _vehicle_consts(vehicle)
+    sc = (propellant.get(_SIZING_CONSTS_KEY)
+          or _sizing_propellant_consts(propellant, config))
+    ratio = (isru_feed_kg_per_kg_propellant(asteroid_row, propellant, config)
+             if isru else None)
+    material = propellant.get("isru_feed_material")
+    water = (float(propellant.get("isru_feed_kg_per_kg") or 0.0) if material == "water"
+             else WATER_KG_PER_KG_HYDROLOX if material is None else 0.0)
+    wh = propellant.get("isru_processing_wh_per_kg")
+    combo = dict(
+        leo_cap=vconsts[1], dv_penalty=sc[0], thruster_eff_row=sc[1],
+        thruster_kg_per_n_row=sc[2], tank_frac=sc[3], isp_s_val=sc[4], boiloff_pct=sc[5],
+        isru_ratio=None if ratio is None else float(ratio),
+        isru_water_per_kg_prop=water,
+        isru_processing_wh=None if wh is None else float(wh))
+    s1 = dict(s1, fairing_m3=vconsts[0],
+              density_kg_per_L=float(propellant.get("density_kg_per_L") or 0.0))
+    s2 = dict(s2, usd_per_kg_to_leo=float(vehicle["usd_per_kg_to_leo"]),
+              tanker_flights=int(vehicle.get("tanker_flights_for_escape", 0) or 0),
+              list_price_usd=float(vehicle.get("list_price_usd", 0.0) or 0.0),
+              cost_per_kg_prop=float(propellant["cost_usd_per_kg"]))
+    return combo, s1, s2
+
+
+def _m3f_handles(asteroid_row: Row, vehicle: Row, propellant: Row,
+                 bulk_value_per_kg: float, ops_df: pd.DataFrame,
+                 config: CalcConfig, phases, markets, isru: bool,
+                 ctx: AsteroidContext, market_mode: Optional[str],
+                 refinery) -> Tuple[Dict[str, Any], ...]:
+    """What `es_core.M3fHandle` is built from, for one `evaluate_combo`
+    (calc 1.49.4): `(run, body, combo, extra, s1, s2)`.
+
+    Each entry is the value `_evaluate_combo_at_ratio` reads, after the
+    conversion it applies, so Rust holds it to its exact type; a value it
+    cannot take exactly hands the candidate back.  `verify_sections.py --m3f`
+    evaluates every Python frame of a live run from these and holds its
+    answer to the frame's, bit for bit.  The search builds the same two
+    halves through `_m3f_handle`'s cache.
+    """
+    run, body, extra, s1, s2 = _m3f_body_dicts(
+        asteroid_row, bulk_value_per_kg, ops_df, config, phases, markets, ctx,
+        market_mode, refinery)
+    combo, s1, s2 = _m3f_combo_dicts(asteroid_row, vehicle, propellant, config,
+                                     isru, s1, s2)
+    return run, body, combo, extra, s1, s2
+
+
+# One body's handles, for the search (`_m3f_handle`): its key (what they were
+# built from, held by reference so no id is reused), its dicts, and a parsed
+# `es_core.M3fHandle` per (vehicle, propellant, ISRU).  Cleared by every
+# `evaluate_asteroid`, inside which the config cannot change.
+_M3F_BODY: Dict[str, Any] = {}
+
+
+def _m3f_handle(asteroid_row: Row, vehicle: Row, propellant: Row,
+                bulk_value_per_kg: float, ops_df: pd.DataFrame,
+                config: CalcConfig, phases, markets, isru: bool,
+                ctx: AsteroidContext, market_mode: Optional[str], refinery):
+    """The `es_core.M3fHandle` one `evaluate_combo`'s candidates are
+    evaluated on, from `_M3F_BODY` when this body's and combo's are there."""
+    c = _M3F_BODY
+    key = (asteroid_row, ops_df, config, phases, markets, ctx, refinery)
+    if not (c and all(a is b for a, b in zip(c["key"], key))
+            and c["mode"] == market_mode
+            and _same_bits(c["bulk"], bulk_value_per_kg)):
+        c.clear()
+        c.update(key=key, mode=market_mode, bulk=bulk_value_per_kg, combos={},
+                 dicts=_m3f_body_dicts(asteroid_row, bulk_value_per_kg, ops_df,
+                                       config, phases, markets, ctx, market_mode,
+                                       refinery))
+    ck = (id(vehicle), id(propellant), bool(isru))
+    hit = c["combos"].get(ck)
+    if hit is not None and hit[0] is vehicle and hit[1] is propellant:
+        return hit[2]
+    run, body, extra, s1, s2 = c["dicts"]
+    combo, s1, s2 = _m3f_combo_dicts(asteroid_row, vehicle, propellant, config,
+                                     isru, s1, s2)
+    h = _ES_CORE.M3fHandle(run, body, combo, extra, s1, s2)
+    c["combos"][ck] = (vehicle, propellant, h)
+    return h
+
+
+_HANDED_BACK = object()
+
+
+def _m3f_solve(h, cand: Dict[str, Any]):
+    """One candidate through an `es_core.M3fHandle`: its key, None, or
+    `_HANDED_BACK` for the Python to evaluate (calc 1.49.4)."""
+    hook = _ES_FRAME_HOOK
+    res = h.key(cand, trace=hook is not None)
+    kind = res[0]
+    if kind == "handback":
+        _FRAME_COUNTS[1] += 1
+        return _HANDED_BACK
+    if kind not in ("key", "none"):
+        raise RuntimeError("es_core.M3fHandle.key answered %r" % (kind,))
+    _FRAME_COUNTS[0] += 1
+    if hook is not None:
+        hook(res[-1])
+    return res[1] if kind == "key" else None
+
+
 def evaluate_combo(
     asteroid_row:      Row,
     vehicle:           Row,
@@ -9555,19 +9824,38 @@ def evaluate_combo(
     "concentrate fully".
 
     `key_only` (calc 1.49.1) returns the winning candidate's key rather than
-    its result; see `_cand_key`.  The search itself is unchanged.
+    its result; see `_cand_key`.  The search itself is unchanged.  Since calc
+    1.49.4 a key-only candidate is evaluated in Rust where it is installed
+    (`_NATIVE_FRAME`), from handles built here once for every ratio below.
     """
-    solve = lambda r, b=True: _evaluate_combo_at_ratio(
-        asteroid_row, vehicle, propellant, bulk_value_per_kg,
-        dv_out_m_s, dv_ret_m_s, ops_df, config,
-        best_phase_value_per_kg=best_phase_value_per_kg,
-        phases=phases, target_ratio=r, beneficiate=b, markets=markets,
-        market_mode=market_mode,
-        aero=aero, isru=isru, rendezvous_apsis=rendezvous_apsis,
-        power_mode=power_mode, ctx=ctx, refinery=refinery,
-        dv_capture_m_s=dv_capture_m_s, tps_frac=tps_frac,
-        key_only=key_only,
-    )
+    native = None
+    if (key_only and _NATIVE_FRAME and _ES_CORE is not None and ctx is not None
+            and not _KEY_ONLY_AUDIT):
+        native = _m3f_handle(asteroid_row, vehicle, propellant, bulk_value_per_kg,
+                             ops_df, config, phases, markets, isru, ctx,
+                             market_mode, refinery)
+
+    def solve(r, b=True):
+        """One candidate: Rust's key where it answers, else the Python."""
+        if native is not None:
+            res = _m3f_solve(native, dict(
+                dv_out_m_s=dv_out_m_s, dv_ret_m_s=dv_ret_m_s, aero=aero,
+                tps_frac=tps_frac, isru=bool(isru), power_rtg=power_mode == "rtg",
+                target_ratio=r, beneficiate=b, dv_capture_m_s=dv_capture_m_s,
+                relax=False))
+            if res is not _HANDED_BACK:
+                return res
+        return _evaluate_combo_at_ratio(
+            asteroid_row, vehicle, propellant, bulk_value_per_kg,
+            dv_out_m_s, dv_ret_m_s, ops_df, config,
+            best_phase_value_per_kg=best_phase_value_per_kg,
+            phases=phases, target_ratio=r, beneficiate=b, markets=markets,
+            market_mode=market_mode,
+            aero=aero, isru=isru, rendezvous_apsis=rendezvous_apsis,
+            power_mode=power_mode, ctx=ctx, refinery=refinery,
+            dv_capture_m_s=dv_capture_m_s, tps_frac=tps_frac,
+            key_only=key_only,
+        )
 
     if not config.use_beneficiation:
         return solve(1.0, False)
@@ -10010,6 +10298,8 @@ def evaluate_asteroid(
     `asteroid_row` may be a Series or a dict; it is normalised to a dict here,
     once, because the search below reads it thousands of times.
     """
+    # the search's handle cache holds one body (`_m3f_handle`)
+    _M3F_BODY.clear()
     asteroid_row = _row_to_dict(asteroid_row)
 
     minerals = catalogs["minerals"]

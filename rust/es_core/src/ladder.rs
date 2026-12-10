@@ -1289,7 +1289,18 @@ fn planted_key(v: f64) -> f64 { v }
 /// The programme choice from the cost prologue to the key's (total, gross),
 /// with no Python: the programme options, the body-resource budget, the rung
 /// ceiling, then one rung priced or the ladder run, every helper native.
-pub(crate) fn key_native(x: &ProgIn, pro: &Pro) -> KeyNext {
+/// What one native key's ladder did, for verify.py check 8 (M3f): the rung
+/// ceiling it priced (a searched capacity-capped ladder only), the total of
+/// every rung it priced and the value of every capped sale it made, in
+/// pricing order: what check 8's wrappers see of a Python frame.
+#[derive(Default, Debug, Clone)]
+pub(crate) struct LadderTrace {
+    pub ceiling: Option<f64>,
+    pub rungs: Vec<f64>,
+    pub sales: Vec<f64>,
+}
+
+pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) -> KeyNext {
     if x.saturation_applies {
         return KeyNext::HandBack("elasticity");
     }
@@ -1323,6 +1334,7 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro) -> KeyNext {
         rung_gross_ub = ub;
         rung_bound = x.prune_dominated_rungs;
     }
+    let ceiling = if x.capacity_applies && !single { Some(rung_gross_ub) } else { None };
     let mut market_pool: Vec<(f64, f64)> = Vec::new();
     if x.capacity_applies {
         let mut keys: Vec<&str> = Vec::new();
@@ -1359,7 +1371,7 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro) -> KeyNext {
         lc_rate: pro.lc_rate, cal_args: pro.wacc.map(|w| (pro.cadence, w)),
         pm_args: Some((x.p_first, x.rel_alpha, x.p_mature)),
         fleet_ladder: Some(fleet_ladder), audit: false, helper_stats: [0; 4],
-        rungs: None, sales: None,
+        rungs: tr.as_ref().map(|_| Vec::new()), sales: tr.as_ref().map(|_| Vec::new()),
     };
     let mut stats = [0u64; 7];
     let why = if engineered && x.capacity_applies { "engineered" } else { "ladder" };
@@ -1379,6 +1391,11 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro) -> KeyNext {
             _ => None,
         }
     };
+    if let Some(t) = tr {
+        t.ceiling = ceiling;
+        t.rungs = cb.rungs.take().unwrap_or_default();
+        t.sales = cb.sales.take().unwrap_or_default();
+    }
     match res {
         Some((n, f, Some(w), priced, total, g)) => KeyNext::Key(planted_key(total), g, n, f, w, priced),
         _ => KeyNext::HandBack(why),

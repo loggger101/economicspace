@@ -880,8 +880,12 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     # fails as blind.  The gate's check8_guard.py holds the rung, solve, ladder
     # and sale counts to Python mode's exactly.
     rust = getattr(calc, "_ES_LADDER", None) is not None
+    # calc 1.49.4: a key-only candidate Rust evaluates whole (`m3f_key`)
+    # runs none of the Python wrapped below; its frames' answers, ladders,
+    # rungs and sales come through `_ES_FRAME_HOOK` instead.
     if rust and not (hasattr(calc, "_ES_LADDER_HOOK")
-                     and hasattr(calc, "_ES_SALE_HOOK")):
+                     and hasattr(calc, "_ES_SALE_HOOK")
+                     and hasattr(calc, "_ES_FRAME_HOOK")):
         print("\n*** NOT VERIFIED: this calc has no check 8 hook into the Rust "
               "ladder; run it with ECONOMICSPACE_RUST=0.")
         return False
@@ -894,7 +898,8 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     stats = dict(combos=0, prunable=0, solves=0, rungs=0, key=0, cost=0,
                  gross=0, payload=0, planted=0, unbounded=0,
                  ladders=0, sales=0, ceiling=0, planted_ceiling=0,
-                 rust_rungs=0, rust_planted=0, key_solves=0, rust_sales=0)
+                 rust_rungs=0, rust_planted=0, key_solves=0, rust_sales=0,
+                 rust_solves=0)
     state = {"cur": None, "best": None, "ceil": None}
 
     def evaluate_combo(asteroid_row, vehicle, propellant, bulk_value_per_kg,
@@ -955,6 +960,27 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
                 stats["rust_rungs"] += 1
             stats["rust_planted"] += rung(total)
 
+    def rust_frames(events):
+        """A candidate Rust evaluated whole (calc._ES_FRAME_HOOK): what the
+        wrappers here would have seen of its Python frames.  Each frame's
+        answer is a solve; each ladder replaces the ceiling (a Python frame
+        resets it as it starts and prices it just before its ladder) and
+        hands over the rungs it priced and the capped sales it made."""
+        cur = state["cur"]
+        for ev in events:
+            if ev[0] == "solve":
+                if cur is not None:
+                    stats["solves"] += 1
+                    stats["key_solves"] += 1
+                    stats["rust_solves"] += 1
+                    stats["payload"] += float(ev[1]) > cur[1]
+                    stats["gross"] += float(ev[2]) > cur[2]
+            else:
+                state["ceil"] = ev[1]
+                stats["ladders"] += ev[1] is not None
+                rust_rungs(ev[2])
+                rust_sales(ev[3])
+
     def solve(*a, **k):
         """Every solve, nested repairs included, against both ceilings."""
         state["ceil"] = None
@@ -1014,6 +1040,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     if rust:
         orig_hook, calc._ES_LADDER_HOOK = calc._ES_LADDER_HOOK, rust_rungs
         orig_sale_hook, calc._ES_SALE_HOOK = calc._ES_SALE_HOOK, rust_sales
+        orig_frame_hook, calc._ES_FRAME_HOOK = calc._ES_FRAME_HOOK, rust_frames
     try:
         for name in names:
             for k in stats:
@@ -1041,7 +1068,9 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
                 print(f"  {name:13s} Rust ladder:  {stats['rust_rungs']:8d} rungs "
                       f"priced in Rust alone, planted caught on "
                       f"{stats['rust_planted']} of them; "
-                      f"{stats['rust_sales']} capped sales made in Rust")
+                      f"{stats['rust_sales']} capped sales made in Rust; "
+                      f"{stats['rust_solves']} solves in candidates Rust "
+                      f"evaluated whole")
             # calc v1.42.0: the rung ceiling.  Only a searched cell has a
             # ladder, so only a searched cell can be blind to it.
             searched = "search" in name
@@ -1061,6 +1090,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
         if rust:
             calc._ES_LADDER_HOOK = orig_hook
             calc._ES_SALE_HOOK = orig_sale_hook
+            calc._ES_FRAME_HOOK = orig_frame_hook
         calc.evaluate_combo, calc._mission_cost_tail = orig_ec, orig_tail
         calc._evaluate_combo_at_ratio, calc.evaluate_asteroid = orig_solve, orig_ea
         calc._rung_gross_ceiling, calc.optimal_payload_mix = orig_ceil, orig_knap
