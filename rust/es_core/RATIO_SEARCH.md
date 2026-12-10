@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a built (master v1.93.0), not wired. M3b-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a, M3b and M3c1 built (master v1.93.0, v1.94.0), not wired. M3c2-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,48 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M3c1, master v1.94.0 (2026-12-10)
+
+`evaluator::settle1`: the volume cap to the mass balance. 5.4.5 allows M3c
+to split at its banners; this is its first part, and the boundary it is held
+to is the containment settle's first line.
+
+- **A "tried" repair is a third kind of exit.** The ISRU feed-budget refit
+  and the volume reclose call the nested evaluation and return its answer
+  only when it is not None; otherwise the frame goes on. Rust answers the
+  nested call's arguments and, with them, what the frame does if it comes
+  back None (`Next1::Try`), and the harness follows whichever the frame did.
+- **What the frame reads off the loop** (`isru_feed_kg`, `trial_payload`,
+  the cascade's payload and the two mass ratios) is now on `sizing::Ran`.
+- Measured: 27,078 frames past the loop over four configurations, 447 tried
+  repairs; every local the containment settle reads identical. The
+  `m_payload <= 0` refusal never occurred in a sample.
+- **Next, M3c2:** the containment settle (7750-7829) and the plant settle
+  (7830-7985), which call the solver, the knapsack (`_hold_refining`,
+  `_cargo_water_kg`) and `_downstream_of_hardware`, and recurse through the
+  overshoot and plant-ceiling repairs. Its boundary is the delivered-value
+  section's first line; `capture_sections.py --sections` lists both live-in
+  sets.
+
+### M3b, master v1.94.0 (2026-12-10)
+
+`sizing::run_native` and `evaluator::after_loop`. Findings:
+
+- **The loop itself did not need porting**, only calling: `sizing.rs`
+  already runs it, so M3b builds its `In` from M3a's named values
+  (`in_from_names`, every one `SizingLoop.run` requires or none) and starts
+  it from the same state. Its answer is held to `SizingLoop.run` on
+  Python's own keywords, which the gate holds to Python's loop.
+- **A recursion is a request, judged by the child it starts.** The relax
+  pair and the two refits become the arguments of the nested calls; the
+  live harness records each child's arguments as it starts and holds them to
+  the request. M3f unmocks them.
+- **Default runs never reach the relax pair at cislunar benef/search** (all
+  3,801 recursions were refits); turning the prunes off, or raw/search,
+  does (79 and 382). The gate runs both.
+- Measured: 275,793 live loops over four configurations, every state and
+  every next move as Python's.
 
 ### M3a, master v1.93.0 (2026-12-09)
 

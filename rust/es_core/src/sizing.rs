@@ -183,7 +183,7 @@ fn slot(name: &str) -> Option<Slot> {
 
 /// The knapsack's inputs, read once per `run`: `(refinery, phases, recovery)`
 /// exactly as calc's two callbacks close over them.
-struct Native {
+pub(crate) struct Native {
     phases: Vec<(String, f64, f64)>,
     refinery: Option<(Vec<(String, f64)>, f64)>,
     recovery: f64,
@@ -397,7 +397,7 @@ impl Cascade {
     }
 }
 
-struct In {
+pub(crate) struct In {
     f: [f64; F_NAMES.len()],
     b: [bool; B_NAMES.len()],
     payload_cap: Option<f64>,
@@ -1163,5 +1163,156 @@ mod slot_tests {
         assert_eq!(slot(O_CARGO_WATER), Some(Slot::Water));
         assert_eq!(slot(O_CARGO), Some(Slot::Cargo));
         assert_eq!(slot("no_such_input"), None);
+    }
+}
+
+// ── M3b of RATIO_SEARCH.md (master v1.94.0): the loop called from Rust ─────
+// `evaluator.rs` builds the loop's inputs itself (M3a) and calls the loop
+// here, with the starting state `SizingLoop.run` gives it; nothing else
+// changes.  `Ran` is what the evaluator's exits read, and `state_py` the
+// state in `SizingLoop.run`'s tuple, for the replay's comparison.
+
+/// The loop's inputs from named values, every one `SizingLoop.run` requires;
+/// None when a name is unknown or one is missing.
+pub(crate) fn in_from_names(f: &[(&str, f64)], b: &[(&str, bool)], cap: Option<f64>) -> Option<In> {
+    let mut x = In { f: [0.0; F_NAMES.len()], b: [false; B_NAMES.len()], payload_cap: cap };
+    let mut seen_f = [false; F_NAMES.len()];
+    let mut seen_b = [false; B_NAMES.len()];
+    for (k, v) in f {
+        match slot(k)? {
+            Slot::F(i, _) => { x.f[i] = *v; seen_f[i] = true; }
+            _ => return None,
+        }
+    }
+    for (k, v) in b {
+        match slot(k)? {
+            Slot::B(i) => { x.b[i] = *v; seen_b[i] = true; }
+            _ => return None,
+        }
+    }
+    if seen_f.iter().all(|s| *s) && seen_b.iter().all(|s| *s) { Some(x) } else { None }
+}
+
+pub(crate) fn native_from(v: &Bound<'_, PyAny>) -> Option<Native> {
+    read_native(v)
+}
+
+/// The loop's answer and the parts of its state the evaluator reads next.
+pub(crate) struct Ran {
+    pub kind: u8,
+    pub args: Option<(f64, f64, f64)>,
+    pub viable: bool,
+    pub nan: bool,
+    pub converged: bool,
+    pub damped_here: u32,
+    pub power_system_kg: f64,
+    pub ep_system_kg: f64,
+    pub refinery_kg: f64,
+    pub isru_prop_kg: f64,
+    pub stay_est_yr: f64,
+    pub return_dry_kg: f64,
+    pub structure_frac_eff: f64,
+    // M3c1: what the first settle-up part reads
+    pub isru_feed_kg: f64,
+    pub trial_payload: Option<f64>,
+    pub max_payload_kg: f64,
+    pub r_ret: f64,
+    pub r_out: f64,
+    st: State,
+}
+
+pub(crate) fn run_native(
+    g0: f64, x: &In, native: Option<&Native>,
+    hold_cb: &Bound<'_, PyAny>, water_cb: &Bound<'_, PyAny>,
+) -> PyResult<Ran> {
+    let view = native.map(NativeView::new);
+    let mut st = State {
+        power_system_kg: x.f[idx!("power_system_kg")],
+        ep_system_kg: x.f[idx!("ep_system_kg")],
+        refinery_kg: x.f[idx!("refinery_kg")],
+        isru_feed_kg: x.f[idx!("isru_feed_kg")],
+        isru_prop_kg: x.f[idx!("isru_prop_kg")],
+        stay_est_yr: x.f[idx!("stay_est_yr")],
+        containment_frac: x.f[idx!("containment_frac")],
+        structure_frac_eff: x.f[idx!("structure_frac_eff")],
+        ep_power_watts: x.f[idx!("ep_power_watts")],
+        ep_thrust_n: x.f[idx!("ep_thrust_n")],
+        ep_thrust_yr: x.f[idx!("ep_thrust_yr")],
+        processing_power_watts: x.f[idx!("processing_power_watts")],
+        boiloff_factor: x.f[idx!("boiloff_factor")],
+        dv_ret_eff: x.f[idx!("dv_ret_eff")],
+        converged: false,
+        damped_here: 0,
+        carried_ep_kg: 0.0,
+        return_dry_kg: 0.0,
+        hardware_est_kg: 0.0,
+        cascade: None,
+        trial_payload: None,
+        r_ret: None,
+        hold_water: None,
+        ep_ret_share: x.f[idx!("ep_ret_share")],
+        knap_native: 0,
+        knap_callback: 0,
+    };
+    let exit = run_loop(g0, x, &mut st, hold_cb, water_cb, view.as_ref())?;
+    let (kind, args) = match exit {
+        Exit::Fallback => (KIND_FALLBACK, None),
+        Exit::Refuse => (KIND_REFUSE, None),
+        Exit::Done => (KIND_DONE, None),
+        Exit::RefitFeed(a, b, c) => (KIND_REFIT_FEED, Some((a, b, c))),
+        Exit::RefitPlant(a, b, c) => (KIND_REFIT_PLANT, Some((a, b, c))),
+    };
+    let nan = st.has_nan() || args.map(|(a, b, c)| a.is_nan() || b.is_nan() || c.is_nan()).unwrap_or(false);
+    Ok(Ran {
+        kind, args, nan,
+        viable: st.cascade.as_ref().map(|c| c.viable()).unwrap_or(false),
+        converged: st.converged, damped_here: st.damped_here,
+        power_system_kg: st.power_system_kg, ep_system_kg: st.ep_system_kg,
+        refinery_kg: st.refinery_kg, isru_prop_kg: st.isru_prop_kg,
+        stay_est_yr: st.stay_est_yr, return_dry_kg: st.return_dry_kg,
+        structure_frac_eff: st.structure_frac_eff,
+        isru_feed_kg: st.isru_feed_kg, trial_payload: st.trial_payload,
+        max_payload_kg: st.cascade.as_ref().map(|c| c.max_payload()).unwrap_or(f64::NAN),
+        r_ret: st.cascade.as_ref().map(|c| c.r_ret()).unwrap_or(f64::NAN),
+        r_out: st.cascade.as_ref().map(|c| c.r_out()).unwrap_or(f64::NAN),
+        st,
+    })
+}
+
+/// `spacevalue.cargo.refinery_plant_kg`, for the evaluator's hardware total.
+pub(crate) fn refinery_plant_kg_pub(hold_kg: f64, stay_yr: f64, rate: f64) -> Option<f64> {
+    refinery_plant_kg(hold_kg, stay_yr, rate)
+}
+
+impl Ran {
+    /// The state as `SizingLoop.run` hands it back, with `unset` for a local
+    /// Python's loop would leave unassigned.
+    pub(crate) fn state_py<'py>(self, py: Python<'py>, unset: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyTuple>> {
+        let st = self.st;
+        let opt = |v: Option<f64>| -> Bound<'py, PyAny> {
+            match v { Some(f) => PyFloat::new(py, f).into_any(), None => unset.clone() }
+        };
+        let cascade = match st.cascade {
+            Some(c) => to_dict(py, c.o)?.into_any(),
+            None => unset.clone(),
+        };
+        let hold_water = match st.hold_water {
+            None => unset.clone(),
+            Some(None) => py.None().into_bound(py),
+            Some(Some(w)) => PyFloat::new(py, w).into_any(),
+        };
+        let fl = |v: f64| PyFloat::new(py, v).into_any();
+        PyTuple::new(py, [
+            fl(st.power_system_kg), fl(st.ep_system_kg), fl(st.refinery_kg),
+            fl(st.isru_feed_kg), fl(st.isru_prop_kg), fl(st.stay_est_yr),
+            fl(st.containment_frac), fl(st.structure_frac_eff), fl(st.ep_power_watts),
+            fl(st.ep_thrust_n), fl(st.ep_thrust_yr), fl(st.processing_power_watts),
+            fl(st.boiloff_factor), fl(st.dv_ret_eff),
+            PyBool::new(py, st.converged).to_owned().into_any(),
+            st.damped_here.into_pyobject(py)?.into_any(),
+            fl(st.carried_ep_kg), fl(st.return_dry_kg), fl(st.hardware_est_kg),
+            cascade, opt(st.trial_payload), opt(st.r_ret), hold_water,
+            fl(st.ep_ret_share),
+        ])
     }
 }

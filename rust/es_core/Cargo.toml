@@ -41,6 +41,10 @@ planted_capped_defect = []
 planted_prologue_defect = []
 # ...and in M3a's replay entry (one ulp of the loop's `dv_ret_stored`).
 planted_sec_m3a = []
+# ...and in M3b's (one ulp of the hardware total after the loop).
+planted_sec_m3b = []
+# ...and in M3c1's (one ulp of the feed the mass balance settles on).
+planted_sec_m3c1 = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and
