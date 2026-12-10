@@ -386,6 +386,14 @@ Two things keep it invisible to the row and visible to check 8:
   to the rung ceiling, as it does a sale Python makes. `check8_guard.py
   --plant halfsales` thins that hook and must fail parity, and a Rust leg
   that made no native sale fails as untested.
+- **A build older than this calc.py is not used.** M0 and M1 each
+  lengthened the ladder's answer without touching the loop's state, so
+  calc's stale-build check, which compared only `SizingLoop.STATE_NAMES`,
+  would have passed an old `es_core` that then failed at its first ladder.
+  `ProgrammeLadder.ANSWER_NAMES` now names the answer's fields and calc
+  compares it too (unset: Python, saying why; `=1`: refuses). Checked
+  both ways: the build from before the guard is reported stale, this one
+  loads. **Rebuild `es_core` on every host after pulling this release.**
 
 Measured 2026-12-09 on this host, cislunar, Stage 1-3 outputs copied out of
 OneDrive (this release's own environment, separate from master v1.90.0's):

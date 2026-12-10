@@ -4933,6 +4933,12 @@ _ES_STATE_NAMES = (
     "carried_ep_kg", "return_dry_kg", "hardware_est_kg", "cascade",
     "trial_payload", "r_ret", "hold_water", "ep_ret_share",
 )
+# calc 1.49.2: what `es_core.ProgrammeLadder.run` hands back on DONE, in
+# order.  calc 1.49.1 and 1.49.2 each lengthened it (the winner's total and
+# gross; its native sale) without touching the loop's state, so the loop's
+# names alone would pass a build that answers the old tuple.
+_ES_LADDER_ANSWER = ("best_n", "best_f", "best_w", "priced_count",
+                     "total_cost", "g", "native_sale")
 
 
 def _load_rust():
@@ -4969,7 +4975,9 @@ def _load_rust():
         raise RuntimeError(
             "spacevalue_cargo_rs was built with planted_knapsack_defect; "
             "rebuild it without the feature")
-    if tuple(getattr(es_core.SizingLoop, "STATE_NAMES", ())) != _ES_STATE_NAMES:
+    if (tuple(getattr(es_core.SizingLoop, "STATE_NAMES", ())) != _ES_STATE_NAMES
+            or tuple(getattr(es_core.ProgrammeLadder, "ANSWER_NAMES", ()))
+            != _ES_LADDER_ANSWER):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")

@@ -103,6 +103,13 @@ fn planted_hit(v: f64) -> f64 {
     v
 }
 
+/// What a DONE answer carries, in order.  calc.py reads by the same tuple and
+/// checks it at import (`_ES_LADDER_ANSWER`), as it checks the loop's
+/// `STATE_NAMES`: a build whose answer differs was built from another calc.py.
+pub const ANSWER_NAMES: [&str; 7] = [
+    "best_n", "best_f", "best_w", "priced_count", "total_cost", "g", "native_sale",
+];
+
 pub const KIND_FALLBACK: u8 = 0;
 pub const KIND_DONE: u8 = 2;
 
@@ -1004,6 +1011,13 @@ impl ProgrammeLadder {
             },
         ])?;
         PyTuple::new(py, [KIND_DONE.into_pyobject(py)?.into_any(), inner.into_any()])
+    }
+
+    /// Names of a DONE answer's fields, in order.
+    #[classattr]
+    #[allow(non_snake_case)]
+    fn ANSWER_NAMES() -> Vec<&'static str> {
+        ANSWER_NAMES.to_vec()
     }
 
     /// (ladders answered in Rust, ladders handed to Python).

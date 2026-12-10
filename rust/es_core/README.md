@@ -6,7 +6,7 @@ faster, so the Python is the fallback, not the path to prefer.
 
 | `ECONOMICSPACE_RUST` | Stage 4 runs |
 |---|---|
-| unset, empty or `auto` | Rust when `es_core` and `spacevalue_cargo_rs` are both installed and `es_core` was built for this calc.py (its `SizingLoop.STATE_NAMES` match), otherwise Python |
+| unset, empty or `auto` | Rust when `es_core` and `spacevalue_cargo_rs` are both installed and `es_core` was built for this calc.py (its `SizingLoop.STATE_NAMES` and, since master v1.91.0, `ProgrammeLadder.ANSWER_NAMES` match), otherwise Python |
 | `1` | Rust, or refuses to start, naming what is missing |
 | `0` | Python |
 
