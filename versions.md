@@ -257,7 +257,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
-| [master v1.95.0](#master-v1950) | 2026-12-10 | **M3c2a: the containment settle in Rust**, against 26,637 live frames (452,404 locals, the ISRU refits and refusals as Python's); not yet wired; no stamp and no number moves |
+| [master v1.95.0](#master-v1950) | 2026-12-10 | **M3c2: the containment and plant settles in Rust**, completing the settle-up: 26,637 live frames through the containment (452,404 locals) and 29,535 through the plant settle (15,189 repairs and 1,258 refusals as Python's); not yet wired; no stamp and no number moves |
 | [master v1.94.0](#master-v1940) | 2026-12-10 | **M3b and M3c1: the sizing loop called from Rust, the exits after it, and the settle-up to the mass balance**, against 275,793 live loops and 27,078 frames past them (every state, repair, refusal, recursion and settled local as Python's); not yet wired; no stamp and no number moves |
 | [master v1.93.0](#master-v1930) | 2026-12-09 | **M3a: the evaluator in Rust up to the sizing loop's call**, replayed against live Python frames (31.9 M keywords on 159,499 frames identical) and fuzzed; not yet wired; no stamp and no number moves |
 | [master v1.92.0](#master-v1920) | 2026-12-09 | **the cost prologue in Rust** (M2 of `rust/es_core/RATIO_SEARCH.md`), proven on 29,437 replayed calls and 194,063 fuzzed ones and not yet wired; no stamp and no number moves |
@@ -366,8 +366,9 @@ module in numeric order.
 
 ## master v1.95.0
 
-**M3c2a of [the ratio-search port](rust/es_core/RATIO_SEARCH.md): the
-containment settle in Rust.** `evaluator::settle2a`, after M3c1: the
+**M3c2a and M3c2b of [the ratio-search port](rust/es_core/RATIO_SEARCH.md):
+the containment settle and the plant settle in Rust, which completes M3c,
+the settle-up.** `evaluator::settle2a`, after M3c1: the
 knapsack step at the payload actually flown (`_hold_refining`, then
 `_cargo_water_kg` when the water is needed, through spacevalue's crate as
 the loop takes it, `sizing::hold_and_water`), the containment fraction, the
@@ -388,10 +389,30 @@ next child with the requested arguments:
 | cislunar raw/search, 300 rows | 15,128 frames: 256,972 locals identical, 12 ISRU refits as Python did |
 | earth_surface benef/search, 5 rows | 4,584 frames, 77,928 locals identical |
 | `planted_sec_m3c2a` (one ulp of the heat shield's mass) | CAUGHT on 424 of 424 frames |
+
+**M3c2b, the plant settle** (`evaluator::settle2b`, through
+`es_core.m3c2a_settle(..., through_plant=True)`): the dig clock at the feed
+flown, the processing, liberation, refinery and ISRU-plant power, the RTG
+ceiling and its refit, the hardware total, `_downstream_of_hardware`, the
+settled-overshoot repair (the solver at the hardware actually flown, then
+the nested call), the liquid-volume cap and its refit, and the electric
+stage's thrust time on the flown load. `verify_sections.py --m3c2b` holds a
+frame that reaches the delivered-value section to every local Rust
+computed (fourteen):
+
+| check | result |
+|---|---|
+| cislunar benef/search, 8 rows | 4,693 frames: 1,945 reached the delivered value (27,230 locals), 196 refused, 2,552 repaired, every one as Python did |
+| cislunar benef/search, both prunes off, 4 rows | 2,219 frames: 975 repaired, 5 refused, the rest settled, all as Python did |
+| cislunar raw/search, 300 rows | 15,116 frames: 8,019 repaired, 1,044 refused, 6,053 settled (84,742 locals), all as Python did |
+| earth_surface benef/search, 5 rows | 4,584 frames, 2,645 repaired, all as Python did |
+| cislunar benef/search, `size_ep_on_flown_load=True`, 6 rows | 2,923 frames: the flown-load thrust time on every settled one, all as Python did |
+| `planted_sec_m3c2b` (one ulp of the settled launch mass) | CAUGHT on 299 of 299 settled frames |
 | `gate/gate_all.sh` | %GATE% |
 
-Not done: M3c2b (the plant settle, its repairs and the liquid volume),
-M3d-M3f, M4.
+Not done: M3d (the delivered value and the mission shape), M3e (the
+prologue and programme choice wired), M3f (the key end to end and its
+wiring), M4.
 
 ## master v1.94.0
 

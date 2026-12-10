@@ -497,6 +497,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_sec_m3b")
         || cfg!(feature = "planted_sec_m3c1")
         || cfg!(feature = "planted_sec_m3c2a")
+        || cfg!(feature = "planted_sec_m3c2b")
 }
 
 /// The keywords `mission_cost_prologue` reads (M2; the replay's adapter,
@@ -939,11 +940,18 @@ fn m3c1_settle<'py>(
 /// `("recurse", [args])`, `("handback", why)`, or `("tried", ...)` when
 /// M3c1 tried a repair first (a frame that goes on after it is held to
 /// the `then`), or `("pre", ...)`.
+///
+/// M3c2b: with `through_plant`, a frame that settles its containment goes on
+/// through the plant settle (`evaluator::settle2b`) and answers
+/// `("settled2b", {name: value}, actual_cascade, tag)` or its refusal or
+/// recursion; `s1` then also holds the propellant's `density_kg_per_L`
+/// (`float(... or 0.0)`) and three config fields.
 #[pyfunction]
+#[pyo3(signature = (run, body, combo, cand, extra, s1, through_plant=false))]
 fn m3c2a_settle<'py>(
     py: Python<'py>, run: Bound<'py, PyDict>, body: Bound<'py, PyDict>,
     combo: Bound<'py, PyDict>, cand: Bound<'py, PyDict>, extra: Bound<'py, PyDict>,
-    s1: Bound<'py, PyDict>,
+    s1: Bound<'py, PyDict>, through_plant: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
     use pyo3::exceptions::PyTypeError;
     let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
@@ -1011,6 +1019,7 @@ fn m3c2a_settle<'py>(
         native.as_ref(), &ex("hold_refining")?, &ex("cargo_water")?, has_refinery, has_phases,
         beneficiate, need, ice_frac, m_payload, feed_kg)? else { return back("knapsack") };
     let (k_ret, k_out) = ran.k_ret_out();
+    let rvd = rvd;
     let (Some(tps_frac), Some(tank_frac), Some(structure_frac), Some(fpp), Some(wpp), Some(separate_ep)) = (
         lf("tps_frac"), lf("tank_frac"), lf("structure_frac"), lf("isru_feed_per_kg_prop"),
         lf("isru_water_per_kg_prop"), lb("separate_ep")) else { return back("m3a") };
@@ -1035,6 +1044,68 @@ fn m3c2a_settle<'py>(
             let r = PyTuple::new(py, [capo, d.into_pyobject(py)?.into_any(), dm.into_pyobject(py)?.into_any(),
                                       py.None().into_bound(py), PyBool::new(py, rz).to_owned().into_any()])?;
             PyTuple::new(py, [s("recurse")?, r.into_any(), s(tag)?])?.into_any()
+        }
+        evaluator::Next2::Continue(vals, _hw) if through_plant => {
+            let v2 = |n: &str| vals.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+            let (Some(dig_wh), Some(benef_wh), Some(water_wh), Some(refinery_rate), Some(isru_plant_rate),
+                 Some(iproc), Some(plant_w), Some(isp), Some(dv_out), Some(leo_cap)) = (
+                lf("dig_wh"), lf("benef_wh"), lf("water_wh"), lf("refinery_rate"), lf("isru_plant_rate"),
+                lf("isru_process_wh_per_kg"), lf("plant_w_per_kg"), lf("isp_s_val"), lf("dv_out_m_s"),
+                lf("leo_cap")) else { return back("m3a") };
+            let (Some(rtg), Some(is_electric)) = (lb("power_is_rtg"), lb("is_electric")) else { return back("m3a") };
+            let (Some(mhk), Some(mine_rate), Some(floor), Some(rtg_max)) = (
+                num(&ex("mining_hardware_kg")?), num(&ex("mine_rate_kg_per_day")?),
+                num(&ex("station_keeping_floor_yr")?), num(&ex("rtg_max_power_w")?)) else { return back("not_exact") };
+            let (Some(raw_ex), Some(refit_rtg), Some(flown)) = (
+                bx(&ex("model_raw_excavation_power")?), bx(&ex("refit_rtg_ceiling")?),
+                bx(&ex("size_ep_on_flown_load")?)) else { return back("not_exact") };
+            let Some(g0v) = fx(&get(&run, "g0")?) else { return back("not_exact") };
+            let (Some(rtol), Some(rep_over), Some(liquid), Some(rho)) = (
+                fx(&get(&s1, "launch_capacity_rtol")?), bx(&get(&s1, "repair_settled_overshoot")?),
+                bx(&get(&s1, "model_launch_liquid_volume")?), fx(&get(&s1, "density_kg_per_L")?))
+                else { return back("not_exact") };
+            let x3 = evaluator::Settle2b {
+                m_payload, feed_kg, fairing_m3, r_ret: df("r_ret"), r_out: df("r_out"),
+                cargo_water_kg: v2("cargo_water_kg"), refine_wh: v2("refine_wh"),
+                structure_frac_eff: v2("structure_frac_eff"), m_dry_return: v2("m_dry_return"),
+                carried_ep_kg: v2("carried_ep_kg"), m_tps: v2("m_tps"), k_ret: v2("k_ret_c"),
+                k_out: v2("k_out_c"), m_return_prop: v2("m_return_prop"),
+                m_tank_return: v2("m_tank_return"), isru_prop_kg: v2("isru_prop_kg"),
+                isru_feed_kg: v2("isru_feed_kg"), isru_water_kg: v2("isru_water_kg"),
+                dig_wh, benef_wh, water_wh, refinery_rate, isru_plant_rate,
+                isru_process_wh_per_kg: iproc, plant_w_per_kg: plant_w, power_is_rtg: rtg,
+                isp_s_val: isp, dv_out_m_s: dv_out, dv_ret_eff: ran.dv_ret_eff(),
+                tps_frac, tank_frac, leo_cap, is_electric, beneficiate, isru,
+                ep_system_kg: ran.ep_system_kg, ep_thrust_n: ran.ep_thrust_n_yr().0,
+                ep_thrust_yr: ran.ep_thrust_n_yr().1, mining_hardware_kg: mhk,
+                mine_rate_kg_per_day: mine_rate, station_keeping_floor_yr: floor,
+                model_raw_excavation_power: raw_ex, model_water_liberation: water_lib,
+                rtg_max_power_w: rtg_max, refit_rtg_ceiling: refit_rtg,
+                launch_capacity_rtol: rtol, repair_settled_overshoot: rep_over,
+                model_launch_liquid_volume: liquid, size_ep_on_flown_load: flown,
+                return_vehicle_dry_kg: rvd, density_kg_per_l: rho, g0: g0v,
+                repair_depth: a.repair_depth, damped: a.damped_steps + ran.damped_here as i64,
+                resize_load: a.resize_load,
+            };
+            match evaluator::settle2b(&x3) {
+                evaluator::Next2::Refuse => PyTuple::new(py, [s("refuse")?, s(tag)?])?.into_any(),
+                evaluator::Next2::HandBack(why) => back(why)?,
+                evaluator::Next2::Recurse((cap, d, dm, _rl, rz)) => {
+                    let capo = match cap { Some(x) => x.into_pyobject(py)?.into_any(), None => py.None().into_bound(py) };
+                    let r = PyTuple::new(py, [capo, d.into_pyobject(py)?.into_any(), dm.into_pyobject(py)?.into_any(),
+                                              py.None().into_bound(py), PyBool::new(py, rz).to_owned().into_any()])?;
+                    PyTuple::new(py, [s("recurse")?, r.into_any(), s(tag)?])?.into_any()
+                }
+                evaluator::Next2::Continue(vals3, _) => {
+                    let d = PyDict::new(py);
+                    for (k, v) in vals3 {
+                        #[cfg(feature = "planted_sec_m3c2b")]
+                        let v = if k == "m_launch" { f64::from_bits(v.to_bits() ^ 1) } else { v };
+                        d.set_item(k, v)?;
+                    }
+                    PyTuple::new(py, [s("settled2b")?, d.into_any(), s(tag)?])?.into_any()
+                }
+            }
         }
         evaluator::Next2::Continue(vals, hw) => {
             let d = PyDict::new(py);

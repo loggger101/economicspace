@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a, M3b, M3c1 and M3c2a built (master v1.93.0-v1.95.0), not wired. M3c2b-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3c built (master v1.93.0-v1.95.0), not wired. M3d-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -28,11 +28,17 @@ first line. Findings:
   one.
 - Measured: 26,637 frames over four configurations, 452,404 locals
   identical, 8 refusals and 17 refits as Python's.
-- **Next, M3c2b:** the plant settle (7830-7985): the processing power,
-  liberation, refinery and ISRU plant at the payload flown, the RTG-ceiling
-  refit, `_downstream_of_hardware` twice, the settled-overshoot repair (the
-  solver, then a re-entry), and the liquid-volume cap. Its boundary is the
-  delivered-value section's first line.
+- **M3c2b, the plant settle, followed in the same release.** Its
+  helpers already existed as the loop's proven ports (the dig clock, the
+  processing power, the thrust requirement) and its overshoot repair calls
+  the same solver (`crate::solve`), so it is new arithmetic around old
+  parts. 29,535 frames over five configurations, 15,189 repairs (RTG
+  ceiling, overshoot, liquid volume) and 1,258 refusals as Python's.
+- **Next, M3d:** the delivered value and the mission shape (7986-8164):
+  `optimal_payload_mix` on the hold (spacevalue's crate), the cargo-volume
+  refit, the cruise, liberation, programme scale and market blocks, the
+  sale terms and the reliability constants. Its boundary is the cost
+  prologue's first line, where M2's port takes over (M3e).
 
 ### M3c1, master v1.94.0 (2026-12-10)
 

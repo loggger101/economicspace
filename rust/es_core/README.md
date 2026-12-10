@@ -65,7 +65,8 @@ Two rules keep it the default:
    loop called natively on those inputs and the exits after it
    (`es_core.m3b_after_loop`), and M3c1 the settle-up to the mass balance
    (`es_core.m3c1_settle`), both replay only. M3c2a (master v1.95.0): the
-   containment settle (`es_core.m3c2a_settle`), replay only. `_mission_cost_tail(totals_only=True)`
+   containment settle and M3c2b the plant settle (`es_core.m3c2a_settle`,
+   `through_plant=True`), replay only. `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are called back. A rung whose market
    answer is not trivial (elasticity, or a capacity ceiling that binds and
@@ -405,6 +406,7 @@ The planted copies, which only the gate uses:
     python -m maturin build --release --features planted_sec_m3b -o dist-plantm3b
     python -m maturin build --release --features planted_sec_m3c1 -o dist-plantm3c1
     python -m maturin build --release --features planted_sec_m3c2a -o dist-plantm3c2a
+    python -m maturin build --release --features planted_sec_m3c2b -o dist-plantm3c2b
 
 The gate also runs spacevalue's own tests, so it needs `pip install pytest`, which
 no requirements file installs.
@@ -435,6 +437,7 @@ another host.
 | `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect`, `planted_knapsack_defect` and `planted_capped_defect` builds are each CAUGHT | that build installed |
 | `verify_prologue.py --capture / --replay / --fuzz` (master v1.92.0) | every captured `_mission_cost_prologue` call, all 43 slots and their types, against the Rust port; hostile fuzz with Python's own function as the oracle; `--expect-defect` catches `planted_prologue_defect` | the captures (`make_workdir.sh` records three) |
 | `capture_sections.py --sections / --capture / --check` (master v1.92.0) | M3's oracle: the evaluator's 25 section boundaries and each section's live-in set from the bytecode; a snapshot of those values at every boundary of every frame; `--check` holds the sizing-loop boundary's snapshot to the loop's own keywords and must catch a one-ulp plant | a scratch output dir |
+| `verify_sections.py --m3c2b` (master v1.95.0) | M3c2b against live frames: every local the delivered value reads, and the RTG, overshoot and liquid-volume repairs; `--expect-defect` catches `planted_sec_m3c2b` | a scratch output dir |
 | `verify_sections.py --m3c2a` (master v1.95.0) | M3c2a against live frames: every local the plant settle reads, the ISRU refusals and refits; `--expect-defect` catches `planted_sec_m3c2a` | a scratch output dir |
 | `verify_sections.py --m3c1` (master v1.94.0) | M3c1 against live frames: a tried repair is the frame's next child with the requested arguments; a frame that goes on reaches the containment settle with every local Rust computed; `--expect-defect` catches `planted_sec_m3c1` | a scratch output dir |
 | `verify_sections.py --m3b` (master v1.94.0) | M3b against live frames: the native loop against `SizingLoop.run` on Python's keywords, and Rust's next move (refuse, the nested calls' arguments, or the hardware total at the volume cap) against the frame's; `--expect-defect` catches `planted_sec_m3b` | a scratch output dir |

@@ -850,6 +850,171 @@ def m3c2a(argv):
     return 0 if ok else 1
 
 
+def m3c2b(argv):
+    """`--m3c2b OUT_DIR ROWS [--expect-defect] [--set F=V ...] [flags...]`: M3a
+    to M3c2a, then the plant settle.  A frame that reaches the delivered-value
+    section's first line must hold every local Rust computed there; a refusal
+    returns None before it; a repair (the RTG ceiling, the settled overshoot,
+    the liquid volume) starts the next child with the requested arguments.
+    Frames an earlier repair answered are skipped and counted."""
+    expect = "--expect-defect" in argv
+    argv = [x for x in argv if x != "--expect-defect"]
+    if es_core.planted_defect() != expect:
+        raise SystemExit("build mismatch: planted_defect()=%s, --expect-defect=%s"
+                         % (es_core.planted_defect(), expect))
+    out_dir, rows, rest = argv[0], argv[1], argv[2:]
+    while rest and rest[0] == "--set":
+        field, _, value = rest[1].partition("=")
+        setattr(calc.CONFIG, field, ast.literal_eval(value))
+        print("SET     %s = %r" % (field, getattr(calc.CONFIG, field)))
+        rest = rest[2:]
+    sys.path.insert(0, HERE)
+    import pandas as pd
+    import capture_sections
+    secs = capture_sections.sections()
+    cont_line = next(s[2] for s in secs if s[0].startswith("Settle the power plant"))
+    plant_line = next(s[2] for s in secs if s[0].startswith("Delivered"))
+    rs_loop = calc._rust_sizing_loop(es_core)
+    n = dict(frames=0, skipped=0, settled=0, refuse=0, recurse=0, match=0, differ=0, names=0)
+    back, shown, stack = {}, [], []
+    mon = sys.monitoring
+    tool = mon.PROFILER_ID
+    mon.use_tool_id(tool, "verify_sections_m3c2b")
+    NAMES = ("mining_yr", "processing_power_watts", "water_kg", "refinery_power_watts",
+             "refinery_kg", "isru_process_power_watts", "isru_plant_kg", "power_system_kg",
+             "hardware_total_kg", "m_at_asteroid", "m_outbound_prop", "m_tank_outbound",
+             "m_launch", "ep_thrust_yr")
+
+    def on_start(code, offset):
+        loc = sys._getframe(1).f_locals
+        a = {k: loc[k] for k in ARGS}
+        if stack:
+            p = stack[-1]
+            if p["cont"] and p["plant"] is None:
+                p["children"].append((a["payload_cap_kg"], a["_repair_depth"],
+                                      a["_damped_steps"], a["_relax"], a["_resize_load"]))
+        stack.append({"a": a, "cont": False, "plant": None, "children": [], "next": None})
+
+    def on_line(code, line):
+        if line == cont_line:
+            if stack:
+                stack[-1]["cont"] = True
+            return None
+        if line == plant_line:
+            if stack and stack[-1]["plant"] is None and stack[-1]["next"] is not None:
+                loc = sys._getframe(1).f_locals
+                stack[-1]["plant"] = {k: loc[k] for k in NAMES if k in loc}
+            return None
+        return mon.DISABLE
+
+    def judge(fr, ret):
+        nx = fr["next"]
+        if nx is None:
+            return
+        if not fr["cont"]:
+            n["skipped"] += 1
+            return
+        n["frames"] += 1
+        kind = nx[0]
+        ok = True
+        if kind == "handback":
+            back[nx[1]] = back.get(nx[1], 0) + 1
+            return
+        if kind == "refuse":
+            n["refuse"] += 1
+            ok = fr["plant"] is None and ret is None and not fr["children"]
+        elif kind == "recurse":
+            n["recurse"] += 1
+            ok = (fr["plant"] is None and len(fr["children"]) >= 1
+                  and not bitsame.diffs(fr["children"][0], tuple(nx[1])))
+        else:
+            n["settled"] += 1
+            got = fr["plant"]
+            if got is None:
+                ok = False
+            else:
+                want = dict(nx[1])
+                for k, v in want.items():
+                    n["names"] += 1
+                    if k not in got or bitsame.diffs(got[k], v):
+                        ok = False
+        n["match" if ok else "differ"] += 1
+        if not ok and len(shown) < 4:
+            shown.append(["%s: reached plant %s, children %r, returned %s"
+                          % (str(nx)[:200], fr["plant"] is not None, fr["children"][:1],
+                             type(ret).__name__)])
+
+    def on_return(code, offset, retval):
+        judge(stack.pop(), retval)
+
+    def on_unwind(code, offset, exc):
+        if code is CODE and stack:
+            stack.pop()
+
+    mon.register_callback(tool, mon.events.PY_START, on_start)
+    mon.register_callback(tool, mon.events.PY_RETURN, on_return)
+    mon.register_callback(tool, mon.events.PY_UNWIND, on_unwind)
+    mon.register_callback(tool, mon.events.LINE, on_line)
+    mon.set_local_events(tool, CODE, mon.events.PY_START | mon.events.PY_RETURN | mon.events.LINE)
+    mon.set_events(tool, mon.events.PY_UNWIND)
+
+    class Loop:
+        def run(self, **kw):
+            fr = stack[-1]
+            a = fr["a"]
+            h = handles(a)
+            extra = dict(passthrough(a))
+            cfg = a["config"]
+            extra.update(cargo=kw["cargo"], hold_refining=kw["hold_refining"],
+                         cargo_water=kw["cargo_water"], relax_arg=a["_relax"],
+                         repair_depth=a["_repair_depth"], damped_steps=a["_damped_steps"],
+                         resize_load=a["_resize_load"],
+                         relax_oscillating_sizing=bool(cfg.relax_oscillating_sizing),
+                         unset=calc._ES_UNSET)
+            row = a["asteroid_row"]
+            d = row.get("density_gcm3")
+            vc = a["vehicle"].get(calc._VEHICLE_CONSTS_KEY) or calc._vehicle_consts(a["vehicle"])
+            s1 = dict(density_gcm3=None if d is None or pd.isna(d) else float(d),
+                      fairing_m3=vc[0],
+                      model_isru_feed_budget=bool(cfg.model_isru_feed_budget),
+                      reclose_volume_capped_hold=bool(cfg.reclose_volume_capped_hold),
+                      density_kg_per_L=float(a["propellant"].get("density_kg_per_L") or 0.0),
+                      launch_capacity_rtol=float(getattr(cfg, "launch_capacity_rtol", 0.0)),
+                      repair_settled_overshoot=bool(getattr(cfg, "repair_settled_overshoot", False)),
+                      model_launch_liquid_volume=bool(cfg.model_launch_liquid_volume))
+            nx = es_core.m3c2a_settle(*h, extra, s1, True)
+            ref = rs_loop.run(**kw)
+            if ref[0] != 0 and nx and nx[0] in ("settled2b", "refuse", "recurse", "handback"):
+                fr["next"] = nx
+            return ref
+
+    calc._ES_LOOP = Loop()
+    import run_pipeline
+    sys.argv = ["run_pipeline.py", "--stages", "4", "--rows", rows,
+                "--workers", "1", "--output", out_dir] + rest
+    try:
+        run_pipeline.main()
+    except SystemExit:
+        pass
+    mon.set_local_events(tool, CODE, 0)
+    mon.set_events(tool, 0)
+    mon.free_tool_id(tool)
+    print()
+    print("M3C2B   %(frames)d frames reached the plant settle (%(skipped)d skipped: "
+          "an earlier repair answered): %(settled)d reached the delivered value (%(names)d "
+          "locals compared), %(refuse)d refused, %(recurse)d repaired; %(match)d as Python "
+          "did, %(differ)d not" % n)
+    print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
+    for s_ in shown:
+        print("   ", "; ".join(s_))
+    if expect:
+        print("PLANT", "CAUGHT" if n["differ"] else "MISSED")
+        return 0 if n["differ"] else 1
+    ok = n["frames"] > 0 and n["differ"] == 0 and n["settled"] > 0
+    print("VERDICT", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     mode, rest = sys.argv[1], sys.argv[2:]
-    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz, "--m3b": m3b, "--m3c1": m3c1, "--m3c2a": m3c2a}[mode](rest))
+    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz, "--m3b": m3b, "--m3c1": m3c1, "--m3c2a": m3c2a, "--m3c2b": m3c2b}[mode](rest))

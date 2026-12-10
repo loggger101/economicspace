@@ -542,3 +542,192 @@ pub fn settle2a(x: &Settle2a) -> Next2 {
         ("isru_water_kg", isru_water_kg),
     ], x.hold_water)
 }
+
+// ── M3c2b (master v1.95.0): the plant settle ───────────────────────────────
+
+pub struct Settle2b {
+    // M3c1 and M3c2a
+    pub m_payload: f64,
+    pub feed_kg: f64,
+    pub fairing_m3: f64,
+    pub r_ret: f64,
+    pub r_out: f64,
+    pub cargo_water_kg: f64,
+    pub refine_wh: f64,
+    pub structure_frac_eff: f64,
+    pub m_dry_return: f64,
+    pub carried_ep_kg: f64,
+    pub m_tps: f64,
+    pub k_ret: f64,
+    pub k_out: f64,
+    pub m_return_prop: f64,
+    pub m_tank_return: f64,
+    pub isru_prop_kg: f64,
+    pub isru_feed_kg: f64,
+    pub isru_water_kg: f64,
+    // M3a and the loop
+    pub dig_wh: f64,
+    pub benef_wh: f64,
+    pub water_wh: f64,
+    pub refinery_rate: f64,
+    pub isru_plant_rate: f64,
+    pub isru_process_wh_per_kg: f64,
+    pub plant_w_per_kg: f64,
+    pub power_is_rtg: bool,
+    pub isp_s_val: f64,
+    pub dv_out_m_s: f64,
+    pub dv_ret_eff: f64,
+    pub tps_frac: f64,
+    pub tank_frac: f64,
+    pub leo_cap: f64,
+    pub is_electric: bool,
+    pub beneficiate: bool,
+    pub isru: bool,
+    pub ep_system_kg: f64,
+    pub ep_thrust_n: f64,
+    pub ep_thrust_yr: f64,
+    // the config and the propellant
+    pub mining_hardware_kg: f64,
+    pub mine_rate_kg_per_day: f64,
+    pub station_keeping_floor_yr: f64,
+    pub model_raw_excavation_power: bool,
+    pub model_water_liberation: bool,
+    pub rtg_max_power_w: f64,
+    pub refit_rtg_ceiling: bool,
+    pub launch_capacity_rtol: f64,
+    pub repair_settled_overshoot: bool,
+    pub model_launch_liquid_volume: bool,
+    pub size_ep_on_flown_load: bool,
+    pub return_vehicle_dry_kg: f64,
+    pub density_kg_per_l: f64,
+    pub g0: f64,
+    pub repair_depth: i64,
+    pub damped: i64,
+    pub resize_load: bool,
+}
+
+/// From the dig clock to the flown cascade, in Python's order.
+pub fn settle2b(x: &Settle2b) -> Next2 {
+    use crate::{py_div, py_min};
+    let hours = |yr: f64| yr * 365.25 * 24.0;
+    // mining_duration_yr(feed_kg + isru_feed_kg, config)
+    let mining_yr = if x.mine_rate_kg_per_day <= 0.0 {
+        x.station_keeping_floor_yr
+    } else {
+        let Some(dig) = py_div(x.feed_kg + x.isru_feed_kg, x.mine_rate_kg_per_day * 365.25) else { return Next2::HandBack("zero_div") };
+        py_max(x.station_keeping_floor_yr, dig)
+    };
+    let mut processing_power_watts = 0.0;
+    if x.beneficiate || x.isru || x.model_raw_excavation_power {
+        // processing_power_w(feed + isru_feed, m_payload if beneficiate else 0.0, mining_yr, dig, benef)
+        let conc = if x.beneficiate { x.m_payload } else { 0.0 };
+        processing_power_watts = if mining_yr <= 0.0 {
+            0.0
+        } else {
+            let e = x.dig_wh * py_max(x.feed_kg + x.isru_feed_kg, 0.0) + x.benef_wh * py_max(conc, 0.0);
+            match py_div(e, hours(mining_yr)) { Some(v) => v, None => return Next2::HandBack("zero_div") }
+        };
+    }
+    let mut water_kg = 0.0;
+    if x.model_water_liberation {
+        water_kg = x.isru_water_kg + x.cargo_water_kg;
+    }
+    if water_kg > 0.0 && mining_yr > 0.0 {
+        processing_power_watts += x.water_wh * water_kg / hours(mining_yr);
+    }
+    let (mut refinery_power_watts, mut refinery_kg) = (0.0, 0.0);
+    if x.refine_wh > 0.0 && mining_yr > 0.0 {
+        refinery_power_watts = x.refine_wh / hours(mining_yr);
+        processing_power_watts += refinery_power_watts;
+        refinery_kg = match crate::sizing::refinery_plant_kg_pub(x.m_payload, mining_yr, x.refinery_rate) {
+            Some(v) => v, None => return Next2::HandBack("refinery_plant") };
+    }
+    let (mut isru_process_power_watts, mut isru_plant_kg) = (0.0, 0.0);
+    if x.isru_process_wh_per_kg > 0.0 && x.isru_prop_kg > 0.0 && mining_yr > 0.0 {
+        isru_process_power_watts = x.isru_process_wh_per_kg * x.isru_prop_kg / hours(mining_yr);
+        processing_power_watts += isru_process_power_watts;
+        isru_plant_kg = match crate::sizing::refinery_plant_kg_pub(x.isru_prop_kg, mining_yr, x.isru_plant_rate) {
+            Some(v) => v, None => return Next2::HandBack("refinery_plant") };
+    }
+    let power_system_kg = if processing_power_watts > 0.0 {
+        if x.power_is_rtg && processing_power_watts > x.rtg_max_power_w {
+            if !x.refit_rtg_ceiling || x.repair_depth >= 3 {
+                return Next2::Refuse;
+            }
+            // `_refit_to_plant_ceiling(m_payload, processing_power_watts, mining_yr)`
+            let Some(s1) = py_div(x.rtg_max_power_w, processing_power_watts) else { return Next2::HandBack("zero_div") };
+            let Some(s2) = py_div(x.station_keeping_floor_yr, mining_yr) else { return Next2::HandBack("zero_div") };
+            let cap = x.m_payload * py_min(s1, s2) * (1.0 - 1e-9);
+            return Next2::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+        }
+        if x.plant_w_per_kg > 0.0 { processing_power_watts / x.plant_w_per_kg } else { 0.0 }
+    } else {
+        0.0
+    };
+    let hardware_total_kg = x.mining_hardware_kg + power_system_kg + x.ep_system_kg + refinery_kg + isru_plant_kg;
+    // _downstream_of_hardware
+    let m_at_asteroid = hardware_total_kg + x.m_dry_return + x.m_tps + x.m_tank_return
+        + if x.isru { 0.0 } else { x.m_return_prop };
+    let m_outbound_prop = m_at_asteroid * x.k_out * (x.r_out - 1.0);
+    let m_tank_outbound = x.tank_frac * m_outbound_prop;
+    let m_launch = m_at_asteroid + m_tank_outbound + m_outbound_prop;
+    if m_launch > x.leo_cap * (1.0 + x.launch_capacity_rtol) {
+        if x.repair_settled_overshoot && x.repair_depth < 3 {
+            let Some(o) = crate::solve(
+                x.g0, x.leo_cap, x.isp_s_val, x.dv_out_m_s, x.dv_ret_eff,
+                hardware_total_kg - x.carried_ep_kg, x.return_vehicle_dry_kg + x.carried_ep_kg,
+                x.tps_frac, x.isru, x.structure_frac_eff, x.tank_frac)
+            else { return Next2::HandBack("solver") };
+            let cap = match o {
+                crate::Outcome::Infeasible { .. } => 0.0,
+                crate::Outcome::Isru { m_payload_max, .. } | crate::Outcome::Full { m_payload_max, .. } => m_payload_max,
+            };
+            if 0.0 < cap && cap < x.m_payload {
+                return Next2::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+            }
+        }
+        return Next2::Refuse;
+    }
+    if x.model_launch_liquid_volume {
+        let liquid_kg = m_outbound_prop + if x.isru { 0.0 } else { x.m_return_prop };
+        let room_kg = x.fairing_m3 * 1000.0 * x.density_kg_per_l;
+        if 0.0 < room_kg && room_kg < liquid_kg {
+            if x.repair_depth >= 3 {
+                return Next2::Refuse;
+            }
+            let sfe = x.structure_frac_eff;
+            let per_kg_after = x.k_ret * (1.0 + x.tps_frac) * (1.0 + sfe);
+            let per_kg_return = per_kg_after * (x.r_ret - 1.0);
+            let per_kg_out = (sfe + x.tps_frac * (1.0 + sfe) + x.tank_frac * per_kg_return
+                              + if x.isru { 0.0 } else { per_kg_return })
+                * x.k_out * (x.r_out - 1.0);
+            let per_kg_liquid = per_kg_out + if x.isru { 0.0 } else { per_kg_return };
+            let Some(q) = py_div(liquid_kg - room_kg, per_kg_liquid) else { return Next2::HandBack("zero_div") };
+            let cap = x.m_payload - q;
+            if cap > 0.0 {
+                return Next2::Recurse((Some(cap * (1.0 - 1e-9)), x.repair_depth + 1, x.damped, None, x.resize_load));
+            }
+            return Next2::Refuse;
+        }
+    }
+    let mut ep_thrust_yr = x.ep_thrust_yr;
+    if x.is_electric && x.size_ep_on_flown_load && x.ep_thrust_n > 0.0 {
+        // ep_thrust_required_n(m_outbound_prop + m_return_prop, isp_s_val, 1.0) / ep_thrust_n
+        let m = m_outbound_prop + x.m_return_prop;
+        let req = if m <= 0.0 || x.isp_s_val <= 0.0 {
+            0.0
+        } else {
+            m * (x.isp_s_val * x.g0) / (1.0 * 365.25 * 24.0 * 3600.0)
+        };
+        ep_thrust_yr = req / x.ep_thrust_n;
+    }
+    Next2::Continue(vec![
+        ("mining_yr", mining_yr), ("processing_power_watts", processing_power_watts),
+        ("water_kg", water_kg), ("refinery_power_watts", refinery_power_watts),
+        ("refinery_kg", refinery_kg), ("isru_process_power_watts", isru_process_power_watts),
+        ("isru_plant_kg", isru_plant_kg), ("power_system_kg", power_system_kg),
+        ("hardware_total_kg", hardware_total_kg), ("m_at_asteroid", m_at_asteroid),
+        ("m_outbound_prop", m_outbound_prop), ("m_tank_outbound", m_tank_outbound),
+        ("m_launch", m_launch), ("ep_thrust_yr", ep_thrust_yr),
+    ], None)
+}
