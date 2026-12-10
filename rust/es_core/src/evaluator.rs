@@ -204,3 +204,97 @@ pub fn to_loop(r: &Run, body: &Body, c: &Combo, x: &Cand) -> Exit {
     let _ = (aero, isru_water_per_kg_prop);
     Exit::Loop(LoopIn { f, b })
 }
+
+// ── M3b (master v1.94.0): the loop natively, and the exits after it ─────────
+
+/// What the exits read besides the loop's own answer.
+pub struct After {
+    pub relax_oscillating_sizing: bool,
+    pub repair_depth: i64,
+    pub damped_steps: i64,
+    /// `_relax`: None, or the half-step flag a relax-pair child carries
+    pub relax: Option<bool>,
+    pub resize_load: bool,
+    pub payload_cap: Option<f64>,
+    pub mining_hardware_kg: f64,
+    pub rtg_max_power_w: f64,
+    pub station_keeping_floor_yr: f64,
+    pub throughput_cap_kg: f64,
+    pub mineable_kg: f64,
+    pub window_wait_yr: f64,
+    pub isru_plant_rate: f64,
+}
+
+/// One nested `_evaluate_combo_at_ratio` call the exits ask for:
+/// `(payload_cap_kg, _repair_depth, _damped_steps, _relax, _resize_load)`.
+pub type Recurse = (Option<f64>, i64, i64, Option<bool>, bool);
+
+pub enum Next {
+    Refuse(&'static str),
+    Recurse(Vec<Recurse>),
+    Continue { hardware_total_kg: f64 },
+    HandBack(&'static str),
+}
+
+/// After the loop: its own refusal, the two refits, the viability and
+/// damping refusals, the relax pair, else the hardware total the volume cap
+/// reads.  Each is the Python's expression in the Python's order.
+pub fn after_loop(ran: &crate::sizing::Ran, a: &After) -> Next {
+    use crate::{py_div, py_min};
+    if ran.kind == crate::sizing::KIND_FALLBACK {
+        return Next::HandBack("loop_fallback");
+    }
+    if ran.nan {
+        return Next::HandBack("nan");
+    }
+    let damped = a.damped_steps + ran.damped_here as i64;
+    match ran.kind {
+        k if k == crate::sizing::KIND_REFUSE => return Next::Refuse("loop"),
+        k if k == crate::sizing::KIND_REFIT_FEED => {
+            let (p, fuel, fpp) = ran.args.unwrap();
+            let budget = py_min(a.throughput_cap_kg, a.mineable_kg);
+            let dry = ran.return_dry_kg;
+            let sfe = ran.structure_frac_eff;
+            let Some(per_load) = py_div(fuel, p * (1.0 + sfe) + dry) else { return Next::HandBack("zero_div") };
+            let Some(cap) = py_div(budget - per_load * dry, fpp + per_load * (1.0 + sfe)) else { return Next::HandBack("zero_div") };
+            if !(0.0 < cap && cap < p) || a.repair_depth >= 3 {
+                return Next::Refuse("refit_feed");
+            }
+            return Next::Recurse(vec![(Some(cap), a.repair_depth + 1, damped, None, a.resize_load)]);
+        }
+        k if k == crate::sizing::KIND_REFIT_PLANT => {
+            let (p, watts, dig_yr) = ran.args.unwrap();
+            if a.repair_depth >= 3 {
+                return Next::Refuse("refit_plant");
+            }
+            let Some(s1) = py_div(a.rtg_max_power_w, watts) else { return Next::HandBack("zero_div") };
+            let Some(s2) = py_div(a.station_keeping_floor_yr, dig_yr) else { return Next::HandBack("zero_div") };
+            let scale = py_min(s1, s2);
+            return Next::Recurse(vec![(Some(p * scale * (1.0 - 1e-9)), a.repair_depth + 1, damped, None, a.resize_load)]);
+        }
+        _ => {}
+    }
+    if !ran.viable {
+        return Next::Refuse("not_viable");
+    }
+    if ran.damped_here > 0 && !ran.converged {
+        return Next::Refuse("damped_not_converged");
+    }
+    if a.relax_oscillating_sizing && !ran.converged && a.relax.is_none() {
+        return Next::Recurse(vec![
+            (a.payload_cap, a.repair_depth, damped, Some(false), a.resize_load),
+            (a.payload_cap, a.repair_depth, damped, Some(true), a.resize_load),
+        ]);
+    }
+    let plant = if a.isru_plant_rate > 0.0 {
+        match crate::sizing::refinery_plant_kg_pub(ran.isru_prop_kg, ran.stay_est_yr - a.window_wait_yr, a.isru_plant_rate) {
+            Some(v) => v,
+            None => return Next::HandBack("refinery_plant"),
+        }
+    } else {
+        0.0
+    };
+    Next::Continue {
+        hardware_total_kg: a.mining_hardware_kg + ran.power_system_kg + ran.ep_system_kg + ran.refinery_kg + plant,
+    }
+}

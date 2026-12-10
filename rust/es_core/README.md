@@ -61,7 +61,9 @@ Two rules keep it the default:
 7. **The evaluator, section by section** (`src/evaluator.rs`, M3). M3a
    (master v1.93.0): from the first line to the sizing loop's call, as
    `es_core.m3a_loop_inputs(run, body, combo, cand)`; replay only, held to
-   live Python frames by `verify_sections.py`. `_mission_cost_tail(totals_only=True)`
+   live Python frames by `verify_sections.py`. M3b (master v1.94.0): the
+   loop called natively on those inputs and the exits after it
+   (`es_core.m3b_after_loop`), also replay only. `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are called back. A rung whose market
    answer is not trivial (elasticity, or a capacity ceiling that binds and
@@ -398,6 +400,7 @@ The planted copies, which only the gate uses:
     python -m maturin build --release --features planted_capped_defect -o dist-plantcapped
     python -m maturin build --release --features planted_prologue_defect -o dist-plantprologue
     python -m maturin build --release --features planted_sec_m3a -o dist-plantm3a
+    python -m maturin build --release --features planted_sec_m3b -o dist-plantm3b
 
 The gate also runs spacevalue's own tests, so it needs `pip install pytest`, which
 no requirements file installs.
@@ -428,6 +431,7 @@ another host.
 | `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect`, `planted_knapsack_defect` and `planted_capped_defect` builds are each CAUGHT | that build installed |
 | `verify_prologue.py --capture / --replay / --fuzz` (master v1.92.0) | every captured `_mission_cost_prologue` call, all 43 slots and their types, against the Rust port; hostile fuzz with Python's own function as the oracle; `--expect-defect` catches `planted_prologue_defect` | the captures (`make_workdir.sh` records three) |
 | `capture_sections.py --sections / --capture / --check` (master v1.92.0) | M3's oracle: the evaluator's 25 section boundaries and each section's live-in set from the bytecode; a snapshot of those values at every boundary of every frame; `--check` holds the sizing-loop boundary's snapshot to the loop's own keywords and must catch a one-ulp plant | a scratch output dir |
+| `verify_sections.py --m3b` (master v1.94.0) | M3b against live frames: the native loop against `SizingLoop.run` on Python's keywords, and Rust's next move (refuse, the nested calls' arguments, or the hardware total at the volume cap) against the frame's; `--expect-defect` catches `planted_sec_m3b` | a scratch output dir |
 | `verify_sections.py --m3a / --m3a-fuzz` (master v1.93.0) | M3a against live Python frames: every loop keyword Rust computes, every passthrough against its source, refusals; then hostile calls of the evaluator itself; `--expect-defect` catches `planted_sec_m3a` | a scratch output dir |
 | `ladder_ab.py OUT ROWS ...` (master v1.91.0) | per-ladder paired timing of native capped sales against calling back, every answer compared | a scratch output dir |
 | `shadow_rust.py OUT ROWS ...` with spacevalue's planted `spacevalue_cargo_rs` installed | VERDICT FAIL, with mismatches (the shadow swaps calc's cargo calls per mode too) | that build installed |

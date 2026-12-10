@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a built (master v1.93.0), not wired. M3b-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a and M3b built (master v1.93.0, v1.94.0), not wired. M3c-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,25 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M3b, master v1.94.0 (2026-12-10)
+
+`sizing::run_native` and `evaluator::after_loop`. Findings:
+
+- **The loop itself did not need porting**, only calling: `sizing.rs`
+  already runs it, so M3b builds its `In` from M3a's named values
+  (`in_from_names`, every one `SizingLoop.run` requires or none) and starts
+  it from the same state. Its answer is held to `SizingLoop.run` on
+  Python's own keywords, which the gate holds to Python's loop.
+- **A recursion is a request, judged by the child it starts.** The relax
+  pair and the two refits become the arguments of the nested calls; the
+  live harness records each child's arguments as it starts and holds them to
+  the request. M3f unmocks them.
+- **Default runs never reach the relax pair at cislunar benef/search** (all
+  3,801 recursions were refits); turning the prunes off, or raw/search,
+  does (79 and 382). The gate runs both.
+- Measured: 275,793 live loops over four configurations, every state and
+  every next move as Python's.
 
 ### M3a, master v1.93.0 (2026-12-09)
 
