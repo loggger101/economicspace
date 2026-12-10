@@ -498,6 +498,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_sec_m3c1")
         || cfg!(feature = "planted_sec_m3c2a")
         || cfg!(feature = "planted_sec_m3c2b")
+        || cfg!(feature = "planted_sec_m3d")
 }
 
 /// The keywords `mission_cost_prologue` reads (M2; the replay's adapter,
@@ -947,11 +948,11 @@ fn m3c1_settle<'py>(
 /// recursion; `s1` then also holds the propellant's `density_kg_per_L`
 /// (`float(... or 0.0)`) and three config fields.
 #[pyfunction]
-#[pyo3(signature = (run, body, combo, cand, extra, s1, through_plant=false))]
+#[pyo3(signature = (run, body, combo, cand, extra, s1, through_plant=false, through_shape=false))]
 fn m3c2a_settle<'py>(
     py: Python<'py>, run: Bound<'py, PyDict>, body: Bound<'py, PyDict>,
     combo: Bound<'py, PyDict>, cand: Bound<'py, PyDict>, extra: Bound<'py, PyDict>,
-    s1: Bound<'py, PyDict>, through_plant: bool,
+    s1: Bound<'py, PyDict>, through_plant: bool, through_shape: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
     use pyo3::exceptions::PyTypeError;
     let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
@@ -1095,6 +1096,96 @@ fn m3c2a_settle<'py>(
                     let r = PyTuple::new(py, [capo, d.into_pyobject(py)?.into_any(), dm.into_pyobject(py)?.into_any(),
                                               py.None().into_bound(py), PyBool::new(py, rz).to_owned().into_any()])?;
                     PyTuple::new(py, [s("recurse")?, r.into_any(), s(tag)?])?.into_any()
+                }
+                evaluator::Next2::Continue(vals3, _) if through_shape => {
+                    let v3 = |n: &str| vals3.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+                    let g = |n: &str| get(&s1, n);
+                    let (Some(bulk_value), Some(max_dur), Some(synodic), Some(life_yr), Some(max_trips),
+                         Some(spf)) = (
+                        fx(&g("bulk_value_per_kg")?), fx(&g("max_mission_duration_yr")?),
+                        fx(&g("synodic_yr")?), fx(&g("life_yr")?), fx(&g("max_trips_raw")?),
+                        fx(&g("surplus_price_fraction")?)) else { return back("not_exact") };
+                    let (Some(cargo_vol), Some(windows), Some(svc_life), Some(cal_cad), Some(trip_lim),
+                         Some(has_markets), Some(sell), Some(rel)) = (
+                        bx(&g("model_cargo_volume")?), bx(&g("model_launch_windows")?),
+                        bx(&g("model_rig_service_life")?), bx(&g("model_rig_calendar_cadence")?),
+                        bx(&g("model_rig_trip_limit")?), bx(&g("has_markets")?),
+                        bx(&g("sell_surplus_at_discount")?), bx(&g("model_reliability")?))
+                        else { return back("not_exact") };
+                    let market_mode: String = g("market_mode")?.extract()?;
+                    let dens: Vec<(String, f64)> = g("phase_density")?.extract()?;
+                    let phases5: Vec<(String, f64, f64, f64, String)> = g("phases")?.extract()?;
+                    let relt: (f64, f64, f64, f64, f64) = g("reliability")?.extract()?;
+                    let mix = if beneficiate && has_phases {
+                        match native.as_ref() {
+                            Some(nv) => sizing::full_mix(nv, m_payload, feed_kg),
+                            None => return back("cargo"),
+                        }
+                    } else {
+                        Some(None)
+                    };
+                    let (Some(dv_out2), Some(is_el)) = (lf("dv_out_m_s"), lb("is_electric")) else { return back("m3a") };
+                    let x4 = evaluator::Shape {
+                        m_payload, feed_kg, beneficiate, has_phases, mix,
+                        bulk_value_per_kg: bulk_value, bulk_density_kg_per_l: df("bulk_density_kg_per_L"),
+                        usable_return_m3: df("usable_return_m3"), return_volume_m3: df("return_volume_m3"),
+                        model_cargo_volume: cargo_vol, phase_density: dens,
+                        mining_yr: v3("mining_yr"), window_wait_yr: a.window_wait_yr,
+                        dv_out_m_s: dv_out2, dv_ret_m_s: li.dv_ret_m_s, is_electric: is_el,
+                        ep_thrust_yr: v3("ep_thrust_yr"), max_mission_duration_yr: max_dur,
+                        model_launch_windows: windows, synodic_yr: synodic,
+                        model_rig_service_life: svc_life, life_yr, max_trips_raw: max_trips,
+                        model_rig_calendar_cadence: cal_cad, model_rig_trip_limit: trip_lim,
+                        market_mode, has_markets, sell_surplus_at_discount: sell,
+                        surplus_price_fraction: spf, phases: phases5, model_reliability: rel,
+                        reliability: relt, repair_depth: a.repair_depth,
+                        damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
+                    };
+                    match evaluator::shape(&x4) {
+                        evaluator::Next3::Refuse => PyTuple::new(py, [s("refuse")?, s(tag)?])?.into_any(),
+                        evaluator::Next3::HandBack(why) => back(why)?,
+                        evaluator::Next3::Recurse((cap, d, dm, _rl, rz)) => {
+                            let capo = match cap { Some(x) => x.into_pyobject(py)?.into_any(), None => py.None().into_bound(py) };
+                            let r = PyTuple::new(py, [capo, d.into_pyobject(py)?.into_any(), dm.into_pyobject(py)?.into_any(),
+                                                      py.None().into_bound(py), PyBool::new(py, rz).to_owned().into_any()])?;
+                            PyTuple::new(py, [s("recurse")?, r.into_any(), s(tag)?])?.into_any()
+                        }
+                        evaluator::Next3::Continue(sh) => {
+                            let d = PyDict::new(py);
+                            for (k, v) in &sh.f {
+                                #[cfg(feature = "planted_sec_m3d")]
+                                let v = &(if *k == "mission_duration_yr" { f64::from_bits(v.to_bits() ^ 1) } else { *v });
+                                d.set_item(*k, *v)?;
+                            }
+                            for (k, v) in &sh.b { d.set_item(*k, *v)?; }
+                            let mixd = PyDict::new(py);
+                            for (k, v) in &sh.payload_mix { mixd.set_item(k, *v)?; }
+                            d.set_item("payload_mix", mixd)?;
+                            d.set_item("dominant_phase", sh.dominant_phase.clone())?;
+                            d.set_item("market_mode", sh.market_mode.clone())?;
+                            let terms = pyo3::types::PyList::empty(py);
+                            for (a1, b1, c1, k1) in &sh.sale_terms {
+                                terms.append(PyTuple::new(py, [a1.into_pyobject(py)?.into_any(), b1.into_pyobject(py)?.into_any(),
+                                                               c1.into_pyobject(py)?.into_any(), k1.into_pyobject(py)?.into_any()])?)?;
+                            }
+                            d.set_item("sale_terms", terms)?;
+                            match sh.rig_trips {
+                                None => {
+                                    d.set_item("rig_trips", py.None())?;
+                                    d.set_item("trips_per_ship", 0i64)?;
+                                    d.set_item("rig_calendar_cap", 0i64)?;
+                                    d.set_item("rig_trip_cap", py.None())?;
+                                }
+                                Some((t, c2, cap2)) => {
+                                    d.set_item("rig_trips", (t, c2, cap2))?;
+                                    d.set_item("trips_per_ship", t)?;
+                                    d.set_item("rig_calendar_cap", c2)?;
+                                    d.set_item("rig_trip_cap", cap2)?;
+                                }
+                            }
+                            PyTuple::new(py, [s("shaped")?, d.into_any(), s(tag)?])?.into_any()
+                        }
+                    }
                 }
                 evaluator::Next2::Continue(vals3, _) => {
                     let d = PyDict::new(py);

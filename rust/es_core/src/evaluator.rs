@@ -82,6 +82,9 @@ pub struct Cand {
 pub struct LoopIn {
     pub f: Vec<(&'static str, f64)>,
     pub b: Vec<(&'static str, bool)>,
+    /// the penalised return Δv (`dv_ret_m_s` after the penalty), which the
+    /// mission duration reads (M3d); not a loop keyword
+    pub dv_ret_m_s: f64,
 }
 
 pub enum Exit {
@@ -202,7 +205,7 @@ pub fn to_loop(r: &Run, body: &Body, c: &Combo, x: &Cand) -> Exit {
         ("power_is_rtg", power_is_rtg), ("damp", r.damp_sizing_loop), ("relax", x.relax),
     ];
     let _ = (aero, isru_water_per_kg_prop);
-    Exit::Loop(LoopIn { f, b })
+    Exit::Loop(LoopIn { f, b, dv_ret_m_s })
 }
 
 // ── M3b (master v1.94.0): the loop natively, and the exits after it ─────────
@@ -730,4 +733,252 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
         ("m_outbound_prop", m_outbound_prop), ("m_tank_outbound", m_tank_outbound),
         ("m_launch", m_launch), ("ep_thrust_yr", ep_thrust_yr),
     ], None)
+}
+
+// ── M3d (master v1.96.0): the delivered value and the mission shape ────────
+
+extern "C" {
+    fn fmod(x: f64, y: f64) -> f64;
+}
+
+/// CPython's `float.__floordiv__` (`float_floor_div` through `_float_div_mod`):
+/// None where Python raises (a zero divisor) or for a non-finite operand.
+pub(crate) fn py_floordiv(vx: f64, wx: f64) -> Option<f64> {
+    if wx == 0.0 || !vx.is_finite() || !wx.is_finite() {
+        return None;
+    }
+    let m = unsafe { fmod(vx, wx) };
+    let mut div = (vx - m) / wx;
+    if m != 0.0 {
+        if (wx < 0.0) != (m < 0.0) {
+            div -= 1.0;
+        }
+    }
+    if div != 0.0 {
+        let mut fl = div.floor();
+        if div - fl > 0.5 {
+            fl += 1.0;
+        }
+        Some(fl)
+    } else {
+        Some(0.0f64.copysign(vx / wx))
+    }
+}
+
+/// Python's built-in `sum()` over floats, started from the int 0, as CPython
+/// 3.12+ computes it: the first term is `0 + x` (`0.0 + x`), the rest are
+/// added with Neumaier's compensated summation, and the compensation is
+/// added once at the end when it is non-zero and finite.  Plain addition
+/// differs from it in the last place (M3d found it on the hold's volume).
+pub(crate) fn py_sum(xs: &[f64]) -> f64 {
+    let Some((first, rest)) = xs.split_first() else { return 0.0 };
+    let mut f = 0.0 + *first;
+    let mut c = 0.0f64;
+    for &x in rest {
+        let t = f + x;
+        if f.abs() >= x.abs() {
+            c += (f - t) + x;
+        } else {
+            c += (x - t) + f;
+        }
+        f = t;
+    }
+    if c != 0.0 && c.is_finite() {
+        f += c;
+    }
+    f
+}
+
+/// `int(x)` of a float: truncation, None where Python raises or past 2**53.
+fn py_int(x: f64) -> Option<i64> {
+    if !x.is_finite() { return None; }
+    let t = x.trunc();
+    if t.abs() >= 9_007_199_254_740_992.0 { return None; }
+    Some(t as i64)
+}
+
+pub struct Shape {
+    pub m_payload: f64,
+    pub feed_kg: f64,
+    pub beneficiate: bool,
+    pub has_phases: bool,
+    /// the knapsack's answer when beneficiating with phases (`Some(None)`: the empty load)
+    pub mix: Option<Option<(f64, f64, Vec<(String, f64)>, String, f64)>>,
+    pub bulk_value_per_kg: f64,
+    pub bulk_density_kg_per_l: f64,
+    pub usable_return_m3: f64,
+    pub return_volume_m3: f64,
+    pub model_cargo_volume: bool,
+    pub phase_density: Vec<(String, f64)>,
+    pub mining_yr: f64,
+    pub window_wait_yr: f64,
+    pub dv_out_m_s: f64,
+    pub dv_ret_m_s: f64,
+    pub is_electric: bool,
+    pub ep_thrust_yr: f64,
+    pub max_mission_duration_yr: f64,
+    pub model_launch_windows: bool,
+    pub synodic_yr: f64,
+    pub model_rig_service_life: bool,
+    pub life_yr: f64,
+    pub max_trips_raw: f64,
+    pub model_rig_calendar_cadence: bool,
+    pub model_rig_trip_limit: bool,
+    pub market_mode: String,
+    pub has_markets: bool,
+    pub sell_surplus_at_discount: bool,
+    pub surplus_price_fraction: f64,
+    /// (name, frac, price, market kg, market key), in the phase table's order
+    pub phases: Vec<(String, f64, f64, f64, String)>,
+    pub model_reliability: bool,
+    /// `_ops_reliability_constants(ops_df)`: p_launch, mtbf_yr, p_first, alpha, p_mature
+    pub reliability: (f64, f64, f64, f64, f64),
+    pub repair_depth: i64,
+    pub damped: i64,
+    pub resize_load: bool,
+}
+
+pub struct Shaped {
+    pub f: Vec<(&'static str, f64)>,
+    pub b: Vec<(&'static str, bool)>,
+    pub payload_mix: Vec<(String, f64)>,
+    pub dominant_phase: Option<String>,
+    pub rig_trips: Option<(i64, i64, Option<i64>)>,
+    pub sale_terms: Vec<(f64, f64, f64, String)>,
+    pub market_mode: String,
+}
+
+pub enum Next3 {
+    Refuse,
+    Recurse(Recurse),
+    Continue(Box<Shaped>),
+    HandBack(&'static str),
+}
+
+pub fn shape(x: &Shape) -> Next3 {
+    use crate::{py_div, py_exp, py_min};
+    let (delivered, gross, payload_mix, dominant_phase, dominant_frac) = if x.beneficiate && x.has_phases {
+        match &x.mix {
+            None => return Next3::HandBack("knapsack"),
+            Some(None) => (0.0, 0.0, Vec::new(), None, 0.0),
+            Some(Some((v, per, mix, dom, frac))) => (*per, *v, mix.clone(), Some(dom.clone()), *frac),
+        }
+    } else {
+        (x.bulk_value_per_kg, x.m_payload * x.bulk_value_per_kg, Vec::new(), None, 0.0)
+    };
+    let mut return_volume_m3 = x.return_volume_m3;
+    let mut bulk_density = x.bulk_density_kg_per_l;
+    if x.model_cargo_volume && !payload_mix.is_empty() && !x.phase_density.is_empty() {
+        let mut terms = Vec::with_capacity(payload_mix.len());
+        for (name, kg) in payload_mix.iter() {
+            let d = x.phase_density.iter().find(|(n, _)| n == name).map(|(_, v)| *v).unwrap_or(bulk_density);
+            let Some(t) = py_div(*kg, d) else { return Next3::HandBack("zero_div") };
+            terms.push(t);
+        }
+        return_volume_m3 = py_sum(&terms) / 1000.0;
+        let Some(q) = py_div(x.m_payload, return_volume_m3) else { return Next3::HandBack("zero_div") };
+        bulk_density = q / 1000.0;
+        if return_volume_m3 > x.usable_return_m3 {
+            if x.repair_depth >= 3 {
+                return Next3::Refuse;
+            }
+            let cap = x.m_payload * x.usable_return_m3 / return_volume_m3 * (1.0 - 1e-9);
+            return Next3::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+        }
+    }
+    let stay_yr = x.mining_yr + x.window_wait_yr;
+    // asteroid_mission_duration_yr(dv_out, dv_ret, config, mining_yr=stay_yr)
+    let outbound_yr = py_max(0.5, 0.000_23 * x.dv_out_m_s);
+    let return_yr = py_max(0.5, 0.000_23 * x.dv_ret_m_s);
+    let mut mission_duration_yr = py_max(1.0, outbound_yr + stay_yr + return_yr);
+    if x.is_electric && x.ep_thrust_yr > 0.0 {
+        mission_duration_yr = py_max(mission_duration_yr, x.ep_thrust_yr + stay_yr);
+    }
+    if mission_duration_yr > x.max_mission_duration_yr {
+        return Next3::Refuse;
+    }
+    // campaign_cadence_yr(stay_yr, synodic_yr, config)
+    let stay0 = py_max(0.0, stay_yr);
+    let cadence_yr = if !x.model_launch_windows { stay0 } else { py_max(stay0, py_max(0.0, x.synodic_yr)) };
+    // rig_trips_per_ship(ops_df, config, stay_yr, cadence_yr)
+    let rig_trips = if !x.model_rig_service_life || stay_yr <= 0.0 {
+        None
+    } else {
+        let Some(q) = py_floordiv(x.life_yr, stay_yr) else { return Next3::HandBack("floordiv") };
+        let Some(qi) = py_int(q) else { return Next3::HandBack("overflow") };
+        let mut calendar_cap = qi.max(1);
+        if x.model_rig_calendar_cadence && cadence_yr != 0.0 && stay_yr <= x.life_yr {
+            let Some(q2) = py_floordiv(x.life_yr - stay_yr, cadence_yr) else { return Next3::HandBack("floordiv") };
+            let Some(q2i) = py_int(q2) else { return Next3::HandBack("overflow") };
+            calendar_cap = 1 + q2i;
+        }
+        let mut trip_cap = None;
+        if x.model_rig_trip_limit && x.max_trips_raw > 0.0 {
+            let Some(r) = py_int(x.max_trips_raw) else { return Next3::HandBack("overflow") };
+            trip_cap = Some(r.max(1));
+        }
+        let trips = match trip_cap { None => calendar_cap, Some(t) => calendar_cap.min(t) };
+        Some((trips, calendar_cap, trip_cap))
+    };
+    let market_ready = mission_duration_yr > 0.0 && x.has_phases && x.has_markets;
+    let saturation_applies = market_ready && x.market_mode == "elasticity";
+    let capacity_applies = market_ready && x.market_mode == "capacity_cap";
+    let surplus_frac = if x.sell_surplus_at_discount {
+        py_min(1.0, py_max(0.0, x.surplus_price_fraction))
+    } else {
+        0.0
+    };
+    let mut sale_terms = Vec::new();
+    if saturation_applies || capacity_applies {
+        let sold: Vec<(String, f64)> = if x.beneficiate && !payload_mix.is_empty() {
+            payload_mix.clone()
+        } else {
+            let fracs: Vec<f64> = x.phases.iter().map(|p| p.1).collect();
+            let frac_sum = py_sum(&fracs);
+            if frac_sum > 0.0 {
+                // a dict comprehension: a repeated name keeps its first place, last value
+                let mut v: Vec<(String, f64)> = Vec::new();
+                for p in &x.phases {
+                    let kg = x.m_payload * p.1 / frac_sum;
+                    match v.iter_mut().find(|(n, _)| *n == p.0) {
+                        Some(e) => e.1 = kg,
+                        None => v.push((p.0.clone(), kg)),
+                    }
+                }
+                v
+            } else {
+                Vec::new()
+            }
+        };
+        for (phase, kg) in sold {
+            let hit = x.phases.iter().find(|p| p.0 == phase);
+            let price = hit.map(|p| p.2).unwrap_or(0.0);
+            let Some(m) = x.phases.iter().find(|p| p.0 == phase) else { return Next3::HandBack("market_unknown") };
+            sale_terms.push((kg, price, m.3, m.4.clone()));
+        }
+    }
+    let (mut p_launch, mut p_cruise, mut p_first, mut rel_alpha, mut p_mature) = (1.0, 1.0, 1.0, 1.0, 1.0);
+    if x.model_reliability {
+        let (pl, mtbf, pf, al, pm) = x.reliability;
+        p_launch = pl; p_first = pf; rel_alpha = al; p_mature = pm;
+        p_cruise = if mtbf > 0.0 {
+            match py_exp(-mission_duration_yr / mtbf) { Some(v) => v, None => return Next3::HandBack("overflow") }
+        } else {
+            1.0
+        };
+    }
+    Next3::Continue(Box::new(Shaped {
+        f: vec![
+            ("delivered_value_per_kg", delivered), ("gross_value", gross),
+            ("dominant_frac", dominant_frac), ("return_volume_m3", return_volume_m3),
+            ("bulk_density_kg_per_L", bulk_density), ("stay_yr", stay_yr),
+            ("mission_duration_yr", mission_duration_yr), ("cadence_yr", cadence_yr),
+            ("surplus_frac", surplus_frac), ("p_launch", p_launch), ("p_cruise", p_cruise),
+            ("p_first", p_first), ("rel_alpha", rel_alpha), ("p_mature", p_mature),
+            ("gross_base", gross),
+        ],
+        b: vec![("market_ready", market_ready), ("saturation_applies", saturation_applies),
+                ("capacity_applies", capacity_applies)],
+        payload_mix, dominant_phase, rig_trips, sale_terms, market_mode: x.market_mode.clone(),
+    }))
 }

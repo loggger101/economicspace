@@ -13,6 +13,17 @@
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
 
+### M3d (2026-12-10, committed, not gated or released)
+
+`evaluator::shape`: the delivered value and the mission shape, through
+`m3c2a_settle(..., through_plant=True, through_shape=True)` and
+`verify_sections.py --m3d`. 13,170 frames over five configurations reached
+the cost prologue with every local identical; the plant was caught. **Finding:**
+Python 3.12+ `sum()` over floats is Neumaier-compensated, not plain addition;
+`py_sum` ports it (the hold volume and the raw sale terms differed by an ulp
+until it did). Unexercised: the duration refusal and the cargo-volume refit.
+Still to do: docs in versions.md, the gate steps, the gate run, the PR.
+
 ### M3c2a, master v1.95.0 (2026-12-10)
 
 `evaluator::settle2a`: the containment settle, held to the plant settle's

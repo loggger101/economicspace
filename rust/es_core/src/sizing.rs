@@ -1379,3 +1379,26 @@ impl Ran {
     pub(crate) fn dv_ret_eff(&self) -> f64 { self.st.dv_ret_eff }
     pub(crate) fn ep_thrust_n_yr(&self) -> (f64, f64) { (self.st.ep_thrust_n, self.st.ep_thrust_yr) }
 }
+
+/// M3d: `optimal_payload_mix(m_payload, feed_kg, phases, recovery)` on the
+/// body's own phases, through spacevalue's crate.  `Some(None)` is the empty
+/// load (zero value, no mix, no dominant phase); `None` hands back (the
+/// Python raises, or a NaN in the answer).
+#[allow(clippy::type_complexity)]
+pub(crate) fn full_mix(native: &Native, p: f64, f: f64) -> Option<Option<(f64, f64, Vec<(String, f64)>, String, f64)>> {
+    let nv = NativeView::new(native);
+    match svc::optimal_payload_mix::<svc::CapsVec>(p, f, &nv.ordered, native.recovery, None, None, 0.0) {
+        svc::MixOut::Full(None) => Some(None),
+        svc::MixOut::Full(Some(m)) => {
+            if m.value_usd.is_nan() || m.usd_per_kg.is_nan() || m.dominant_frac.is_nan()
+                || m.mix_kg.iter().any(|(_, v)| v.is_nan())
+            {
+                return None;
+            }
+            Some(Some((m.value_usd, m.usd_per_kg,
+                       m.mix_kg.iter().map(|(n, v)| (n.to_string(), *v)).collect(),
+                       m.dominant_phase.to_string(), m.dominant_frac)))
+        }
+        _ => None,
+    }
+}
