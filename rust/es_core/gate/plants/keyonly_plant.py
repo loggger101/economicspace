@@ -20,7 +20,9 @@ is written to).  MODE is one of:
                  in full and its total and gross held to the key's.  Exit 0
                  only if candidates were audited and none differed.
   --audit-plant  the same audit with every totals-only tail one ulp high.
-                 Exit 0 only if the audit CAUGHT it.
+                 Exit 0 only if the audit CAUGHT it.  Run it with
+                 ECONOMICSPACE_RUST=0: in Rust mode the ladder's self-check
+                 catches the plant first and fails the run at its end.
 
 The mode (Python or Rust) is whatever ECONOMICSPACE_RUST resolves to.
 """
@@ -100,7 +102,10 @@ def wrap_asteroid(*a, **kw):
 
 calc._evaluate_combo_at_ratio = planted_eval
 calc.evaluate_asteroid = wrap_asteroid
-if mode == "--loser":
+if mode in ("--loser", "--audit-plant"):
+    # counted, not raised: a planted tail also makes the winning key differ
+    # from the winner's full evaluation (a second catch), and raising there
+    # would end the run before the audit could report its own count
     calc._KEY_ONLY_RAISE = False
 if mode in ("--audit", "--audit-plant"):
     calc._KEY_ONLY_AUDIT = True
@@ -137,6 +142,7 @@ elif mode == "--audit":
         st["audited"], st["audit_mismatch"], "PASS" if ok else "FAIL"))
 else:
     ok = st["audited"] > 0 and st["audit_mismatch"] > 0
-    print("  audited %d keys, %d mismatches: %s" % (
-        st["audited"], st["audit_mismatch"], "CAUGHT" if ok else "NOT CAUGHT"))
+    print("  audited %d keys, %d mismatches (the winner self-check also fired on %d): %s" % (
+        st["audited"], st["audit_mismatch"], st["winner_mismatch"],
+        "CAUGHT" if ok else "NOT CAUGHT"))
 sys.exit(0 if ok else 1)
