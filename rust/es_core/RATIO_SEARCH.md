@@ -13,7 +13,33 @@
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
 
-### M3d (2026-12-10, committed, not gated or released)
+### M3e, master v1.96.0 / calc v1.49.3 (2026-12-10)
+
+Two parts, one release.
+
+- **The ladder's helpers are native and wired** (`src/helpers.rs`): the
+  learning curve, calendar multipliers, mining reliability and fleet
+  refinement, called back only where the port refuses. `verify_helpers.py`
+  holds them to calc's (a 200,405-call grid with the raising edges, and every
+  call of a live run); the audited ladder compares every native answer it
+  makes. **Finding:** the refinement's fleet ladder is the UNFILTERED one
+  (`_programme_ladder_cached` builds it before the body-resource budget drops
+  rungs), so calc passes it; a ladder re-derived from the rungs Rust is handed
+  differs whenever the budget binds.
+- **The prologue, programme choice and key, native, replay only**
+  (`ladder::key_native`, `es_core.m3e_programme`, `verify_sections.py
+  --m3e`). The ladder's callbacks became optional, so with none given an
+  answer only Python could give (an elasticity market, an engineered hold's
+  capped rung) refuses the key by reason instead. Measured hand-backs: raw
+  cislunar 193 of 6,053 frames are the body-budget resize (a recursion);
+  `price_engineered_hold=False` 774 of 1,185; elasticity all of them.
+- **Next, M3f:** chain M3a-M3e from the handles (`ComboHandle.key()`): build
+  `cost::In` from the settled state, the vehicle, propellant, ops and config
+  read once per run, then wire it into `evaluate_combo` with the version
+  guard and hand-back counters. The body-budget resize should become a native
+  recursion (3% of raw frames).
+
+### M3d, master v1.95.0 (2026-12-10)
 
 `evaluator::shape`: the delivered value and the mission shape, through
 `m3c2a_settle(..., through_plant=True, through_shape=True)` and
@@ -22,7 +48,6 @@ the cost prologue with every local identical; the plant was caught. **Finding:**
 Python 3.12+ `sum()` over floats is Neumaier-compensated, not plain addition;
 `py_sum` ports it (the hold volume and the raw sale terms differed by an ulp
 until it did). Unexercised: the duration refusal and the cargo-volume refit.
-Still to do: docs in versions.md, the gate steps, the gate run, the PR.
 
 ### M3c2a, master v1.95.0 (2026-12-10)
 

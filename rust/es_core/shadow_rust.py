@@ -267,6 +267,12 @@ if expect_defect:
 lst = RS_LADDER.stats()
 ladder_share = lst["fast"] / max(1, lst["fast"] + lst["fallback"])
 print("LADDER  %.1f%% of ladders in Rust; self-check mismatches %d" % (100 * ladder_share, lst["selfcheck_mismatch"]))
+# M3e: the audited ladder asks Python for every helper it needs and holds
+# the native answer to it.  A helper asked for and never compared (every
+# native answer refused) is an audit that did not run.
+h_asked, h_cmp = lst.get("helpers_python", 0), lst.get("helpers_compared", 0)
+print("HELPERS %d answered by Python under audit, %d of them held to a native answer (%d mismatches)"
+      % (h_asked, h_cmp, lst.get("helpers_mismatch", 0)))
 # A path that ran must have been answered mostly in Rust, or the comparison
 # was Python vs Python.  The in-loop knapsack is gated only where it ran (a
 # raw hold never runs it); every cargo call due to reach spacevalue_cargo_rs
@@ -279,6 +285,7 @@ outside_expected = (calc.CONFIG.prune_infeasible_combos
 ok = (stats["mismatch"] == 0 and stats["calls"] > 0 and share > 0.5
       and (stats["key_only"] > 0 or not calc._KEY_ONLY_SEARCH)
       and ladder_share > 0.5 and lst["selfcheck_mismatch"] == 0
+      and (h_asked == 0 or h_cmp > 0.5 * h_asked)
       and (stats["outside_calls"] > 0 or not outside_expected)
       and stats["outside_mismatch"] == 0
       and (knative + kcall == 0 or kshare > 0.5)

@@ -22,6 +22,7 @@
 
 mod cost;
 mod evaluator;
+mod helpers;
 mod ladder;
 mod sizing;
 
@@ -491,6 +492,8 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_memo_defect")
         || cfg!(feature = "planted_knapsack_defect")
         || cfg!(feature = "planted_hook_defect")
+        || cfg!(feature = "planted_helper_defect")
+        || cfg!(feature = "planted_sec_m3e")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")
@@ -530,9 +533,6 @@ fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict
     use pyo3::exceptions::PyTypeError;
     let kw = kwargs.ok_or_else(|| PyTypeError::new_err("mission_cost_prologue takes keywords"))?;
     let none = || Ok(py.None().into_bound(py));
-    let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-        kw.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("mission_cost_prologue: missing {n:?}")))
-    };
     for (k, _) in kw.iter() {
         let name = k.downcast_exact::<pyo3::types::PyString>()?.to_cow()?.into_owned();
         let known = PRO_F.contains(&name.as_str()) || PRO_B.contains(&name.as_str())
@@ -541,6 +541,19 @@ fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict
             return Err(PyTypeError::new_err(format!("mission_cost_prologue: unknown input {name:?}")));
         }
     }
+    let Some(x) = cost_in(kw)? else { return none() };
+    let Some(o) = cost::prologue(&x) else { return none() };
+    prologue_tuple(py, &o)
+}
+
+/// `cost::In` from `mission_cost_prologue`'s keywords; None where an input is
+/// not exactly the type Rust reads (the caller then asks Python).
+fn cost_in<'py>(kw: &Bound<'py, PyDict>) -> PyResult<Option<cost::In>> {
+    use pyo3::exceptions::PyTypeError;
+    let none = || Ok(None);
+    let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
+        kw.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("mission_cost_prologue: missing {n:?}")))
+    };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
     let ix = |v: &Bound<'py, PyAny>| -> Option<i64> {
@@ -611,7 +624,11 @@ fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict
         nre_amortization_missions: nre_n,
         model_rig_calendar_cadence: b!("model_rig_calendar_cadence"),
     };
-    let Some(o) = cost::prologue(&x) else { return none() };
+    Ok(Some(x))
+}
+
+/// `_mission_cost_prologue`'s tuple from the native prologue's answer.
+fn prologue_tuple<'py>(py: Python<'py>, o: &cost::Out) -> PyResult<Bound<'py, PyAny>> {
     let fl = |i: usize| -> PyResult<Bound<'py, PyAny>> { Ok(o.f[i].into_pyobject(py)?.into_any()) };
     let rig = PyTuple::new(py, [
         o.rig_trips.0.into_pyobject(py)?.into_any(), o.rig_trips.1.into_pyobject(py)?.into_any(),
@@ -1211,6 +1228,139 @@ fn m3c2a_settle<'py>(
     })
 }
 
+/// M3e's replay entry: from Python's locals at the cost prologue's first line
+/// to the candidate key, natively.  `pro_kw` is `mission_cost_prologue`'s
+/// keywords (its two rated-array factors are replaced by the ones computed
+/// here); `d` holds the rest.  Answers ("key", {...}), ("refuse",) or
+/// ("handback", why).
+#[pyfunction]
+fn m3e_programme<'py>(py: Python<'py>, pro_kw: Bound<'py, PyDict>, d: Bound<'py, PyDict>) -> PyResult<Bound<'py, PyAny>> {
+    use pyo3::exceptions::PyTypeError;
+    let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
+    let back = |why: &str| -> PyResult<Bound<'py, PyAny>> { Ok(PyTuple::new(py, [s("handback")?, s(why)?])?.into_any()) };
+    let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
+        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3e_programme: missing {n:?}")))
+    };
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
+    let ix = |v: &Bound<'py, PyAny>| -> Option<i64> {
+        let n: i64 = v.downcast_exact::<PyInt>().ok()?.extract().ok()?;
+        if n.abs() < (1i64 << 53) { Some(n) } else { None }
+    };
+    macro_rules! f { ($n:expr) => { match fx(&get($n)?) { Some(v) => v, None => return back("not_exact") } } }
+    macro_rules! b { ($n:expr) => { match bx(&get($n)?) { Some(v) => v, None => return back("not_exact") } } }
+    macro_rules! i { ($n:expr) => { match ix(&get($n)?) { Some(v) => v, None => return back("not_exact") } } }
+    // the rated-array cost factors (calc 8173-8177)
+    let (mut plant_rated, mut ep_rated) = (1.0f64, 1.0f64);
+    let ep_w = f!("ep_w_per_kg");
+    if b!("model_rated_array_cost") && ep_w > 0.0 {
+        ep_rated = f!("base_w_per_kg") / ep_w;
+        let src: String = get("power_source")?.extract()?;
+        if src == "solar" {
+            plant_rated = ep_rated * f!("array_oversize_factor");
+        }
+    }
+    let Some(mut cin) = cost_in(&pro_kw)? else { return back("prologue_inputs") };
+    cin.plant_rated_per_w = plant_rated;
+    cin.ep_rated_per_w = ep_rated;
+    let Some(out) = cost::prologue(&cin) else { return back("prologue") };
+    let pro = ladder::Pro::from_out(&out);
+    let bk = get("body_kg")?;
+    let x = ladder::ProgIn {
+        dials: helpers::ProgrammeDials {
+            nre_amortization_missions: i!("nre_amortization_missions"),
+            model_programme_calendar: b!("model_programme_calendar"),
+            optimise_programme_scale: b!("optimise_programme_scale"),
+            max_fleet_ships: i!("max_fleet_ships"),
+            programme_search_steps: i!("programme_search_steps"),
+            single_mission: b!("single_mission"),
+        },
+        model_body_resource_budget: b!("model_body_resource_budget"),
+        body_kg: if bk.is_none() { None } else { match fx(&bk) { Some(v) => Some(v), None => return back("not_exact") } },
+        feed_kg: f!("feed_kg"), isru_feed_kg: f!("isru_feed_kg"), resize_load: b!("resize_load"),
+        capacity_applies: b!("capacity_applies"), saturation_applies: b!("saturation_applies"),
+        gross_base: f!("gross_base"), m_payload: f!("m_payload"),
+        sale_terms: get("sale_terms")?.extract()?, payload_mix: get("payload_mix")?.extract()?,
+        phases: get("phases")?.extract()?, beneficiate: b!("beneficiate"),
+        price_engineered_hold: b!("price_engineered_hold"),
+        prune_dominated_rungs: b!("prune_dominated_rungs"), on_profit: b!("on_profit"),
+        mission_duration_yr: f!("mission_duration_yr"), cadence_yr: f!("cadence_yr"),
+        p_launch: f!("p_launch"), p_cruise: f!("p_cruise"), p_first: f!("p_first"),
+        rel_alpha: f!("rel_alpha"), p_mature: f!("p_mature"),
+        model_reliability: b!("model_reliability"),
+        model_reliability_growth: b!("model_reliability_growth"),
+        model_market_wave_clock: b!("model_market_wave_clock"),
+        surplus_frac: f!("surplus_frac"), bound_rel: f!("bound_rel"),
+    };
+    Ok(match ladder::key_native(&x, &pro) {
+        ladder::KeyNext::Refuse => PyTuple::new(py, [s("refuse")?])?.into_any(),
+        ladder::KeyNext::HandBack(why) => back(why)?,
+        ladder::KeyNext::Key(total, gross, n, fl, w, priced) => {
+            let k = PyDict::new(py);
+            k.set_item("profit_usd", gross - total)?;
+            k.set_item("gross_value_usd", gross)?;
+            k.set_item("total_cost_usd", total)?;
+            k.set_item("best_n", n)?;
+            k.set_item("best_f", fl)?;
+            k.set_item("best_w", w)?;
+            k.set_item("priced_count", priced)?;
+            k.set_item("plant_rated_per_w", plant_rated)?;
+            k.set_item("ep_rated_per_w", ep_rated)?;
+            PyTuple::new(py, [s("key")?, k.into_any()])?.into_any()
+        }
+    })
+}
+
+/// M3e: calc.py's programme helpers, ported (`helpers.rs`).  Each returns
+/// None where the port refuses (Python would raise, or the input is outside
+/// what was ported); `verify_helpers.py` holds them to calc's.
+#[pyfunction]
+fn helper_learning_curve(n_units: i64, rate: f64) -> Option<f64> {
+    helpers::learning_curve_factor(n_units, rate)
+}
+
+#[pyfunction]
+fn helper_calendar(missions_per_ship: i64, cadence_yr: f64, wacc: f64) -> Option<(f64, f64)> {
+    helpers::calendar_multipliers(missions_per_ship, cadence_yr, wacc)
+}
+
+#[pyfunction]
+fn helper_mining_reliability(n: i64, p_first: f64, alpha: f64, p_mature: f64, fleet: i64) -> Option<f64> {
+    helpers::mining_success_probability(n, p_first, alpha, p_mature, fleet)
+}
+
+#[pyfunction]
+fn helper_fleet_search_ladder(f_min: i64, f_max: i64, steps: i64) -> Option<Vec<i64>> {
+    helpers::fleet_search_ladder(f_min, f_max, steps)
+}
+
+#[pyfunction]
+fn helper_fleet_refinement(f_best: i64, ladder: Vec<i64>, f_min: i64, f_max: i64) -> Option<Vec<i64>> {
+    helpers::fleet_refinement(f_best, &ladder, f_min, f_max)
+}
+
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn helper_programme_options(
+    trips: Option<i64>, nre_amortization_missions: i64, model_programme_calendar: bool,
+    optimise_programme_scale: bool, max_fleet_ships: i64, programme_search_steps: i64,
+    single_mission: bool,
+) -> Option<Vec<(i64, i64, i64)>> {
+    helpers::programme_options(trips, &helpers::ProgrammeDials {
+        nre_amortization_missions, model_programme_calendar, optimise_programme_scale,
+        max_fleet_ships, programme_search_steps, single_mission,
+    })
+}
+
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn helper_rung_gross_ceiling(
+    gross_base: f64, m_payload: f64, sale_terms: Vec<(f64, f64, f64, String)>,
+    payload_mix: Vec<(String, f64)>, phases: Vec<(String, f64)>, reshape: bool, bound_rel: f64,
+) -> Option<f64> {
+    helpers::rung_gross_ceiling(gross_base, m_payload, &sale_terms, &payload_mix, &phases, reshape, bound_rel)
+}
+
 #[pymodule]
 fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Solver>()?;
@@ -1224,5 +1374,13 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(m3b_after_loop, m)?)?;
     m.add_function(wrap_pyfunction!(m3c1_settle, m)?)?;
     m.add_function(wrap_pyfunction!(m3c2a_settle, m)?)?;
+    m.add_function(wrap_pyfunction!(m3e_programme, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_learning_curve, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_calendar, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_mining_reliability, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_fleet_search_ladder, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_fleet_refinement, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_programme_options, m)?)?;
+    m.add_function(wrap_pyfunction!(helper_rung_gross_ceiling, m)?)?;
     Ok(())
 }

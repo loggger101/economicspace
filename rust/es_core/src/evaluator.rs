@@ -735,7 +735,7 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
     ], None)
 }
 
-// ── M3d (master v1.96.0): the delivered value and the mission shape ────────
+// ── M3d (master v1.95.0): the delivered value and the mission shape ────────
 
 extern "C" {
     fn fmod(x: f64, y: f64) -> f64;

@@ -51,6 +51,10 @@ planted_sec_m3c2a = []
 planted_sec_m3c2b = []
 # ...and in M3d's (one ulp of the mission's duration).
 planted_sec_m3d = []
+# ...and in M3e's ported helpers (one ulp of every learning-curve factor).
+planted_helper_defect = []
+# ...and in M3e's native key (one ulp of the key's total cost).
+planted_sec_m3e = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and
