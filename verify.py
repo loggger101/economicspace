@@ -893,7 +893,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     stats = dict(combos=0, prunable=0, solves=0, rungs=0, key=0, cost=0,
                  gross=0, payload=0, planted=0, unbounded=0,
                  ladders=0, sales=0, ceiling=0, planted_ceiling=0,
-                 rust_rungs=0, rust_planted=0)
+                 rust_rungs=0, rust_planted=0, key_solves=0)
     state = {"cur": None, "best": None, "ceil": None}
 
     def evaluate_combo(asteroid_row, vehicle, propellant, bulk_value_per_kg,
@@ -953,6 +953,10 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
         cur = state["cur"]
         if cur is not None and res is not None:
             stats["solves"] += 1
+            # calc 1.49.1: the search solves key-only; a CandKey carries both
+            # fields read here.  The winner's full re-evaluation runs outside
+            # any combo (`cur` is None), so it is not counted twice.
+            stats["key_solves"] += bool(k.get("key_only"))
             stats["payload"] += float(res["max_payload_kg"]) > cur[1]
             stats["gross"] += float(res["gross_value_usd"]) > cur[2]
         return res
@@ -1016,7 +1020,8 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
             good = not df.empty and bad == 0 and not blind
             ok &= good
             print(f"  {name:13s} {stats['combos']:6d} combos, "
-                  f"{stats['solves']:7d} solves, {stats['rungs']:8d} rungs | "
+                  f"{stats['solves']:7d} solves ({stats['key_solves']} key-only), "
+                  f"{stats['rungs']:8d} rungs | "
                   f"violations {bad} | planted x{_PLANTED_FLOOR} caught on "
                   f"{stats['planted']} rungs | prunable "
                   f"{100.0 * stats['prunable'] / max(1, stats['combos']):.1f}%"

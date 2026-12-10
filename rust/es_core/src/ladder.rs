@@ -6,6 +6,11 @@
 //! thing this has to reproduce is the CHOICE: `(best_n, best_f, best_w,
 //! priced_count)`.  Every number in the output row is still Python's.
 //!
+//! calc 1.49.1: the choice comes back with the winning rung's `total_cost`
+//! and `g`, the two floats the ladder compared it on, so calc's key-only
+//! search (`_cand_key`) needs no Python re-price of a rung this ladder already
+//! priced (and verify.py check 8 does not count that rung twice).
+//!
 //! Choosing identically needs each rung's `total_cost` and `g` bit-exact,
 //! because `_objective_key` tuples are compared with a strict `>`.  So:
 //!   * `_mission_cost_tail(totals_only=True)` is ported line for line;
@@ -690,14 +695,16 @@ impl<'py> Got<'py> {
 }
 
 /// The ladder: programmes[0], programmes[1:], then the refinement pass.
-/// Returns (best_n, best_f, best_w, priced_count) or None for fallback.
+/// Returns (best_n, best_f, best_w, priced_count, best total_cost, best g)
+/// or None for fallback.
 fn run_ladder(
     x: &In, p: &Pro, cb: &mut Cbs, refine: &Bound<'_, PyAny>, stats: &mut [u64; 6],
-) -> Step<(i64, i64, Option<i64>, i64)> {
+) -> Step<(i64, i64, Option<i64>, i64, f64, f64)> {
     let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
     let (mut best_n, mut best_f, mut best_w) = x.programmes[0];
     let first = tryo!(tryc!(price_rung(x, p, best_n, best_f, best_w, None, cb, &mut caps, stats)));
     let mut best_key = objective_key(first.g - first.total, first.g, first.total, x.on_profit);
+    let (mut best_total, mut best_g) = (first.total, first.g);
     if key_nan(best_key) {
         return Ok(None);
     }
@@ -714,6 +721,7 @@ fn run_ladder(
         if key_gt(key, best_key) {
             best_key = key;
             (best_n, best_f, best_w) = (n, f, w);
+            (best_total, best_g) = (c.total, c.g);
         }
     }
     // `if len(programmes) > 1:` -- always, here: calc.py only calls with >1.
@@ -739,9 +747,10 @@ fn run_ladder(
         if key_gt(key, best_key) {
             best_key = key;
             (best_n, best_f) = (n, f);
+            (best_total, best_g) = (c.total, c.g);
         }
     }
-    Ok(Some((best_n, best_f, best_w, priced)))
+    Ok(Some((best_n, best_f, best_w, priced, best_total, best_g)))
 }
 
 #[pyclass(frozen)]
@@ -878,7 +887,7 @@ impl ProgrammeLadder {
                 self.stats[i].fetch_add(*v, Relaxed);
             }
         }
-        let Some((bn, bf, bw, priced)) = res else { return fallback(self) };
+        let Some((bn, bf, bw, priced, btotal, bg)) = res else { return fallback(self) };
         if let (Some(h), Some(totals)) = (hook.as_ref(), cb.rungs.take()) {
             h.call1((PyList::new(py, totals)?,))?;
         }
@@ -891,6 +900,7 @@ impl ProgrammeLadder {
         let inner = PyTuple::new(py, [
             bn.into_pyobject(py)?.into_any(), bf.into_pyobject(py)?.into_any(),
             bw_obj, priced.into_pyobject(py)?.into_any(),
+            btotal.into_pyobject(py)?.into_any(), bg.into_pyobject(py)?.into_any(),
         ])?;
         PyTuple::new(py, [KIND_DONE.into_pyobject(py)?.into_any(), inner.into_any()])
     }

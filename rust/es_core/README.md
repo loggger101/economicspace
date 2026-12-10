@@ -44,7 +44,9 @@ Two rules keep it the default:
    `_price_programme(full=False)` and keeps the best `_objective_key`. Rust
    returns only the CHOICE `(best_n, best_f, best_w, priced_count)`; calc.py
    then re-prices the winner in full exactly as it always does, so every
-   number in the row is still Python's. `_mission_cost_tail(totals_only=True)`
+   number in the row is still Python's. Since master v1.90.0 the answer also
+   carries the winning rung's `total_cost` and `g`, which the key-only
+   search (RATIO_SEARCH.md, M0) reads instead of pricing that rung again. `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are called back. A rung whose market
    answer is not trivial (elasticity, or a capacity ceiling that binds and
@@ -190,7 +192,60 @@ millions of times. Size a port with `bench_rust.py` (whole asteroids,
 interleaved) and a small change with per-call paired timing (see "How to
 price a change").
 
-## Where the time goes now (2026-11-16, Rust mode, cislunar)
+## Where the time goes now (2026-12-09, calc 1.49.0, Rust mode)
+
+### At full scale: the calc 1.48.0 campaign
+
+Every cell of the 32-cell campaign ([versions.md, master
+v1.88.0](../../versions.md#master-v1880)) counted its Rust calls. One sizing
+loop runs per candidate mission, so a cell's core time (`stage4_s x
+avg_cores`, from the run's `status.json`) over its loop count is its cost per
+candidate. Ranges are across the eight destinations; nothing here is a
+sample.
+
+| cells | core-hours | core-us per candidate | solver calls per candidate | ladders per candidate |
+|---|---|---|---|---|
+| raw, N = 1 | 131 | 113-155 | 4.47-7.82 | 0 |
+| raw, searched | 138 | 126-181 | 5.26-8.94 | 0.052-0.189 |
+| beneficiated, N = 1 | 1,101 | 59-90 | 0.40-0.80 | 0 |
+| beneficiated, searched | 1,271 | 70-112 | 0.42-0.84 | 0.081-0.268 |
+
+- **Beneficiated cells are 90% of the core time** (2,372 of 2,641 core-hours),
+  so their per-candidate cost is the lever. The Rust loop is a few us of it;
+  the rest is Python around the Rust calls (RATIO_SEARCH.md, section 2).
+- **On raw cells the solver runs 4.5 to 9 times per candidate** against
+  under one on beneficiated cells: those are the pre-filter's and the combo
+  bound's calls, made outside the evaluator. They are the raw cells' lever,
+  and raw cells are a tenth of the campaign.
+- **The programme search makes each beneficiated candidate 18-32% dearer**
+  (the ladder, 0.08-0.27 ladders per candidate), and the combo bound,
+  pruning against better incumbents, leaves 4-13% fewer candidates; the
+  searched cell is 6% (cislunar) to 30% (mars_surface) slower in all.
+
+### By section: the sampler (cislunar, 300 rows benef/search, 1,500 raw/search)
+
+Shares of search time, by section of `_evaluate_combo_at_ratio` at the
+innermost frame (`analyse_profile.py`):
+
+| section | benef/search | raw/search |
+|---|---|---|
+| the Rust sizing loop call | 28.1% | 21.1% |
+| the Rust ladder call, the winner's full re-price and the result dict | 22.4% | 12.6% |
+| settling the power plant against the mission flown | 13.6% | 6.7% |
+| capped rungs the ladder hands back (`_price_programme`) | 5.1% | 2.0% |
+| settling containment | 4.3% | 1.5% |
+| `selection_key` (inclusive) | 5.7% | 2.1% |
+| the pre-filter and the combo bound (inclusive; the solver time they cause reads partly on the calling line) | 3.3% | 30.4% |
+
+Line by line, the winner's full re-price (`_price_programme(full=True)`)
+and the result dict together hold roughly 8-11% of beneficiated search,
+smeared by the sampler's Rust lag; M0 removes both from every candidate but
+the winner, and the paired timing below is the figure to use. ⚠️ Run the
+sampler with explicit `--beneficiated --search`: `run_pipeline.py`'s default
+preset is `quick` (raw, N = 1), and a first profile taken without the flags
+read the raw cell's ~30% pre-filter share as beneficiated.
+
+## Where the time went (2026-11-16, Rust mode, cislunar)
 
 `sample_profile.py` (a stack sampler, ~1 ms, no per-call overhead) and
 `analyse_profile.py`. Shares are of search time, i.e. samples inside
@@ -267,10 +322,11 @@ search. That is real, and only a port of the evaluator itself removes it.
 Garbage collection is not it: with the collector off, alternating per
 asteroid, the time did not move and no collection ran.
 
-## Small changes, measured (2026-11-15 and 2026-11-16, per-call paired timing)
+## Changes, measured (per-call paired timing)
 
 | change | gate | saving (share of Rust-mode search) | verdict |
 |---|---|---|---|
+| **M0 of RATIO_SEARCH.md (master v1.90.0, 2026-12-09)**: the search ranks candidates by key (`_cand_key`) and evaluates the winner in full once; the ladder returns the winning rung's total and gross | verify.py both modes, `gate_all.sh` with nine new steps (see versions.md, master v1.90.0); `keyonly_ab.py` compared every pair of rows, 0 differing | `keyonly_ab.py` (whole asteroids, paired, cislunar): benef/search 11.25% +/- 2.75%, rerun 10.88% +/- 2.18% (150 rows); benef N = 1 9.03% +/- 1.52%, rerun 8.50% +/- 1.46%; raw/search 3.41% +/- 0.93% (1,000 rows); Python mode, benef/search, 0.80% +/- 1.30% (40 rows): nothing | **kept** |
 | ladder: remember `learning`, `calendar` and `mining_rel` ACROSS calls (`ProgrammeLadder`'s shared memo, keyed on Python's own cache equality; `memo=False` turns it off for measuring) | audited shadow (default, and reliability + WACC + learning), 0 mismatches; `planted_memo_defect` (one ulp on memo hits) caught by the rung self-check | benef/search 2.44% +/- 0.08%, rerun 2.13% +/- 0.07%; reliability + WACC + learning 5.81% +/- 0.07%; raw/search 1.45% +/- 0.17% | **kept** |
 | `payload_mix` formatted only for the winner (calc.py: `_format_payload_mix` in `evaluate_asteroid`), not for every candidate | e2e catalogs byte-identical in all three runs, Python legs included (the default path changed too) | 103,658 discarded strings at 6.2 us: 2.7% of benef/search; 0.07% raw | **kept** |
 | calc's Python-side `_capped_sale_value` and knapsack `_hold_refining` answered by `spacevalue_cargo_rs` (item 5 above) | shadow (benef/search 40, raw/search 60, reliability + WACC + learning 12), 0 mismatches; spacevalue's `planted_knapsack_defect` build caught (21,789 and 163 mismatching calls); e2e: see Measured | `_capped_sale_value` 3.42% +/- 0.02% of benef/search, 6.91% +/- 0.03% of raw/search; `_hold_refining` 1.70% benef, but 1.14% SLOWER on raw holds, hence knapsack holds only; `optimal_payload_mix` 0.07%, not routed | **kept** |
@@ -319,6 +375,9 @@ The planted copies, which only the gate uses:
     python -m maturin build --release --features planted_knapsack_defect -o dist-plantknap
     python -m maturin build --release --features planted_hook_defect -o dist-planthook
 
+The gate also runs spacevalue's own tests, so it needs `pip install pytest`, which
+no requirements file installs.
+
 es_core links spacevalue's `cargo_core` by git at the tag `requirements.txt`
 pins spacevalue to (`Cargo.toml`; `Cargo.lock` holds its commit). Rust mode
 also needs spacevalue's Python extension; both install with
@@ -349,6 +408,9 @@ another host.
 | `bench_rust.py OUT ROWS ...` | timing only, but every asteroid's two results are also compared; Rust mode is everything `ECONOMICSPACE_RUST=1` turns on (since 2026-11-16 including calc's cargo calls, item 5; the speed rows above were taken without them) | a scratch output dir |
 | `cargo test --release --lib` in `rust/es_core` | each generated keyword `match` (`slot`, `run_input`) agrees with the name tables it was generated from, both ways | the Python directory on `PATH` (PyO3 links it) |
 | `sample_profile.py [--rust] OUT ROWS STACKS.txt ...`, then `analyse_profile.py STACKS.txt` | where search time goes; sizes the next port | a scratch output dir |
+| `keyonly_e2e.py OUT ROWS ...` (master v1.90.0) | Stage 4 run with the key-only search off, on, off, one worker in-process: `profitability_catalog.csv` byte-identical | a scratch output dir |
+| `keyonly_ab.py OUT ROWS ...` | per-asteroid paired timing of the key-only search against the full one, every pair of rows compared | a scratch output dir |
+| `gate/plants/keyonly_plant.py --winner / --loser / --audit / --audit-plant` | a one-ulp winning key RAISES the self-check; a wrong-low loser moves rows while the self-check stays SILENT (why e2e and the shadow stay in the gate); every key's total and gross equal its programme priced in full, and a one-ulp totals-only tail is CAUGHT | a scratch output dir |
 
 `verify_rust.py`, `shadow_rust.py` and `bench_rust.py` compare results
 through one rule, `bitsame.py`: same type, same keys in order, floats and

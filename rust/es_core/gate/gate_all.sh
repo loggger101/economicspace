@@ -148,6 +148,28 @@ echo "== STEP e2e 2000 1 raw/search"
 $PY rust/es_core/e2e_rust.py "$OUT" 2000 1 $RAW < /dev/null 2>&1 | tail -6; rec e2e_2000_1 0 ${PIPESTATUS[0]}
 rm -f "$OUT"/e2e_py_*.csv "$OUT"/e2e_rust_*.csv
 
+# calc 1.49.1, M0 of RATIO_SEARCH.md: the search ranks candidates by key and
+# evaluates the winner in full once.  Each step runs one worker in-process so
+# the switch and the plants reach the search.
+KP="$HERE/plants/keyonly_plant.py"
+echo "== STEP key-only search e2e: full, key-only, full (Rust mode)"
+$PY rust/es_core/keyonly_e2e.py "$OUT" 150 $BEN < /dev/null 2>&1 | grep "^KEYONLY_E2E"; rec keyonly_e2e_benef 0 ${PIPESTATUS[0]}
+$PY rust/es_core/keyonly_e2e.py "$OUT" 400 $RAW < /dev/null 2>&1 | grep "^KEYONLY_E2E"; rec keyonly_e2e_raw 0 ${PIPESTATUS[0]}
+echo "== STEP key-only search e2e (Python mode)"
+ECONOMICSPACE_RUST=0 $PY rust/es_core/keyonly_e2e.py "$OUT" 40 $BEN < /dev/null 2>&1 | grep "^KEYONLY_E2E"; rec keyonly_e2e_python 0 ${PIPESTATUS[0]}
+rm -f "$OUT"/keyonly_e2e_*.csv
+echo "== STEP key-only totals audit: every key's total and gross against its full price"
+$PY "$KP" --audit "$OUT" 40 $BEN < /dev/null 2>&1 | grep -A1 "^KEYONLY_PLANT"; rec keyonly_audit 0 ${PIPESTATUS[0]}
+ECONOMICSPACE_RUST=0 $PY "$KP" --audit "$OUT" 20 $BEN < /dev/null 2>&1 | grep -A1 "^KEYONLY_PLANT"; rec keyonly_audit_python 0 ${PIPESTATUS[0]}
+echo "== STEP plant: totals-only tail one ulp high (the audit must catch it)"
+# Python mode: in Rust mode the ladder's own self-check catches this plant
+# first and fails the run at its end, before the audit's count is printed
+ECONOMICSPACE_RUST=0 $PY "$KP" --audit-plant "$OUT" 20 $BEN < /dev/null 2>&1 | grep -A1 "^KEYONLY_PLANT"; rec plant_keyonly_audit 0 ${PIPESTATUS[0]}
+echo "== STEP plant: winner key one ulp off (the self-check must raise)"
+$PY "$KP" --winner "$OUT" 5 $BEN < /dev/null 2>&1 | grep -A1 "^KEYONLY_PLANT"; rec plant_keyonly_winner 0 ${PIPESTATUS[0]}
+echo "== STEP plant: concentrating keys far worse (a wrong-low key the self-check cannot see)"
+$PY "$KP" --loser "$OUT" 40 $BEN < /dev/null 2>&1 | grep -A1 "^KEYONLY_PLANT"; rec plant_keyonly_loser 0 ${PIPESTATUS[0]}
+
 echo "== SUMMARY"
 bad=0
 for r in "${RES[@]}"; do

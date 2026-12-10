@@ -84,6 +84,7 @@ import json
 import math
 import multiprocessing as mp
 import os
+import struct
 import sys
 import warnings
 from dataclasses import dataclass
@@ -1413,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.0"
+    pipeline_version: str = "1.49.1"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -6852,6 +6853,7 @@ def _evaluate_combo_at_ratio(
     _damped_steps:     int = 0,
     _relax:            Optional[bool] = None,
     _resize_load:      bool = True,
+    key_only:          bool = False,
 ) -> Optional[Dict[str, float]]:
     """Evaluate one (vehicle × propellant × architecture) mission for one asteroid.
 
@@ -6863,6 +6865,13 @@ def _evaluate_combo_at_ratio(
     Returns None if the mission is infeasible (zero return payload, no
     propellant to make, over the duration limit), or a full result dict
     including profit, ROI, $/kg returned, and the mass + cost cascades.
+
+    `key_only` (calc 1.49.1) returns, in place of that dict, the candidate as
+    the search sees it (`_cand_key`): the six fields every chooser compares
+    and which candidate it is.  Every repair re-enters with the same flag, the
+    winning programme is priced on its total alone, and nothing else moves:
+    the same candidate evaluated in full gives the same six fields, which
+    `evaluate_asteroid` checks on every winner.
     """
     vconsts = vehicle.get(_VEHICLE_CONSTS_KEY)        # v1.17.6, see _vehicle_consts
     if vconsts is None:
@@ -7186,6 +7195,7 @@ def _evaluate_combo_at_ratio(
             _damped_steps=_damped_steps + damped_here,
             _relax=relax,
             _resize_load=resize_load,
+            key_only=key_only,
         )
 
     def _solved_under(cap_kg, resize_load=_resize_load):
@@ -7689,9 +7699,10 @@ def _evaluate_combo_at_ratio(
     if (config.reclose_volume_capped_hold and models_boiloff and not volume_fits
             and m_payload == volume_capacity_kg and _repair_depth < 3):
         reclosed = _solved_under(volume_capacity_kg)
-        if reclosed is not None:
+        if reclosed is not None and not key_only:
             # Still the hold that did not fit, whatever the ceiling made of it.
             reclosed["volume_fits"] = False
+        if reclosed is not None:
             return reclosed
 
     # ── Beneficiation mass balance ───────────────────────────────────────────
@@ -7911,6 +7922,7 @@ def _evaluate_combo_at_ratio(
                     _repair_depth=_repair_depth + 1,
                     _damped_steps=_damped_steps + damped_here,
                     _resize_load=_resize_load,
+                    key_only=key_only,
                 )
         return None
 
@@ -7992,7 +8004,7 @@ def _evaluate_combo_at_ratio(
                 return None
             refit = _solved_under(
                 m_payload * usable_return_m3 / return_volume_m3 * (1.0 - 1e-9))
-            if refit is not None:
+            if refit is not None and not key_only:
                 refit["volume_fits"] = False
             return refit
 
@@ -8536,11 +8548,12 @@ def _evaluate_combo_at_ratio(
         # a stale or mismatched build: never read an unknown answer
         raise RuntimeError("es_core.ProgrammeLadder returned kind %r" % (_rl[0],))
     if _rl is not None and _rl[0] == 2:
-        best_n, best_f, best_w, priced_count = _rl[1]
+        best_n, best_f, best_w, priced_count = _rl[1][:4]
         best_priced = (None,)       # re-priced in full below, as always
     else:
         best_n, best_f, best_w = programmes[0]
-        best_priced  = _price_programme(best_n, best_f, best_w, full=single)
+        best_priced  = _price_programme(best_n, best_f, best_w,
+                                        full=single and not key_only)
         best_pkey    = _objective_key(
             best_priced[2] - best_priced[1],
             best_priced[2], best_priced[1], config, on_profit)
@@ -8583,6 +8596,25 @@ def _evaluate_combo_at_ratio(
                 if key > best_pkey:
                     best_pkey, best_priced = key, cand
                     best_n, best_f = n_missions, fleet
+
+    # calc 1.49.1, `key_only`: the search needs this candidate's total and
+    # gross and nothing else, so the winning programme is priced on its total
+    # alone (`full=False`, the float the ladder already compares on) and the
+    # dict below is never built.  Either ladder has priced the winner already:
+    # the Python one in `best_priced`, the Rust one in its answer, which
+    # carries the winning rung's total and gross (`ladder.rs`), so no rung is
+    # priced twice.  Nothing between here and the dict can refuse it.
+    if key_only:
+        if len(best_priced) == 1:
+            k_total, k_gross = _rl[1][4], _rl[1][5]
+        else:
+            k_total, k_gross = best_priced[1], best_priced[2]
+        if _KEY_ONLY_AUDIT:
+            _audit_key_totals(_price_programme(best_n, best_f, best_w, full=True),
+                              k_total, k_gross)
+        return _cand_key(k_gross - k_total, k_gross, k_total, _repair_depth,
+                         _damped_steps + damped_here, m_payload,
+                         target_ratio, beneficiate)
 
     # The winning programme is the only one whose full cost breakdown is
     # reported, so it is the only one that has to be built.  Re-priced rather
@@ -8854,6 +8886,84 @@ def _evaluate_combo_at_ratio(
         "wacc_multiplier_ongoing":   cost["wacc_multiplier_ongoing"],
         "wacc_multiplier":           cost["wacc_multiplier"],   # weighted avg
     }
+
+
+# ── The candidate key (calc 1.49.1, M0 of rust/es_core/RATIO_SEARCH.md) ─────
+# The search compares candidates on six fields and reads nothing else of them
+# until the asteroid's winner is known: `selection_key`'s three, the two
+# `evaluate_combo` tracks its unrepaired and undamped winners by, and the
+# payload `verify.py` check 8 holds to its ceiling.  So the search runs on
+# those alone and the winner is evaluated in full once, and every byte of the
+# row is still the full path's.  A dict, so every reader of a result (and
+# check 8's wrapper of `evaluate_combo`) reads a key unchanged.
+_CAND_KEY_FIELDS = ("profit_usd", "gross_value_usd", "total_cost_usd",
+                    "settle_repairs", "sizing_damped", "max_payload_kg")
+
+# Read at call time.  A measurement switch for the A/B harness and the gate,
+# never a fallback: nothing sets it during a run.
+_KEY_ONLY_SEARCH = True
+# The gate's audit: every key-only candidate is also priced in full and its
+# total and gross held to the key's, bit for bit (`_audit_key_totals`).
+_KEY_ONLY_AUDIT = False
+# Counted by the self-check and the audit.  `_KEY_ONLY_RAISE` False counts a
+# winner mismatch instead of raising, for the gate's loser plant only.
+_KEY_ONLY_RAISE = True
+_KEY_ONLY_STATS = {"winners": 0, "winner_mismatch": 0,
+                   "audited": 0, "audit_mismatch": 0}
+
+
+def _cand_key(profit, gross, total, settle_repairs, sizing_damped, payload,
+              target_ratio, beneficiate):
+    """A candidate as the search sees it: the six fields every chooser reads
+    and which candidate it is (`_target_ratio`, `_beneficiate`, after the
+    evaluator's own normalisation), so re-evaluating it repeats the call that
+    produced it."""
+    return {"profit_usd": profit, "gross_value_usd": gross,
+            "total_cost_usd": total, "settle_repairs": settle_repairs,
+            "sizing_damped": sizing_damped, "max_payload_kg": payload,
+            "_target_ratio": target_ratio, "_beneficiate": beneficiate}
+
+
+def _same_bits(a: Any, b: Any) -> bool:
+    """Equal as written: the same type, and a float's bit pattern (so -0.0
+    and a NaN's payload count)."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, float):
+        return struct.pack("<d", a) == struct.pack("<d", b)
+    return a == b
+
+
+def _audit_key_totals(full_priced, total, gross) -> None:
+    """The gate's audit of one key: its programme priced in full must give the
+    same total and gross as the totals-only price the key carries."""
+    _KEY_ONLY_STATS["audited"] += 1
+    if not (_same_bits(full_priced[0]["total_cost"], total)
+            and _same_bits(full_priced[2], gross)):
+        _KEY_ONLY_STATS["audit_mismatch"] += 1
+
+
+def _check_winner(key: Dict[str, Any], full: Optional[Dict[str, Any]],
+                  asteroid_row: Row, combo: Tuple[Any, ...]) -> None:
+    """The winner self-check: the full evaluation of the winning key must exist
+    and carry the same six fields, bit for bit.  It sees only winners: a key
+    wrong LOW never wins, which is why the gate's e2e and shadow exist."""
+    _KEY_ONLY_STATS["winners"] += 1
+    if full is not None and all(_same_bits(full.get(f), key[f])
+                                for f in _CAND_KEY_FIELDS):
+        return
+    _KEY_ONLY_STATS["winner_mismatch"] += 1
+    if not _KEY_ONLY_RAISE:
+        return
+    raise RuntimeError(
+        "key-only search: the winner's full evaluation differs from its key "
+        "(asteroid %r; vehicle %r, propellant %r, dv (%r, %r), aero %r, isru %r, "
+        "power %r; ratio %r, beneficiate %r)\n  key:  %r\n  full: %r" % (
+            asteroid_row.get("designation"), combo[0].get("name"),
+            combo[1].get("name"), combo[2], combo[3], combo[4], combo[5],
+            combo[7], key["_target_ratio"], key["_beneficiate"],
+            {f: key[f] for f in _CAND_KEY_FIELDS},
+            None if full is None else {f: full.get(f) for f in _CAND_KEY_FIELDS}))
 
 
 def selection_key(
@@ -9368,6 +9478,7 @@ def evaluate_combo(
     refinery:          Optional[Tuple[Dict[str, float], float]] = None,
     dv_capture_m_s:    float = 0.0,
     tps_frac:          Optional[float] = None,
+    key_only:          bool = False,
 ) -> Optional[Dict[str, float]]:
     """Best mission for one (asteroid × vehicle × propellant × architecture),
     optimising over how hard to concentrate.  "Best" is `selection_key`, which
@@ -9391,6 +9502,9 @@ def evaluate_combo(
     once around the winner.  Both endpoints are always evaluated, so the
     answer can never be worse than either "don't concentrate" or
     "concentrate fully".
+
+    `key_only` (calc 1.49.1) returns the winning candidate's key rather than
+    its result; see `_cand_key`.  The search itself is unchanged.
     """
     solve = lambda r, b=True: _evaluate_combo_at_ratio(
         asteroid_row, vehicle, propellant, bulk_value_per_kg,
@@ -9401,6 +9515,7 @@ def evaluate_combo(
         aero=aero, isru=isru, rendezvous_apsis=rendezvous_apsis,
         power_mode=power_mode, ctx=ctx, refinery=refinery,
         dv_capture_m_s=dv_capture_m_s, tps_frac=tps_frac,
+        key_only=key_only,
     )
 
     if not config.use_beneficiation:
@@ -9990,6 +10105,10 @@ def evaluate_asteroid(
 
     best     = None
     best_key = (-np.inf, -np.inf)
+    # calc 1.49.1: the search ranks candidates by key (`_cand_key`) and the
+    # winner is evaluated in full once, below.  `won` is what it needs.
+    key_only = _KEY_ONLY_SEARCH
+    won      = None
     for vehicle, propellant in combos:
         pkey  = id(propellant)
         pinfo = prop_cache.get(pkey)
@@ -10097,7 +10216,7 @@ def evaluate_asteroid(
                         rendezvous_apsis=dv_apsis,
                         power_mode=power_mode, ctx=ctx,
                         refinery=refinery, dv_capture_m_s=dv_capture,
-                        tps_frac=dv_tps,
+                        tps_frac=dv_tps, key_only=key_only,
                     )
                     if result is None:
                         continue
@@ -10105,9 +10224,35 @@ def evaluate_asteroid(
                     if key > best_key:
                         best_key = key
                         best     = result
+                        if key_only:
+                            won = (vehicle, propellant, dv_out, dv_ret, dv_aero,
+                                   isru, dv_apsis, power_mode, dv_capture, dv_tps)
 
     if best is None:
         return None
+
+    if key_only:
+        # The winner, evaluated in full with the arguments `evaluate_combo`'s
+        # `solve` passed it, and held to its key.
+        (vehicle, propellant, dv_out, dv_ret, dv_aero, isru, dv_apsis,
+         power_mode, dv_capture, dv_tps) = won
+        full = _evaluate_combo_at_ratio(
+            asteroid_row, vehicle, propellant, bulk_value,
+            dv_out, dv_ret, ops_df, config,
+            best_phase_value_per_kg=best_phase_value,
+            phases=phases, target_ratio=best["_target_ratio"],
+            beneficiate=best["_beneficiate"], markets=markets,
+            market_mode=market_mode,
+            aero=dv_aero, isru=isru, rendezvous_apsis=dv_apsis,
+            power_mode=power_mode, ctx=ctx, refinery=refinery,
+            dv_capture_m_s=dv_capture, tps_frac=dv_tps,
+        )
+        _check_winner(best, full, asteroid_row, won)
+        if full is None:            # counted, not raised: the gate's plant only
+            return None
+        best = full
+    # A key never reaches a CSV.
+    assert "vehicle" in best
 
     # The winner's `payload_mix` becomes the column's text here, once, rather
     # than in every candidate (see the key in `_evaluate_combo_at_ratio`).  A
