@@ -408,7 +408,7 @@ computed (fourteen):
 | earth_surface benef/search, 5 rows | 4,584 frames, 2,645 repaired, all as Python did |
 | cislunar benef/search, `size_ep_on_flown_load=True`, 6 rows | 2,923 frames: the flown-load thrust time on every settled one, all as Python did |
 | `planted_sec_m3c2b` (one ulp of the settled launch mass) | CAUGHT on 299 of 299 settled frames |
-| `gate/gate_all.sh` | %GATE% |
+| `gate/gate_all.sh`, with the M3c2a, M3c2b and M3d steps and plants | 67 steps, 0 bad |
 
 **M3d, the delivered value and the mission shape** (`evaluator::shape`,
 `m3c2a_settle(..., through_plant=True, through_shape=True)`): the knapsack on
