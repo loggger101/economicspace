@@ -60,14 +60,14 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1; do
+for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
 cd "$SV/rust/cargo_py"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/spacevalue_cargo"
 python -m maturin build --release -o "$B/svgood" < /dev/null 2>&1 | tail -1
 python -m maturin build --release --features planted_knapsack_defect -o "$B/svplant" < /dev/null 2>&1 | tail -1
-n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 14 ]; rec build_14_wheels 0 $?
+n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 17 ]; rec build_17_wheels 0 $?
 cd "$REPO"
 inst_es good; inst_sv svgood
 python -c "import es_core, spacevalue_cargo_rs; print('installed good:', es_core.planted_defect(), spacevalue_cargo_rs.planted_defect())" < /dev/null
@@ -120,6 +120,15 @@ $PY $VS --m3b "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3B|^KINDS|^VERDICT";
 echo "== STEP M3c1: the settle-up to the mass balance, against live frames"
 $PY $VS --m3c1 "$OUT" 8 $BEN < /dev/null 2>&1 | grep -E "^M3C1|^VERDICT"; rec m3c1_live 0 ${PIPESTATUS[0]}
 $PY $VS --m3c1 "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3C1|^VERDICT"; rec m3c1_live_raw 0 ${PIPESTATUS[0]}
+echo "== STEP M3c2a: the containment settle, against live frames"
+$PY $VS --m3c2a "$OUT" 8 $BEN < /dev/null 2>&1 | grep -E "^M3C2A|^VERDICT"; rec m3c2a_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3c2a "$OUT" 4 --set prune_infeasible_combos=False --set prune_dominated_combos=False $BEN < /dev/null 2>&1 | grep -E "^M3C2A|^VERDICT"; rec m3c2a_live_isru 0 ${PIPESTATUS[0]}
+echo "== STEP M3c2b: the plant settle, against live frames"
+$PY $VS --m3c2b "$OUT" 8 $BEN < /dev/null 2>&1 | grep -E "^M3C2B|^VERDICT"; rec m3c2b_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3c2b "$OUT" 6 --set size_ep_on_flown_load=True $BEN < /dev/null 2>&1 | grep -E "^M3C2B|^VERDICT"; rec m3c2b_live_flown 0 ${PIPESTATUS[0]}
+echo "== STEP M3d: the delivered value and the mission shape, against live frames"
+$PY $VS --m3d "$OUT" 8 $BEN < /dev/null 2>&1 | grep -E "^M3D|^VERDICT"; rec m3d_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3d "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3D|^VERDICT"; rec m3d_live_raw 0 ${PIPESTATUS[0]}
 
 echo "== STEP shadow benef/search 40"
 $PY $SH "$OUT" 40 $BEN < /dev/null 2>&1 | tail -14; rec shadow_benef 0 ${PIPESTATUS[0]}
@@ -162,6 +171,15 @@ $PY $VS --m3b "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3B|^PL
 echo "== STEP plant: planted_sec_m3c1 (one ulp of the settled feed)"
 inst_es planted_sec_m3c1
 $PY $VS --m3c1 "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3C1|^PLANT"; rec plant_m3c1 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_sec_m3c2a (one ulp of the heat shield's mass)"
+inst_es planted_sec_m3c2a
+$PY $VS --m3c2a "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3C2A|^PLANT"; rec plant_m3c2a 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_sec_m3c2b (one ulp of the settled launch mass)"
+inst_es planted_sec_m3c2b
+$PY $VS --m3c2b "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3C2B|^PLANT"; rec plant_m3c2b 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_sec_m3d (one ulp of the mission duration)"
+inst_es planted_sec_m3d
+$PY $VS --m3d "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3D|^PLANT"; rec plant_m3d 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_hook_defect (check 8 hook, ladder only)"
 inst_es planted_hook_defect
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_planted_hook_defect 1 ${PIPESTATUS[0]}

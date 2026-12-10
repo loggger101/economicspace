@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a, M3b and M3c1 built (master v1.93.0, v1.94.0), not wired. M3c2-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3c built (master v1.93.0-v1.95.0), not wired. M3d-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,44 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M3d (2026-12-10, committed, not gated or released)
+
+`evaluator::shape`: the delivered value and the mission shape, through
+`m3c2a_settle(..., through_plant=True, through_shape=True)` and
+`verify_sections.py --m3d`. 13,170 frames over five configurations reached
+the cost prologue with every local identical; the plant was caught. **Finding:**
+Python 3.12+ `sum()` over floats is Neumaier-compensated, not plain addition;
+`py_sum` ports it (the hold volume and the raw sale terms differed by an ulp
+until it did). Unexercised: the duration refusal and the cargo-volume refit.
+Still to do: docs in versions.md, the gate steps, the gate run, the PR.
+
+### M3c2a, master v1.95.0 (2026-12-10)
+
+`evaluator::settle2a`: the containment settle, held to the plant settle's
+first line. Findings:
+
+- **The knapsack step is the loop's own.** The loop already takes
+  `_hold_refining` and `_cargo_water_kg` through spacevalue's crate on every
+  pass (the gate proves it against Python's), so `sizing::hold_and_water`
+  is that block, lifted, and called at the payload flown.
+- **The feed-budget refit here reads the loop's `return_dry_kg` and the NEW
+  `structure_frac_eff`** (the closure reads the current value of each), and
+  returns whatever the nested call answers: a plain recursion, not a tried
+  one.
+- Measured: 26,637 frames over four configurations, 452,404 locals
+  identical, 8 refusals and 17 refits as Python's.
+- **M3c2b, the plant settle, followed in the same release.** Its
+  helpers already existed as the loop's proven ports (the dig clock, the
+  processing power, the thrust requirement) and its overshoot repair calls
+  the same solver (`crate::solve`), so it is new arithmetic around old
+  parts. 29,535 frames over five configurations, 15,189 repairs (RTG
+  ceiling, overshoot, liquid volume) and 1,258 refusals as Python's.
+- **Next, M3d:** the delivered value and the mission shape (7986-8164):
+  `optimal_payload_mix` on the hold (spacevalue's crate), the cargo-volume
+  refit, the cruise, liberation, programme scale and market blocks, the
+  sale terms and the reliability constants. Its boundary is the cost
+  prologue's first line, where M2's port takes over (M3e).
 
 ### M3c1, master v1.94.0 (2026-12-10)
 

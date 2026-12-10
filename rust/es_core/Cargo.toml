@@ -45,6 +45,12 @@ planted_sec_m3a = []
 planted_sec_m3b = []
 # ...and in M3c1's (one ulp of the feed the mass balance settles on).
 planted_sec_m3c1 = []
+# ...and in M3c2a's (one ulp of the heat shield's mass).
+planted_sec_m3c2a = []
+# ...and in M3c2b's (one ulp of the settled launch mass).
+planted_sec_m3c2b = []
+# ...and in M3d's (one ulp of the mission's duration).
+planted_sec_m3d = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and

@@ -1316,3 +1316,89 @@ impl Ran {
         ])
     }
 }
+
+/// M3c2a: the containment settle's knapsack step at the payload flown --
+/// `_hold_refining`, then `_cargo_water_kg` when the water is needed and the
+/// hold did not answer it -- taken exactly as the loop takes it on each pass.
+/// `(refine_wh, hold_water, cargo_water_kg)`; None hands back.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn hold_and_water(
+    native: Option<&Native>, hold_cb: &Bound<'_, PyAny>, water_cb: &Bound<'_, PyAny>,
+    has_refinery: bool, has_phases: bool, beneficiate: bool, need_cargo_water: bool,
+    ice_frac: f64, p: f64, f: f64,
+) -> PyResult<Option<(f64, Option<f64>, f64)>> {
+    let view = native.map(NativeView::new);
+    let (refine_wh, hold_water) = if has_refinery {
+        match view.as_ref() {
+            Some(nv) => match nv.hold(p, f, beneficiate)? { Some(v) => v, None => return Ok(None) },
+            None => match call_hold_refining(hold_cb, p, f)? { Some(v) => v, None => return Ok(None) },
+        }
+    } else {
+        (0.0, None)
+    };
+    let cargo_water = if need_cargo_water {
+        match hold_water {
+            Some(w) => w,
+            None => {
+                if p <= 0.0 {
+                    0.0
+                } else if beneficiate {
+                    if !has_phases {
+                        0.0
+                    } else {
+                        let w = match view.as_ref() {
+                            Some(nv) => nv.water(p, f)?,
+                            None => call_cargo_water(water_cb, p, f)?,
+                        };
+                        match w { Some(v) => v, None => return Ok(None) }
+                    }
+                } else {
+                    p * ice_frac
+                }
+            }
+        }
+    } else {
+        0.0
+    };
+    Ok(Some((refine_wh, hold_water, cargo_water)))
+}
+
+impl Ran {
+    /// `float(cascade.get("k_ret", 1.0))`, `float(cascade.get("k_out", 1.0))`
+    pub(crate) fn k_ret_out(&self) -> (f64, f64) {
+        match &self.st.cascade {
+            Some(c) => (c.k_ret(), c.k_out()),
+            None => (1.0, 1.0),
+        }
+    }
+    pub(crate) fn ep_ret_share(&self) -> f64 { self.st.ep_ret_share }
+}
+
+impl Ran {
+    /// M3c2b: the loop's `dv_ret_eff`, and its electric stage's thrust and time
+    pub(crate) fn dv_ret_eff(&self) -> f64 { self.st.dv_ret_eff }
+    pub(crate) fn ep_thrust_n_yr(&self) -> (f64, f64) { (self.st.ep_thrust_n, self.st.ep_thrust_yr) }
+}
+
+/// M3d: `optimal_payload_mix(m_payload, feed_kg, phases, recovery)` on the
+/// body's own phases, through spacevalue's crate.  `Some(None)` is the empty
+/// load (zero value, no mix, no dominant phase); `None` hands back (the
+/// Python raises, or a NaN in the answer).
+#[allow(clippy::type_complexity)]
+pub(crate) fn full_mix(native: &Native, p: f64, f: f64) -> Option<Option<(f64, f64, Vec<(String, f64)>, String, f64)>> {
+    let nv = NativeView::new(native);
+    match svc::optimal_payload_mix::<svc::CapsVec>(p, f, &nv.ordered, native.recovery, None, None, 0.0) {
+        svc::MixOut::Full(None) => Some(None),
+        svc::MixOut::Full(Some(m)) => {
+            if m.value_usd.is_nan() || m.usd_per_kg.is_nan() || m.dominant_frac.is_nan()
+                || m.mix_kg.iter().any(|(_, v)| v.is_nan())
+            {
+                return None;
+            }
+            Some(Some((m.value_usd, m.usd_per_kg,
+                       m.mix_kg.iter().map(|(n, v)| (n.to_string(), *v)).collect(),
+                       m.dominant_phase.to_string(), m.dominant_frac)))
+        }
+        _ => None,
+    }
+}

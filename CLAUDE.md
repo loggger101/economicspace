@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.2`, master `1.94.0` (checked by `verify_docs.py` check 2; the master
+calc `1.49.2`, master `1.95.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -449,6 +449,8 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   only the winner in full. A chooser that reads another field of a candidate
   must add it to `_CAND_KEY_FIELDS` and the key, or it reads a default off
   every key; `_check_winner` sees winners only.
+- **`sum()` over floats is compensated** (CPython 3.12+, Neumaier); a Rust
+  port of a Python `sum` uses `evaluator::py_sum`, never a plain loop.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.
