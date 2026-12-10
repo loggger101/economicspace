@@ -66,9 +66,17 @@ Two rules keep it the default:
    (`es_core.m3b_after_loop`), and M3c1 the settle-up to the mass balance
    (`es_core.m3c1_settle`), both replay only. M3c2a (master v1.95.0): the
    containment settle and M3c2b the plant settle (`es_core.m3c2a_settle`,
-   `through_plant=True`), replay only. `_mission_cost_tail(totals_only=True)`
+   `through_plant=True`), and M3d the delivered value and the mission shape
+   (`through_shape=True`), replay only. M3e (master v1.96.0): the cost
+   prologue, the programme choice and the candidate key with no Python
+   (`es_core.m3e_programme`, `ladder::key_native`), replay only.
+   In the ladder, `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
-   mining reliability, fleet refinement) are called back. A rung whose market
+   mining reliability, fleet refinement) are computed natively since master
+   v1.96.0 (`src/helpers.rs`, `verify_helpers.py`), and called back only
+   where the port refuses (an input that is not an exact float, a `**` that
+   would overflow, a NaN); the audited ladder calls both and holds them to
+   the same bits. A rung whose market
    answer is not trivial (elasticity, or a capacity ceiling that binds and
    survives the incumbent bound) is priced by calling Python's
    `_price_programme` itself, and Rust's own `total_cost` for that rung must
@@ -437,6 +445,10 @@ another host.
 | `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect`, `planted_knapsack_defect` and `planted_capped_defect` builds are each CAUGHT | that build installed |
 | `verify_prologue.py --capture / --replay / --fuzz` (master v1.92.0) | every captured `_mission_cost_prologue` call, all 43 slots and their types, against the Rust port; hostile fuzz with Python's own function as the oracle; `--expect-defect` catches `planted_prologue_defect` | the captures (`make_workdir.sh` records three) |
 | `capture_sections.py --sections / --capture / --check` (master v1.92.0) | M3's oracle: the evaluator's 25 section boundaries and each section's live-in set from the bytecode; a snapshot of those values at every boundary of every frame; `--check` holds the sizing-loop boundary's snapshot to the loop's own keywords and must catch a one-ulp plant | a scratch output dir |
+| `verify_helpers.py --grid / --live` (master v1.96.0) | M3e's ported programme helpers (`src/helpers.rs`) against calc's own: a grid of 200,405 calls with the edges where Python raises, and every call a live run made; `--expect-defect` catches `planted_helper_defect` | a scratch output dir (`--live`) |
+| `verify_sections.py --m3e` (master v1.96.0) | M3e against live frames: from Python's locals at the cost prologue's first line, the native prologue, programme choice and key must equal the frame's returned key (or full row's profit, gross, total, programme and rungs priced), bit for bit; hand-backs counted by reason; `--expect-defect` catches `planted_sec_m3e` | a scratch output dir |
+| `ladder_ab.py --helpers` (master v1.96.0) | paired timing of the native helpers against a ladder built with `native_helpers=False`, every answer compared | a scratch output dir |
+| `verify_sections.py --m3d` (master v1.95.0) | M3d against live frames: every local the cost prologue reads (the mix, the sale terms, the rig trips), refusals and the cargo-volume refit; `--expect-defect` catches `planted_sec_m3d` | a scratch output dir |
 | `verify_sections.py --m3c2b` (master v1.95.0) | M3c2b against live frames: every local the delivered value reads, and the RTG, overshoot and liquid-volume repairs; `--expect-defect` catches `planted_sec_m3c2b` | a scratch output dir |
 | `verify_sections.py --m3c2a` (master v1.95.0) | M3c2a against live frames: every local the plant settle reads, the ISRU refusals and refits; `--expect-defect` catches `planted_sec_m3c2a` | a scratch output dir |
 | `verify_sections.py --m3c1` (master v1.94.0) | M3c1 against live frames: a tried repair is the frame's next child with the requested arguments; a frame that goes on reaches the containment settle with every local Rust computed; `--expect-defect` catches `planted_sec_m3c1` | a scratch output dir |

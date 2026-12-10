@@ -38,6 +38,7 @@
 //! identity in CPython), a self-check mismatch, a Python local that would be
 //! unbound.
 
+use crate::helpers;
 use crate::{py_div, py_max, py_min};
 use spacevalue_cargo_core as core;
 use pyo3::exceptions::PyTypeError;
@@ -130,7 +131,7 @@ fn exact_i(v: &Bound<'_, PyAny>) -> Option<i64> {
 }
 
 /// The fields of `_mission_cost_prologue`'s tuple that the totals read.
-struct Pro {
+pub(crate) struct Pro {
     launch_cost: f64,
     outbound_prop_cost: f64,
     return_prop_cost: f64,
@@ -163,6 +164,10 @@ struct Pro {
     calendar_on: bool,
     rig_ages_waiting: bool,
     repeat_saved: Option<(f64, f64, f64)>,
+    /// slots 10 (the learning-curve rate) and 31 (the WACC), the native
+    /// helpers' arguments; None when not exactly a float
+    lc_rate: Option<f64>,
+    wacc: Option<f64>,
 }
 
 fn read_pro(t: &Bound<'_, PyTuple>) -> PyResult<Option<Pro>> {
@@ -230,15 +235,19 @@ fn read_pro(t: &Bound<'_, PyTuple>) -> PyResult<Option<Pro>> {
         calendar_on: b!(39),
         rig_ages_waiting: b!(41),
         repeat_saved,
+        lc_rate: exact_f(&g(10)?),
+        wacc: exact_f(&g(31)?),
     }))
 }
 
 /// Callbacks into calc.py's memoised helpers, each asked once per key here.
 struct Cbs<'a, 'py> {
-    calendar: &'a Bound<'py, PyAny>,
-    learning: &'a Bound<'py, PyAny>,
-    mining_rel: &'a Bound<'py, PyAny>,
-    price: &'a Bound<'py, PyAny>,
+    /// None (M3e's native key): nothing to call back, so an answer only
+    /// Python could give refuses the ladder instead
+    calendar: Option<&'a Bound<'py, PyAny>>,
+    learning: Option<&'a Bound<'py, PyAny>>,
+    mining_rel: Option<&'a Bound<'py, PyAny>>,
+    price: Option<&'a Bound<'py, PyAny>>,
     cal_memo: HashMap<i64, (f64, f64)>,
     lc_memo: HashMap<i64, f64>,
     pm_memo: HashMap<(i64, i64), f64>,
@@ -248,6 +257,18 @@ struct Cbs<'a, 'py> {
     lc_key: Option<u64>,
     cal_key: Option<(u64, u64)>,
     pm_key: Option<(u64, u64, u64)>,
+    /// M3e: the helpers' own arguments (exact floats), so a memo miss is
+    /// answered natively by `helpers.rs` instead of calling Python back; None
+    /// (absent or not exact), a native refusal or a NaN answer calls back.
+    /// `audit` calls back as well and holds the two answers to the same bits.
+    lc_rate: Option<f64>,
+    cal_args: Option<(f64, f64)>,
+    pm_args: Option<(f64, f64, f64)>,
+    fleet_ladder: Option<Vec<i64>>,
+    audit: bool,
+    /// [answered natively, answered by Python, native/Python mismatches,
+    ///  native answers held to Python's and found equal (audit)]
+    helper_stats: [u64; 4],
     /// `rung_hook` given: the total of every rung this ladder priced WITHOUT
     /// calling Python's `_price_programme` (whose own `_mission_cost_tail`
     /// verify.py check 8 already sees), in pricing order.  Handed to the hook
@@ -292,10 +313,30 @@ impl<'a, 'py> Cbs<'a, 'py> {
                 return Ok(Some(v));
             }
         }
-        let r = self.calendar.call1((m,))?;
-        let Ok(t) = r.downcast_exact::<PyTuple>() else { return Ok(None) };
-        if t.len() != 2 { return Ok(None); }
-        let (Some(a), Some(b)) = (exact_f(&t.get_item(0)?), exact_f(&t.get_item(1)?)) else { return Ok(None) };
+        let nat = self.cal_args.and_then(|(c, w)| helpers::calendar_multipliers(m, c, w))
+            .filter(|(a, b)| !a.is_nan() && !b.is_nan());
+        let (a, b) = match nat {
+            Some(v) if !self.audit => {
+                self.helper_stats[0] += 1;
+                v
+            }
+            _ => {
+                let Some(cf) = self.calendar else { return Ok(None) };
+                let r = cf.call1((m,))?;
+                let Ok(t) = r.downcast_exact::<PyTuple>() else { return Ok(None) };
+                if t.len() != 2 { return Ok(None); }
+                let (Some(a), Some(b)) = (exact_f(&t.get_item(0)?), exact_f(&t.get_item(1)?)) else { return Ok(None) };
+                if let Some((na, nb)) = nat {
+                    if na.to_bits() != a.to_bits() || nb.to_bits() != b.to_bits() {
+                        self.helper_stats[2] += 1;
+                        return Ok(None);
+                    }
+                    self.helper_stats[3] += 1;
+                }
+                self.helper_stats[1] += 1;
+                (a, b)
+            }
+        };
         self.cal_memo.insert(m, (a, b));
         if let (Some(k), Some(sh)) = (skey, self.shared.as_mut()) {
             if sh.cal.len() >= SHARED_MEMO_MAX { sh.cal.clear(); }
@@ -316,7 +357,24 @@ impl<'a, 'py> Cbs<'a, 'py> {
                 return Ok(Some(v));
             }
         }
-        let Some(v) = exact_f(&self.learning.call1((n,))?) else { return Ok(None) };
+        let nat = self.lc_rate.and_then(|r| helpers::learning_curve_factor(n, r)).filter(|v| !v.is_nan());
+        let v = match nat {
+            Some(v) if !self.audit => {
+                self.helper_stats[0] += 1;
+                v
+            }
+            _ => {
+                let Some(cf) = self.learning else { return Ok(None) };
+                let Some(v) = exact_f(&cf.call1((n,))?) else { return Ok(None) };
+                if nat.is_some_and(|nv| nv.to_bits() != v.to_bits()) {
+                    self.helper_stats[2] += 1;
+                    return Ok(None);
+                }
+                if nat.is_some() { self.helper_stats[3] += 1; }
+                self.helper_stats[1] += 1;
+                v
+            }
+        };
         self.lc_memo.insert(n, v);
         if let (Some(k), Some(sh)) = (skey, self.shared.as_mut()) {
             if sh.lc.len() >= SHARED_MEMO_MAX { sh.lc.clear(); }
@@ -337,7 +395,25 @@ impl<'a, 'py> Cbs<'a, 'py> {
                 return Ok(Some(v));
             }
         }
-        let Some(v) = exact_f(&self.mining_rel.call1((n, f))?) else { return Ok(None) };
+        let nat = self.pm_args.and_then(|(pf, a, pm)| helpers::mining_success_probability(n, pf, a, pm, f))
+            .filter(|v| !v.is_nan());
+        let v = match nat {
+            Some(v) if !self.audit => {
+                self.helper_stats[0] += 1;
+                v
+            }
+            _ => {
+                let Some(cf) = self.mining_rel else { return Ok(None) };
+                let Some(v) = exact_f(&cf.call1((n, f))?) else { return Ok(None) };
+                if nat.is_some_and(|nv| nv.to_bits() != v.to_bits()) {
+                    self.helper_stats[2] += 1;
+                    return Ok(None);
+                }
+                if nat.is_some() { self.helper_stats[3] += 1; }
+                self.helper_stats[1] += 1;
+                v
+            }
+        };
         self.pm_memo.insert((n, f), v);
         if let (Some(k), Some(sh)) = (skey, self.shared.as_mut()) {
             if sh.pm.len() >= SHARED_MEMO_MAX { sh.pm.clear(); }
@@ -347,7 +423,8 @@ impl<'a, 'py> Cbs<'a, 'py> {
     }
     /// Python's `_price_programme(n, f, w, full=False)` -> (total_cost, g).
     fn price(&self, n: i64, f: i64, w: Option<i64>) -> Step<(f64, f64)> {
-        let r = self.price.call1((n, f, w))?;
+        let Some(cf) = self.price else { return Ok(None) };
+        let r = cf.call1((n, f, w))?;
         let Ok(t) = r.downcast_exact::<PyTuple>() else { return Ok(None) };
         if t.len() < 3 || !t.get_item(0)?.is_none() { return Ok(None); }
         let (Some(tc), Some(g)) = (exact_f(&t.get_item(1)?), exact_f(&t.get_item(2)?)) else { return Ok(None) };
@@ -704,8 +781,9 @@ const RUN_REQUIRED: [&str; 24] = [
     "n_floor", "market_pool", "calendar", "learning", "mining_rel", "price",
     "refine",
 ];
-const RUN_OPTIONAL: [&str; 7] = ["rel_alpha", "p_mature", "rung_hook",
-                                 "sale_terms", "surplus_frac", "engineered", "sale_hook"];
+const RUN_OPTIONAL: [&str; 8] = ["rel_alpha", "p_mature", "rung_hook",
+                                 "sale_terms", "surplus_frac", "engineered", "sale_hook",
+                                 "fleet_ladder"];
 
 /// A keyword's slot in `Got` (generated from the two tables above, which stay
 /// the authority; `run_input_matches_tables` holds them together).
@@ -742,6 +820,7 @@ fn run_input(name: &str) -> Option<usize> {
         "surplus_frac" => 28,
         "engineered" => 29,
         "sale_hook" => 30,
+        "fleet_ladder" => 31,
         _ => return None,
     })
 }
@@ -749,7 +828,7 @@ fn run_input(name: &str) -> Option<usize> {
 /// `run`'s keywords by slot, read once per call; indexed by name like the
 /// map it replaces (a missing required name has already been refused).
 struct Got<'py> {
-    v: [Option<Bound<'py, PyAny>>; 31],
+    v: [Option<Bound<'py, PyAny>>; 32],
 }
 
 impl<'py> std::ops::Index<&str> for Got<'py> {
@@ -770,7 +849,7 @@ impl<'py> Got<'py> {
 /// Returns (best_n, best_f, best_w, priced_count, best total_cost, best g)
 /// or None for fallback.
 fn run_ladder(
-    x: &In, p: &Pro, cb: &mut Cbs, refine: &Bound<'_, PyAny>, stats: &mut [u64; 7],
+    x: &In, p: &Pro, cb: &mut Cbs, refine: Option<&Bound<'_, PyAny>>, stats: &mut [u64; 7],
 ) -> Step<(i64, i64, Option<i64>, i64, f64, f64, Option<(f64, f64, f64)>)> {
     let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
     // borrowed once per ladder from the owned terms in `x`
@@ -802,12 +881,32 @@ fn run_ladder(
         }
     }
     // `if len(programmes) > 1:` -- always, here: calc.py only calls with >1.
-    let fl = refine.call1((best_f,))?;
-    let Ok(fl) = fl.downcast_exact::<PyList>() else { return Ok(None) };
-    let mut fleets = Vec::with_capacity(fl.len());
-    for it in fl.iter() {
-        fleets.push(tryo!(exact_i(&it)));
-    }
+    // M3e: `_fleet_refinement_cached(best_f, fleet_ladder)` natively when the
+    // ladder was given (it is the UNFILTERED one, so it is passed, not derived)
+    let nat = cb.fleet_ladder.as_ref().filter(|l| !l.is_empty())
+        .and_then(|l| helpers::fleet_refinement(best_f, l, l[0], l[l.len() - 1]));
+    let fleets = match nat {
+        Some(v) if !x.audit => {
+            cb.helper_stats[0] += 1;
+            v
+        }
+        _ => {
+            let Some(refine) = refine else { return Ok(None) };
+            let fl = refine.call1((best_f,))?;
+            let Ok(fl) = fl.downcast_exact::<PyList>() else { return Ok(None) };
+            let mut fleets = Vec::with_capacity(fl.len());
+            for it in fl.iter() {
+                fleets.push(tryo!(exact_i(&it)));
+            }
+            if nat.as_ref().is_some_and(|v| *v != fleets) {
+                cb.helper_stats[2] += 1;
+                return Ok(None);
+            }
+            if nat.is_some() { cb.helper_stats[3] += 1; }
+            cb.helper_stats[1] += 1;
+            fleets
+        }
+    };
     for f in fleets {
         let Some(w) = best_w else { return Ok(None) };   // fleet * None raises in Python
         let n = f * w;
@@ -835,26 +934,33 @@ pub struct ProgrammeLadder {
     audit: bool,
     /// The cross-call helper memo; off only to measure what it is worth.
     use_memo: bool,
+    /// M3e's native helpers; off (every helper called back, as before) only
+    /// to measure what they are worth (`ladder_ab.py --helpers`).
+    native_helpers: bool,
     fast: AtomicU64,
     slow: AtomicU64,
     memo: Mutex<SharedMemo>,
     // [fast ladders, fallbacks, python-priced rungs, plain rungs, bound skips,
     //  self-check misses, capped rungs sold here (M1)]
     stats: [AtomicU64; 7],
+    /// M3e: helper answers [native, Python, mismatches and agreements under audit]
+    helpers: [AtomicU64; 4],
 }
 
 #[pymethods]
 impl ProgrammeLadder {
     #[new]
-    #[pyo3(signature = (audit=false, memo=true))]
-    fn new(audit: bool, memo: bool) -> Self {
+    #[pyo3(signature = (audit=false, memo=true, native_helpers=true))]
+    fn new(audit: bool, memo: bool, native_helpers: bool) -> Self {
         ProgrammeLadder {
             audit,
             use_memo: memo,
+            native_helpers,
             fast: AtomicU64::new(0),
             slow: AtomicU64::new(0),
             memo: Mutex::new(SharedMemo::default()),
             stats: Default::default(),
+            helpers: Default::default(),
         }
     }
 
@@ -961,14 +1067,44 @@ impl ProgrammeLadder {
             (Some(a), Some(b), Some(c)) => Some((a, b, c)),
             _ => None,
         };
+        // M3e: the same arguments as exact floats, for the native helpers
+        let nh = self.native_helpers;
+        let lc_rate = exact_f(&pt.get_item(10)?).filter(|_| nh);
+        let cal_args = match (exact_f(&pt.get_item(36)?), exact_f(&pt.get_item(31)?)) {
+            (Some(c), Some(w)) if nh => Some((c, w)),
+            _ => None,
+        };
+        let pm_args = match (exact_f(&got["p_first"]),
+                             got.get("rel_alpha").and_then(|v| exact_f(v)),
+                             got.get("p_mature").and_then(|v| exact_f(v))) {
+            (Some(a), Some(b), Some(c)) if nh => Some((a, b, c)),
+            _ => None,
+        };
+        let fleet_ladder = match got.get("fleet_ladder").filter(|_| nh) {
+            Some(v) => match v.downcast_exact::<PyList>() {
+                Ok(l) => {
+                    let mut out = Vec::with_capacity(l.len());
+                    let mut ok = true;
+                    for it in l.iter() {
+                        match exact_i(&it) {
+                            Some(i) => out.push(i),
+                            None => { ok = false; break; }
+                        }
+                    }
+                    if ok { Some(out) } else { None }
+                }
+                Err(_) => None,
+            },
+            None => None,
+        };
         // verify.py check 8's hook (None, the default, collects nothing)
         let hook = got.get("rung_hook").filter(|h| !h.is_none());
         let sale_hook = got.get("sale_hook").filter(|h| !h.is_none());
         let mut cb = Cbs {
-            calendar: &got["calendar"],
-            learning: &got["learning"],
-            mining_rel: &got["mining_rel"],
-            price: &got["price"],
+            calendar: Some(&got["calendar"]),
+            learning: Some(&got["learning"]),
+            mining_rel: Some(&got["mining_rel"]),
+            price: Some(&got["price"]),
             cal_memo: HashMap::new(),
             lc_memo: HashMap::new(),
             pm_memo: HashMap::new(),
@@ -978,11 +1114,22 @@ impl ProgrammeLadder {
             lc_key,
             cal_key,
             pm_key,
+            lc_rate,
+            cal_args,
+            pm_args,
+            fleet_ladder,
+            audit: self.audit,
+            helper_stats: [0; 4],
             rungs: hook.as_ref().map(|_| Vec::new()),
             sales: sale_hook.as_ref().map(|_| Vec::new()),
         };
         let mut stats = [0u64; 7];
-        let res = run_ladder(&x, &pro, &mut cb, &got["refine"], &mut stats)?;
+        let res = run_ladder(&x, &pro, &mut cb, Some(&got["refine"]), &mut stats)?;
+        for (i, v) in cb.helper_stats.iter().enumerate() {
+            self.helpers[i].fetch_add(*v, Relaxed);
+        }
+        // a helper mismatch is a self-check miss like any other
+        self.stats[5].fetch_add(cb.helper_stats[2], Relaxed);
         for (i, v) in stats.iter().enumerate() {
             if i != 1 {
                 self.stats[i].fetch_add(*v, Relaxed);
@@ -1013,6 +1160,15 @@ impl ProgrammeLadder {
         PyTuple::new(py, [KIND_DONE.into_pyobject(py)?.into_any(), inner.into_any()])
     }
 
+    /// Names `run` accepts, the required then the optional, in slot order
+    /// (calc.py holds them to its own list at import: a build that would
+    /// refuse a keyword calc passes is not used).
+    #[classattr]
+    #[allow(non_snake_case)]
+    fn INPUT_NAMES() -> Vec<&'static str> {
+        RUN_REQUIRED.iter().chain(RUN_OPTIONAL.iter()).copied().collect()
+    }
+
     /// Names of a DONE answer's fields, in order.
     #[classattr]
     #[allow(non_snake_case)]
@@ -1033,6 +1189,9 @@ impl ProgrammeLadder {
         let mut m: HashMap<&'static str, u64> =
             names.iter().zip(self.stats.iter()).map(|(n, v)| (*n, v.load(Relaxed))).collect();
         m.insert("memo_hits", self.memo.lock().map(|g| g.hits).unwrap_or(0));
+        for (n, v) in ["helpers_native", "helpers_python", "helpers_mismatch", "helpers_compared"].iter().zip(self.helpers.iter()) {
+            m.insert(*n, v.load(Relaxed));
+        }
         m
     }
 }
@@ -1049,5 +1208,179 @@ mod run_input_tests {
         }
         assert_eq!(run_input("_unused"), None);
         assert_eq!(run_input("no_such_input"), None);
+    }
+}
+
+// ── M3e (master v1.96.0): the programme choice and the key, all native ──────
+
+impl Pro {
+    /// The fields the totals read, straight from M2's native prologue (the
+    /// slots `read_pro` reads off Python's tuple).
+    pub(crate) fn from_out(o: &crate::cost::Out) -> Pro {
+        let f = &o.f;
+        Pro {
+            launch_cost: f[0], outbound_prop_cost: f[3], return_prop_cost: f[4],
+            return_prop_is_ongoing: o.return_prop_is_ongoing, mining_rig_cost_total: f[6],
+            rig_trips: Some(o.rig_trips), life_yr: f[8], salvage: f[9], capsule_base: f[11],
+            power_base: f[12], ep_base: f[13], ep_kw: f[14], tank_base: f[15], tank_mass: f[16],
+            tps_base: f[17], tps_mass: f[18], licensing_cost: f[21], liability_cost: f[22],
+            launch_ins_pct: f[23], nre_base: f[24], autonomy_nre_total: f[25], cont: f[26],
+            mult_upfront: f[28], mult_ongoing: f[29], mult_end: f[30], ongoing_with_cont: f[33],
+            end_with_cont: f[35], cadence: f[36], stay_yr: f[37],
+            calendar_on: o.model_programme_calendar, rig_ages_waiting: o.model_rig_calendar_cadence,
+            repeat_saved: o.repeat_saved,
+            lc_rate: Some(f[10]), wacc: Some(f[31]),
+        }
+    }
+}
+
+/// Everything `_evaluate_combo_at_ratio` reads from the cost prologue's
+/// result to the candidate key (8517-8650 of calc.py at calc 1.49.3).
+pub(crate) struct ProgIn {
+    pub dials: helpers::ProgrammeDials,
+    pub model_body_resource_budget: bool,
+    /// `float(asteroid_row.get("estimated_mass_kg"))`; None where that raises
+    pub body_kg: Option<f64>,
+    pub feed_kg: f64,
+    pub isru_feed_kg: f64,
+    pub resize_load: bool,
+    pub capacity_applies: bool,
+    pub saturation_applies: bool,
+    pub gross_base: f64,
+    pub m_payload: f64,
+    pub sale_terms: Vec<(f64, f64, f64, String)>,
+    pub payload_mix: Vec<(String, f64)>,
+    /// (name, price), in the phase table's order
+    pub phases: Vec<(String, f64)>,
+    pub beneficiate: bool,
+    pub price_engineered_hold: bool,
+    pub prune_dominated_rungs: bool,
+    pub on_profit: bool,
+    pub mission_duration_yr: f64,
+    pub cadence_yr: f64,
+    pub p_launch: f64,
+    pub p_cruise: f64,
+    pub p_first: f64,
+    pub rel_alpha: f64,
+    pub p_mature: f64,
+    pub model_reliability: bool,
+    pub model_reliability_growth: bool,
+    pub model_market_wave_clock: bool,
+    pub surplus_frac: f64,
+    pub bound_rel: f64,
+}
+
+/// What the programme choice ends in.
+pub(crate) enum KeyNext {
+    /// (total, gross, best_n, best_f, best_w, priced_count)
+    Key(f64, f64, i64, i64, i64, i64),
+    /// `if not programmes: return None`
+    Refuse,
+    /// the body-budget resize (a recursion) or anything only Python answers
+    HandBack(&'static str),
+}
+
+#[cfg(feature = "planted_sec_m3e")]
+fn planted_key(v: f64) -> f64 { f64::from_bits(v.to_bits() ^ 1) }
+#[cfg(not(feature = "planted_sec_m3e"))]
+#[inline(always)]
+fn planted_key(v: f64) -> f64 { v }
+
+/// The programme choice from the cost prologue to the key's (total, gross),
+/// with no Python: the programme options, the body-resource budget, the rung
+/// ceiling, then one rung priced or the ladder run, every helper native.
+pub(crate) fn key_native(x: &ProgIn, pro: &Pro) -> KeyNext {
+    if x.saturation_applies {
+        return KeyNext::HandBack("elasticity");
+    }
+    let trips = pro.rig_trips.map(|t| t.0);
+    let Some(all) = helpers::programme_options(trips, &x.dials) else { return KeyNext::HandBack("options") };
+    // `_programme_ladder_cached`'s fleet ladder: every option's fleet, BEFORE the budget filter
+    let mut fleet_ladder: Vec<i64> = all.iter().map(|p| p.1).collect();
+    fleet_ladder.sort_unstable();
+    fleet_ladder.dedup();
+    let mut programmes: Vec<(i64, i64, i64)> = all;
+    let mut max_n = f64::INFINITY;
+    if x.model_body_resource_budget {
+        let Some(body_kg) = x.body_kg else { return KeyNext::HandBack("body_mass") };
+        let Some(m) = py_div(body_kg, x.feed_kg + x.isru_feed_kg) else { return KeyNext::HandBack("zero_div") };
+        max_n = m;
+        if x.resize_load && programmes.iter().any(|p| (p.0 as f64) > max_n) {
+            return KeyNext::HandBack("body_resize");
+        }
+        programmes.retain(|p| p.0 == 1 || (p.0 as f64) <= max_n);
+        if programmes.is_empty() {
+            return KeyNext::Refuse;
+        }
+    }
+    let single = programmes.len() == 1;
+    let engineered = x.beneficiate && !x.payload_mix.is_empty() && !x.price_engineered_hold;
+    let (mut rung_gross_ub, mut rung_bound) = (0.0f64, false);
+    if x.capacity_applies && !single {
+        let Some(ub) = helpers::rung_gross_ceiling(x.gross_base, x.m_payload, &x.sale_terms,
+                                                   &x.payload_mix, &x.phases, engineered, x.bound_rel)
+            else { return KeyNext::HandBack("ceiling") };
+        rung_gross_ub = ub;
+        rung_bound = x.prune_dominated_rungs;
+    }
+    let mut market_pool: Vec<(f64, f64)> = Vec::new();
+    if x.capacity_applies {
+        let mut keys: Vec<&str> = Vec::new();
+        for (kg, _p, mkt, key) in &x.sale_terms {
+            match keys.iter().position(|k| *k == key.as_str()) {
+                Some(i) => market_pool[i] = (kg + market_pool[i].0, *mkt),
+                None => {
+                    keys.push(key.as_str());
+                    market_pool.push((*kg, *mkt));
+                }
+            }
+        }
+    }
+    let native_sale = if !engineered && !x.sale_terms.iter().any(|t| t.1.is_nan()) {
+        Some((x.sale_terms.clone(), x.surplus_frac))
+    } else {
+        None
+    };
+    let li = In {
+        gross_base: x.gross_base, rung_gross_ub, max_n,
+        mission_duration_yr: x.mission_duration_yr, cadence_yr: x.cadence_yr,
+        p_launch: x.p_launch, p_cruise: x.p_cruise, p_first: x.p_first,
+        model_reliability: x.model_reliability, model_reliability_growth: x.model_reliability_growth,
+        saturation_applies: false, capacity_applies: x.capacity_applies,
+        model_market_wave_clock: x.model_market_wave_clock, rung_bound, on_profit: x.on_profit,
+        n_floor: x.dials.nre_amortization_missions.max(1), audit: false, market_pool,
+        programmes: programmes.iter().map(|&(n, f, w)| (n, f, Some(w))).collect(),
+        native_sale,
+    };
+    let mut cb = Cbs {
+        calendar: None, learning: None, mining_rel: None, price: None,
+        cal_memo: HashMap::new(), lc_memo: HashMap::new(), pm_memo: HashMap::new(),
+        shared: None, lc_key: None, cal_key: None, pm_key: None,
+        lc_rate: pro.lc_rate, cal_args: pro.wacc.map(|w| (pro.cadence, w)),
+        pm_args: Some((x.p_first, x.rel_alpha, x.p_mature)),
+        fleet_ladder: Some(fleet_ladder), audit: false, helper_stats: [0; 4],
+        rungs: None, sales: None,
+    };
+    let mut stats = [0u64; 7];
+    let why = if engineered && x.capacity_applies { "engineered" } else { "ladder" };
+    let res = if single {
+        let (n, f, w) = programmes[0];
+        let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
+        let terms: Option<Vec<core::SaleTerm<'_>>> = li.native_sale.as_ref().map(|(t, _)| {
+            t.iter().map(|(kg, price, mkt, key)| core::SaleTerm { kg: *kg, price: *price, mkt: *mkt, key: key.as_str() }).collect()
+        });
+        match price_rung(&li, terms.as_deref(), pro, n, f, Some(w), None, &mut cb, &mut caps, &mut stats) {
+            Ok(Some(Some(r))) => Some((n, f, Some(w), 1i64, r.total, r.g)),
+            _ => None,
+        }
+    } else {
+        match run_ladder(&li, pro, &mut cb, None, &mut stats) {
+            Ok(Some((n, f, w, priced, total, g, _sale))) => Some((n, f, w, priced, total, g)),
+            _ => None,
+        }
+    };
+    match res {
+        Some((n, f, Some(w), priced, total, g)) => KeyNext::Key(planted_key(total), g, n, f, w, priced),
+        _ => KeyNext::HandBack(why),
     }
 }

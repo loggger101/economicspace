@@ -41,7 +41,9 @@ pub(crate) fn py_pow(x: f64, y: f64) -> Option<f64> {
         return None;
     }
     let r = unsafe { pow(x, y) };
-    if r.is_finite() { Some(r) } else { None }
+    // CPython raises when `pow` sets ERANGE on a non-zero result, which a C
+    // runtime may do for a subnormal one; refuse those too (asking Python).
+    if r.is_finite() && (r == 0.0 || r.abs() >= f64::MIN_POSITIVE) { Some(r) } else { None }
 }
 
 /// `_ops_cost_constants(ops_df)`, in its order.

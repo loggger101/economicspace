@@ -1214,6 +1214,166 @@ def m3d(argv):
     return 0 if ok else 1
 
 
+def m3e(argv):
+    """`--m3e OUT_DIR ROWS [--expect-defect] [--set F=V ...] [flags...]`: the cost
+    prologue, the programme choice and the key, natively, from Python's own
+    locals at the prologue's first line.  Every frame that reaches that line
+    returns a key (or a full row) whose profit, gross and total must be the
+    native key's, bit for bit, and a full row's programme must be the one the
+    native ladder chose; a refusal returns None; a hand-back is counted by
+    its reason."""
+    expect = "--expect-defect" in argv
+    argv = [x for x in argv if x != "--expect-defect"]
+    if es_core.planted_defect() != expect:
+        raise SystemExit("build mismatch: planted_defect()=%s, --expect-defect=%s"
+                         % (es_core.planted_defect(), expect))
+    out_dir, rows, rest = argv[0], argv[1], argv[2:]
+    while rest and rest[0] == "--set":
+        field, _, value = rest[1].partition("=")
+        setattr(calc.CONFIG, field, ast.literal_eval(value))
+        print("SET     %s = %r" % (field, getattr(calc.CONFIG, field)))
+        rest = rest[2:]
+    sys.path.insert(0, HERE)
+    import capture_sections
+    import verify_prologue
+    secs = capture_sections.sections()
+    pro_line = next(s[2] for s in secs if s[0].startswith("v1.17.2: the cost cascade"))
+    n = dict(frames=0, keys=0, rows=0, refuse=0, match=0, differ=0, rated=0)
+    back, shown, stack = {}, [], []
+    mon = sys.monitoring
+    tool = mon.PROFILER_ID
+    mon.use_tool_id(tool, "verify_sections_m3e")
+
+    def native(loc):
+        cfg = loc["config"]
+        mm = loc["market_mode"] or calc._market_mode(cfg)
+        pkw = verify_prologue.prologue_inputs(
+            loc["actual_cascade"], loc["vehicle"], loc["propellant"], loc["ops_df"], cfg,
+            loc["mission_duration_yr"], loc["processing_power_watts"], loc["stay_yr"],
+            loc["isru"], loc["ep_power_watts"], loc["power_source"], loc["cadence_yr"],
+            loc["rig_trips"], 1.0, 1.0)
+        body_kg = None
+        if cfg.model_body_resource_budget:
+            try:
+                body_kg = float(loc["asteroid_row"].get("estimated_mass_kg"))
+            except (TypeError, ValueError):
+                body_kg = None
+        mix = loc["payload_mix"]
+        d = dict(
+            model_rated_array_cost=bool(cfg.model_rated_array_cost),
+            ep_w_per_kg=float(loc["ep_w_per_kg"]), base_w_per_kg=float(loc["base_w_per_kg"]),
+            array_oversize_factor=float(loc["array_oversize_factor"]),
+            power_source=str(loc["power_source"]),
+            nre_amortization_missions=int(cfg.nre_amortization_missions),
+            model_programme_calendar=bool(cfg.model_programme_calendar),
+            optimise_programme_scale=bool(cfg.optimise_programme_scale),
+            max_fleet_ships=int(cfg.max_fleet_ships),
+            programme_search_steps=int(cfg.programme_search_steps),
+            single_mission=mm == "single_mission",
+            model_body_resource_budget=bool(cfg.model_body_resource_budget), body_kg=body_kg,
+            feed_kg=float(loc["feed_kg"]), isru_feed_kg=float(loc["isru_feed_kg"]),
+            resize_load=bool(loc["_resize_load"]),
+            capacity_applies=bool(loc["capacity_applies"]),
+            saturation_applies=bool(loc["saturation_applies"]),
+            gross_base=float(loc["gross_base"]), m_payload=float(loc["m_payload"]),
+            sale_terms=[(float(a), float(b), float(c), str(k)) for a, b, c, k in loc["sale_terms"]],
+            payload_mix=[(str(k), float(v)) for k, v in (mix or {}).items()],
+            phases=[(str(nm), float(p)) for nm, _f, p in (loc["phases"] or [])],
+            beneficiate=bool(loc["beneficiate"]),
+            price_engineered_hold=bool(cfg.price_engineered_hold),
+            prune_dominated_rungs=bool(getattr(cfg, "prune_dominated_rungs", True)),
+            on_profit=bool(calc._selects_on_profit(cfg.selection_objective)),
+            mission_duration_yr=float(loc["mission_duration_yr"]),
+            cadence_yr=float(loc["cadence_yr"]),
+            p_launch=float(loc["p_launch"]), p_cruise=float(loc["p_cruise"]),
+            p_first=float(loc["p_first"]), rel_alpha=float(loc["rel_alpha"]),
+            p_mature=float(loc["p_mature"]),
+            model_reliability=bool(cfg.model_reliability),
+            model_reliability_growth=bool(cfg.model_reliability_growth),
+            model_market_wave_clock=bool(cfg.model_market_wave_clock),
+            surplus_frac=float(loc["surplus_frac"]), bound_rel=float(calc._BOUND_REL))
+        return es_core.m3e_programme(pkw, d)
+
+    def on_start(code, offset):
+        stack.append({"nx": None})
+
+    def on_line(code, line):
+        if line != pro_line:
+            return mon.DISABLE
+        if stack and stack[-1]["nx"] is None:
+            loc = sys._getframe(1).f_locals
+            stack[-1]["nx"] = native(loc)
+        return None
+
+    def judge(fr, ret):
+        nx = fr["nx"]
+        if nx is None:
+            return
+        n["frames"] += 1
+        if nx[0] == "handback":
+            back[nx[1]] = back.get(nx[1], 0) + 1
+            return
+        if nx[0] == "refuse":
+            n["refuse"] += 1
+            ok = ret is None
+        else:
+            k = nx[1]
+            ok = isinstance(ret, dict)
+            if ok:
+                n["keys" if "_target_ratio" in ret else "rows"] += 1
+                for f in ("profit_usd", "gross_value_usd", "total_cost_usd"):
+                    if bitsame.diffs(ret.get(f), k[f]):
+                        ok = False
+                        if len(shown) < 4:
+                            shown.append("differ %s: python %r, rust %r" % (f, ret.get(f), k[f]))
+                if "_target_ratio" not in ret:
+                    for f, g in (("programme_missions", "best_n"), ("fleet_ships", "best_f"),
+                                 ("programme_options_priced", "priced_count")):
+                        if ret.get(f) != float(k[g]):
+                            ok = False
+                            if len(shown) < 4:
+                                shown.append("differ %s: python %r, rust %r" % (f, ret.get(f), k[g]))
+            elif len(shown) < 4:
+                shown.append("rust keyed, python returned %s" % type(ret).__name__)
+        n["match" if ok else "differ"] += 1
+
+    def on_return(code, offset, retval):
+        judge(stack.pop(), retval)
+
+    def on_unwind(code, offset, exc):
+        if code is CODE and stack:
+            stack.pop()
+
+    mon.register_callback(tool, mon.events.PY_START, on_start)
+    mon.register_callback(tool, mon.events.PY_RETURN, on_return)
+    mon.register_callback(tool, mon.events.PY_UNWIND, on_unwind)
+    mon.register_callback(tool, mon.events.LINE, on_line)
+    mon.set_local_events(tool, CODE, mon.events.PY_START | mon.events.PY_RETURN | mon.events.LINE)
+    mon.set_events(tool, mon.events.PY_UNWIND)
+    import run_pipeline
+    sys.argv = ["run_pipeline.py", "--stages", "4", "--rows", rows,
+                "--workers", "1", "--output", out_dir] + rest
+    try:
+        run_pipeline.main()
+    except SystemExit:
+        pass
+    mon.set_local_events(tool, CODE, 0)
+    mon.set_events(tool, 0)
+    mon.free_tool_id(tool)
+    print()
+    print("M3E     %(frames)d frames reached the cost prologue: %(keys)d keys and %(rows)d "
+          "full rows compared, %(refuse)d refused; %(match)d as Python did, %(differ)d not" % n)
+    print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
+    for s_ in shown:
+        print("   ", s_)
+    if expect:
+        print("PLANT", "CAUGHT" if n["differ"] else "MISSED")
+        return 0 if n["differ"] else 1
+    ok = n["frames"] > 0 and n["differ"] == 0 and n["keys"] + n["rows"] > 0
+    print("VERDICT", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     mode, rest = sys.argv[1], sys.argv[2:]
-    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz, "--m3b": m3b, "--m3c1": m3c1, "--m3c2a": m3c2a, "--m3c2b": m3c2b, "--m3d": m3d}[mode](rest))
+    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz, "--m3b": m3b, "--m3c1": m3c1, "--m3c2a": m3c2a, "--m3c2b": m3c2b, "--m3d": m3d, "--m3e": m3e}[mode](rest))

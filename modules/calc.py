@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.2"
+    pipeline_version: str = "1.49.3"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -4939,6 +4939,18 @@ _ES_STATE_NAMES = (
 # names alone would pass a build that answers the old tuple.
 _ES_LADDER_ANSWER = ("best_n", "best_f", "best_w", "priced_count",
                      "total_cost", "g", "native_sale")
+# Every keyword `es_core.ProgrammeLadder.run` accepts, in its slot order: the
+# required, then the optional (calc 1.49.3 added `fleet_ladder`).  An es_core
+# whose `INPUT_NAMES` differ was built from another calc.py and is not used.
+_ES_LADDER_INPUTS = (
+    "prologue", "programmes", "gross_base", "rung_gross_ub", "max_n",
+    "mission_duration_yr", "cadence_yr", "p_launch", "p_cruise", "p_first",
+    "model_reliability", "model_reliability_growth", "saturation_applies",
+    "capacity_applies", "model_market_wave_clock", "rung_bound", "on_profit",
+    "n_floor", "market_pool", "calendar", "learning", "mining_rel", "price",
+    "refine", "rel_alpha", "p_mature", "rung_hook", "sale_terms",
+    "surplus_frac", "engineered", "sale_hook", "fleet_ladder",
+)
 
 
 def _load_rust():
@@ -4977,7 +4989,9 @@ def _load_rust():
             "rebuild it without the feature")
     if (tuple(getattr(es_core.SizingLoop, "STATE_NAMES", ())) != _ES_STATE_NAMES
             or tuple(getattr(es_core.ProgrammeLadder, "ANSWER_NAMES", ()))
-            != _ES_LADDER_ANSWER):
+            != _ES_LADDER_ANSWER
+            or tuple(getattr(es_core.ProgrammeLadder, "INPUT_NAMES", ()))
+            != _ES_LADDER_INPUTS):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -8555,6 +8569,7 @@ def _evaluate_combo_at_ratio(
             rel_alpha=rel_alpha, p_mature=p_mature,
             price=lambda n, f, w: _price_programme(n, f, w, full=False),
             refine=lambda f: _fleet_refinement_cached(f, fleet_ladder),
+            fleet_ladder=fleet_ladder,
             rung_hook=_ES_LADDER_HOOK,
             # calc 1.49.2: what a capped rung's sale reads, so a hold that is
             # not engineered (`price_engineered_hold`, the default) is sold in

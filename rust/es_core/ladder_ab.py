@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
 """Paired timing of the ladder's native capped sales (calc 1.49.2), one process.
 
-    python rust/es_core/ladder_ab.py OUT_DIR ROWS [run_pipeline flags...]
+    python rust/es_core/ladder_ab.py [--helpers] OUT_DIR ROWS [run_pipeline flags...]
+
+--helpers (calc 1.49.3, M3e) times the native programme helpers instead: the
+callback arm is a second ladder built with `native_helpers=False`, which
+calls every memo miss back to Python as before; both arms get the same
+keywords and keep their own cross-call memo.
 
 Rust mode, in-process, one worker (OUT_DIR must hold Stage 1-3 outputs and is
 written to).  Every `ProgrammeLadder.run` call is made twice on the same
@@ -26,6 +31,11 @@ import modules.calc as calc   # noqa: E402
 if calc._ES_LADDER is None:
     raise SystemExit("Rust mode is not on in this process")
 REAL = calc._ES_LADDER
+HELPERS = sys.argv[1:2] == ["--helpers"]
+if HELPERS:
+    del sys.argv[1]
+    import es_core              # noqa: E402
+    OFF = es_core.ProgrammeLadder(native_helpers=False)
 NATIVE_KEYS = ("sale_terms", "surplus_frac", "engineered", "sale_hook")
 d = []                         # (t_callback, t_native) per ladder
 n = {"calls": 0, "differ": 0}
@@ -34,14 +44,14 @@ extra = [0.0]                  # time spent in the arm whose answer is discarded
 
 class AB:
     def run(self, **kw):
-        back = {k: v for k, v in kw.items() if k not in NATIVE_KEYS}
+        back = kw if HELPERS else {k: v for k, v in kw.items() if k not in NATIVE_KEYS}
         arms = [("back", back), ("native", kw)]
         if n["calls"] % 2:
             arms.reverse()
         out = {}
         for name, k in arms:
             t0 = time.perf_counter()
-            out[name] = REAL.run(**k)
+            out[name] = (OFF if HELPERS and name == "back" else REAL).run(**k)
             out[name + "_t"] = time.perf_counter() - t0
         n["calls"] += 1
         a, b = out["back"], out["native"]
@@ -88,7 +98,7 @@ sd = math.sqrt(sum((x - mean) ** 2 for x in diff) / max(1, k - 1))
 print()
 print("LADDER_AB  %d ladders, %d differing; search (callback arm) %.1f s"
       % (n["calls"], n["differ"], base))
-print("           native capped sales save %.2f%% +/- %.2f%% of search"
-      % (100 * sum(diff) / max(base, 1e-12), 100 * sd * math.sqrt(k) / max(base, 1e-12)))
+print("           native %s save %.2f%% +/- %.2f%% of search"
+      % ("helpers" if HELPERS else "capped sales", 100 * sum(diff) / max(base, 1e-12), 100 * sd * math.sqrt(k) / max(base, 1e-12)))
 print("           ladder stats %r" % (dict(sorted(REAL.stats().items())),))
 sys.exit(0 if n["differ"] == 0 and n["calls"] > 0 else 1)
