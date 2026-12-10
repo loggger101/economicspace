@@ -39,6 +39,8 @@ planted_hook_defect = []
 planted_capped_defect = []
 # ...and in one slot of the Rust cost prologue (M2): one ulp of `capsule_base`.
 planted_prologue_defect = []
+# ...and in M3a's replay entry (one ulp of the loop's `dv_ret_stored`).
+planted_sec_m3a = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and

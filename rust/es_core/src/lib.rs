@@ -21,6 +21,7 @@
 //!     (`Outcome::has_nan`): NaN sign and payload are not portable.
 
 mod cost;
+mod evaluator;
 mod ladder;
 mod sizing;
 
@@ -492,6 +493,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_hook_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
+        || cfg!(feature = "planted_sec_m3a")
 }
 
 /// The keywords `mission_cost_prologue` reads (M2; the replay's adapter,
@@ -630,6 +632,95 @@ fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict
     Ok(PyTuple::new(py, items)?.into_any())
 }
 
+/// M3a of RATIO_SEARCH.md, for the replay only (`verify_sections.py`):
+/// `_evaluate_combo_at_ratio` from its first line to the sizing loop's call.
+/// Four dicts, the handles and the candidate (`evaluator.rs` names their
+/// fields); answers `("refuse",)`, `("handback", reason)` or
+/// `("loop", {keyword: value})`.  A field of the wrong exact type is a
+/// hand-back (`not_exact`), never a conversion.
+#[pyfunction]
+fn m3a_loop_inputs<'py>(
+    py: Python<'py>, run: Bound<'py, PyDict>, body: Bound<'py, PyDict>,
+    combo: Bound<'py, PyDict>, cand: Bound<'py, PyDict>,
+) -> PyResult<Bound<'py, PyAny>> {
+    use pyo3::exceptions::PyTypeError;
+    let back = |why: &str| -> PyResult<Bound<'py, PyAny>> {
+        Ok(PyTuple::new(py, ["handback".into_pyobject(py)?.into_any(),
+                              why.into_pyobject(py)?.into_any()])?.into_any())
+    };
+    let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
+        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+    };
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
+    macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return back("not_exact") } } }
+    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return back("not_exact") } } } } }
+    macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return back("not_exact") } } }
+    macro_rules! bo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match bx(&v) { Some(x) => Some(x), None => return back("not_exact") } } } } }
+    let ops_t = item(&body, "ops")?;
+    let Ok(ops_t) = ops_t.downcast_exact::<PyTuple>() else { return back("not_exact") };
+    if ops_t.len() != 12 { return back("not_exact"); }
+    let mut ops = [0.0f64; 12];
+    for (i, slot) in ops.iter_mut().enumerate() {
+        match fx(&ops_t.get_item(i)?) { Some(v) => *slot = v, None => return back("not_exact") }
+    }
+    let r = evaluator::Run {
+        model_tank_mass: b!(&run, "model_tank_mass"), uses_tps: b!(&run, "uses_tps"),
+        heat_shield_frac_of_payload: f!(&run, "heat_shield_frac_of_payload"),
+        model_isru_processing: b!(&run, "model_isru_processing"),
+        use_beneficiation: b!(&run, "use_beneficiation"),
+        model_low_thrust_time: b!(&run, "model_low_thrust_time"),
+        model_propellant_boiloff: b!(&run, "model_propellant_boiloff"),
+        model_return_coast_boiloff: b!(&run, "model_return_coast_boiloff"),
+        station_keeping_floor_yr: f!(&run, "station_keeping_floor_yr"),
+        damp_sizing_loop: b!(&run, "damp_sizing_loop"),
+        separate_ep_units: b!(&run, "separate_ep_units"),
+        refinery_throughput: f!(&run, "refinery_throughput"),
+        isru_plant_throughput: f!(&run, "isru_plant_throughput"),
+        water_wh: f!(&run, "water_wh"), g0: f!(&run, "g0"),
+        water_kg_per_kg_hydrolox: f!(&run, "water_kg_per_kg_hydrolox"),
+    };
+    let bd = evaluator::Body {
+        mineable_kg: f!(&body, "mineable_kg"), throughput_cap_kg: f!(&body, "throughput_cap_kg"),
+        structure_frac: f!(&body, "structure_frac"), window_wait_yr: f!(&body, "window_wait_yr"),
+        ops, solar_w_per_kg: f!(&body, "solar_w_per_kg"),
+        plant_w_per_kg_solar: f!(&body, "plant_w_per_kg_solar"),
+        has_refinery: b!(&body, "has_refinery"),
+    };
+    let c = evaluator::Combo {
+        leo_cap: f!(&combo, "leo_cap"), dv_penalty: f!(&combo, "dv_penalty"),
+        thruster_eff_row: fo!(&combo, "thruster_eff_row"),
+        thruster_kg_per_n_row: fo!(&combo, "thruster_kg_per_n_row"),
+        tank_frac: f!(&combo, "tank_frac"), isp_s_val: f!(&combo, "isp_s_val"),
+        boiloff_pct: f!(&combo, "boiloff_pct"), isru_ratio: fo!(&combo, "isru_ratio"),
+        isru_water_per_kg_prop: f!(&combo, "isru_water_per_kg_prop"),
+        isru_processing_wh: fo!(&combo, "isru_processing_wh"),
+    };
+    let x = evaluator::Cand {
+        dv_out_m_s: f!(&cand, "dv_out_m_s"), dv_ret_m_s: f!(&cand, "dv_ret_m_s"),
+        aero: bo!(&cand, "aero"), tps_frac: fo!(&cand, "tps_frac"), isru: b!(&cand, "isru"),
+        power_rtg: b!(&cand, "power_rtg"), target_ratio: f!(&cand, "target_ratio"),
+        beneficiate: bo!(&cand, "beneficiate"), dv_capture_m_s: f!(&cand, "dv_capture_m_s"),
+        relax: b!(&cand, "relax"),
+    };
+    match evaluator::to_loop(&r, &bd, &c, &x) {
+        evaluator::Exit::Refuse => Ok(PyTuple::new(py, ["refuse"])?.into_any()),
+        evaluator::Exit::HandBack(why) => back(why),
+        evaluator::Exit::Loop(li) => {
+            let d = PyDict::new(py);
+            for (k, v) in li.f {
+                #[cfg(feature = "planted_sec_m3a")]
+                let v = if k == "dv_ret_stored" { f64::from_bits(v.to_bits() ^ 1) } else { v };
+                d.set_item(k, v)?;
+            }
+            for (k, v) in li.b {
+                d.set_item(k, v)?;
+            }
+            Ok(PyTuple::new(py, ["loop".into_pyobject(py)?.into_any(), d.into_any()])?.into_any())
+        }
+    }
+}
+
 #[pymodule]
 fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Solver>()?;
@@ -639,5 +730,6 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(exp_many, m)?)?;
     m.add_function(wrap_pyfunction!(planted_defect, m)?)?;
     m.add_function(wrap_pyfunction!(mission_cost_prologue, m)?)?;
+    m.add_function(wrap_pyfunction!(m3a_loop_inputs, m)?)?;
     Ok(())
 }
