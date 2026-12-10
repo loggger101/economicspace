@@ -259,7 +259,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
-| [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493) | 2026-12-10 | **M3e: the programme helpers native in the Rust ladder, and the prologue, programme choice and key in Rust with no Python** (replay only): %SUMMARY%; every row byte-identical |
+| [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493) | 2026-12-10 | **M3e: the programme helpers native in the Rust ladder, and the prologue, programme choice and key in Rust with no Python** (replay only): 200,405 grid and 4,333 live helper calls identical, the shadow comparing 241,201, the native key identical on every frame it answers (2,716 of 2,722 benef, 5,623 of 6,053 raw); every row byte-identical |
 | [master v1.95.0](#master-v1950) | 2026-12-10 | **M3c2: the containment and plant settles in Rust**, completing the settle-up: 26,637 live frames through the containment (452,404 locals) and 29,535 through the plant settle (15,189 repairs and 1,258 refusals as Python's); not yet wired; no stamp and no number moves |
 | [master v1.94.0](#master-v1940) | 2026-12-10 | **M3b and M3c1: the sizing loop called from Rust, the exits after it, and the settle-up to the mass balance**, against 275,793 live loops and 27,078 frames past them (every state, repair, refusal, recursion and settled local as Python's); not yet wired; no stamp and no number moves |
 | [master v1.93.0](#master-v1930) | 2026-12-09 | **M3a: the evaluator in Rust up to the sizing loop's call**, replayed against live Python frames (31.9 M keywords on 159,499 frames identical) and fuzzed; not yet wired; no stamp and no number moves |
@@ -417,7 +417,20 @@ copied out of OneDrive:
 
 | check | result |
 |---|---|
-%TABLE%
+| helper grid (`verify_helpers.py --grid`: learning factor, calendar, mining probability, fleet ladder, refinement, programme options, rung ceiling) | 200,405 calls, 0 differ |
+| helper live, cislunar default / every programme dial on | 4,333 / 6,514 calls, 0 differ |
+| `shadow_rust.py` helpers compared, benef / raw / dials | 241,201 / 27,790 / 18,971, 0 mismatch |
+| `planted_helper_defect` (one bit of each learning factor) | CAUGHT by the grid and the shadow |
+| `--m3e` cislunar benef/search, 12 rows | 2,722 frames, 2,716 keys identical |
+| `--m3e` cislunar raw/search, 300 rows | 6,053 frames: 5,623 keys identical, 193 handed back for `body_resize` |
+| `--m3e` dials / engineered hold / rated array / profit objective | 2,994 / 1,185 (411 compared, 774 handed back `engineered`) / 1,183 / 1,558 frames, all identical |
+| `--m3e` wave off / fixed scale / single mission / budget off | 372 / 372 / 294 / 372 frames, all identical |
+| `--m3e` earth_surface benef/search | 1,939 frames, all identical |
+| `--m3e` elasticity market | 176 frames, every one handed back (by design) |
+| `planted_sec_m3e` (one bit of the total) | CAUGHT on 299 of 299 frames |
+| `ladder_ab.py --helpers`, native helpers against Python's, interleaved, benef 150 rows / raw 1,000 rows | saves 0.91% +/- 0.01% / 0.41% +/- 0.01% of ladder time |
+| `verify.py` check (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: four cells MATCH, check 8 0 violations |
+| `gate/gate_all.sh`, with the helper and M3e steps and plants | 76 steps, 0 bad |
 
 Not done: M3f (the key run end to end from the handles and wired into
 `evaluate_combo`), M4. The engineered hold's capped rungs and elasticity
