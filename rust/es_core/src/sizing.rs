@@ -1316,3 +1316,60 @@ impl Ran {
         ])
     }
 }
+
+/// M3c2a: the containment settle's knapsack step at the payload flown --
+/// `_hold_refining`, then `_cargo_water_kg` when the water is needed and the
+/// hold did not answer it -- taken exactly as the loop takes it on each pass.
+/// `(refine_wh, hold_water, cargo_water_kg)`; None hands back.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn hold_and_water(
+    native: Option<&Native>, hold_cb: &Bound<'_, PyAny>, water_cb: &Bound<'_, PyAny>,
+    has_refinery: bool, has_phases: bool, beneficiate: bool, need_cargo_water: bool,
+    ice_frac: f64, p: f64, f: f64,
+) -> PyResult<Option<(f64, Option<f64>, f64)>> {
+    let view = native.map(NativeView::new);
+    let (refine_wh, hold_water) = if has_refinery {
+        match view.as_ref() {
+            Some(nv) => match nv.hold(p, f, beneficiate)? { Some(v) => v, None => return Ok(None) },
+            None => match call_hold_refining(hold_cb, p, f)? { Some(v) => v, None => return Ok(None) },
+        }
+    } else {
+        (0.0, None)
+    };
+    let cargo_water = if need_cargo_water {
+        match hold_water {
+            Some(w) => w,
+            None => {
+                if p <= 0.0 {
+                    0.0
+                } else if beneficiate {
+                    if !has_phases {
+                        0.0
+                    } else {
+                        let w = match view.as_ref() {
+                            Some(nv) => nv.water(p, f)?,
+                            None => call_cargo_water(water_cb, p, f)?,
+                        };
+                        match w { Some(v) => v, None => return Ok(None) }
+                    }
+                } else {
+                    p * ice_frac
+                }
+            }
+        }
+    } else {
+        0.0
+    };
+    Ok(Some((refine_wh, hold_water, cargo_water)))
+}
+
+impl Ran {
+    /// `float(cascade.get("k_ret", 1.0))`, `float(cascade.get("k_out", 1.0))`
+    pub(crate) fn k_ret_out(&self) -> (f64, f64) {
+        match &self.st.cascade {
+            Some(c) => (c.k_ret(), c.k_out()),
+            None => (1.0, 1.0),
+        }
+    }
+    pub(crate) fn ep_ret_share(&self) -> f64 { self.st.ep_ret_share }
+}

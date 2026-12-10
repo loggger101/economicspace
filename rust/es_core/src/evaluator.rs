@@ -439,3 +439,106 @@ fn settle1_rest(
         None => Next1::Continue(done),
     }
 }
+
+// ── M3c2a (master v1.95.0): the containment settle ─────────────────────────
+
+pub struct Settle2a {
+    pub m_payload: f64,
+    pub feed_kg: f64,
+    pub r_ret: f64,
+    pub k_ret: f64,
+    pub k_out: f64,
+    pub refine_wh: f64,
+    pub hold_water: Option<f64>,
+    /// `_cargo_water_kg(...)` or the hold's water; 0.0 when not needed
+    pub cargo_water_kg: f64,
+    pub model_volatile_containment: bool,
+    pub containment_per_kg: f64,
+    pub structure_frac: f64,
+    pub return_vehicle_dry_kg: f64,
+    pub ep_system_kg: f64,
+    pub ep_ret_share: f64,
+    pub separate_ep: bool,
+    pub carry_ep_home: bool,
+    pub tps_frac: f64,
+    pub tank_frac: f64,
+    pub isru: bool,
+    pub isru_feed_per_kg_prop: f64,
+    pub isru_water_per_kg_prop: f64,
+    pub isru_prop_kg: f64,
+    pub isru_feed_kg: f64,
+    pub model_isru_feed_budget: bool,
+    pub throughput_cap_kg: f64,
+    pub mineable_kg: f64,
+    /// the loop's `return_dry_kg`, which the feed-budget refit reads
+    pub return_dry_kg: f64,
+    pub repair_depth: i64,
+    pub damped: i64,
+    pub resize_load: bool,
+}
+
+pub enum Next2 {
+    Refuse,
+    Recurse(Recurse),
+    Continue(Vec<(&'static str, f64)>, Option<f64>),
+    HandBack(&'static str),
+}
+
+/// From the containment settle to the ISRU books, in Python's order.
+pub fn settle2a(x: &Settle2a) -> Next2 {
+    use crate::{py_div, py_min};
+    let m_payload = x.m_payload;
+    let mut containment_frac = 0.0;
+    if x.model_volatile_containment && m_payload > 0.0 {
+        let Some(q) = py_div(x.cargo_water_kg, m_payload) else { return Next2::HandBack("zero_div") };
+        containment_frac = x.containment_per_kg * py_min(1.0, q);
+    }
+    let structure_frac_eff = x.structure_frac + containment_frac;
+    let m_dry_return = x.return_vehicle_dry_kg + structure_frac_eff * m_payload;
+    let m_containment_kg = containment_frac * m_payload;
+    let carried_ep_kg = if x.separate_ep {
+        x.ep_system_kg * x.ep_ret_share
+    } else if x.carry_ep_home {
+        x.ep_system_kg
+    } else {
+        0.0
+    };
+    let m_tps = x.tps_frac * (m_payload + m_dry_return + carried_ep_kg);
+    let m_after_return = x.k_ret * (1.0 + x.tps_frac)
+        * (m_payload * (1.0 + structure_frac_eff) + x.return_vehicle_dry_kg + carried_ep_kg);
+    let m_return_prop = m_after_return * (x.r_ret - 1.0);
+    let m_tank_return = x.tank_frac * m_return_prop;
+    let (mut isru_prop_kg, mut isru_feed_kg) = (x.isru_prop_kg, x.isru_feed_kg);
+    if x.isru {
+        isru_prop_kg = m_return_prop;
+        isru_feed_kg = isru_prop_kg * x.isru_feed_per_kg_prop;
+        if x.model_isru_feed_budget {
+            if isru_feed_kg + x.feed_kg > py_min(x.throughput_cap_kg, x.mineable_kg) + 1e-6 {
+                // `return _refit_to_feed_budget(m_payload, isru_feed_kg, feed_kg / m_payload)`
+                let Some(fpp) = py_div(x.feed_kg, m_payload) else { return Next2::HandBack("zero_div") };
+                let budget = py_min(x.throughput_cap_kg, x.mineable_kg);
+                let dry = x.return_dry_kg;
+                let sfe = structure_frac_eff;
+                let Some(per_load) = py_div(isru_feed_kg, m_payload * (1.0 + sfe) + dry) else { return Next2::HandBack("zero_div") };
+                let Some(cap) = py_div(budget - per_load * dry, fpp + per_load * (1.0 + sfe)) else { return Next2::HandBack("zero_div") };
+                if !(0.0 < cap && cap < m_payload) || x.repair_depth >= 3 {
+                    return Next2::Refuse;
+                }
+                return Next2::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+            }
+        } else if isru_feed_kg + x.feed_kg > x.throughput_cap_kg + 1e-6 {
+            return Next2::Refuse;
+        }
+    }
+    let isru_water_kg = if x.isru { isru_prop_kg * x.isru_water_per_kg_prop } else { 0.0 };
+    Next2::Continue(vec![
+        ("cargo_water_kg", x.cargo_water_kg), ("refine_wh", x.refine_wh),
+        ("containment_frac", containment_frac), ("structure_frac_eff", structure_frac_eff),
+        ("m_dry_return", m_dry_return), ("m_containment_kg", m_containment_kg),
+        ("carried_ep_kg", carried_ep_kg), ("m_tps", m_tps), ("k_ret_c", x.k_ret),
+        ("k_out_c", x.k_out), ("m_after_return", m_after_return),
+        ("m_return_prop", m_return_prop), ("m_tank_return", m_tank_return),
+        ("isru_prop_kg", isru_prop_kg), ("isru_feed_kg", isru_feed_kg),
+        ("isru_water_kg", isru_water_kg),
+    ], x.hold_water)
+}

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a, M3b and M3c1 built (master v1.93.0, v1.94.0), not wired. M3c2-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a, M3b, M3c1 and M3c2a built (master v1.93.0-v1.95.0), not wired. M3c2b-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,27 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M3c2a, master v1.95.0 (2026-12-10)
+
+`evaluator::settle2a`: the containment settle, held to the plant settle's
+first line. Findings:
+
+- **The knapsack step is the loop's own.** The loop already takes
+  `_hold_refining` and `_cargo_water_kg` through spacevalue's crate on every
+  pass (the gate proves it against Python's), so `sizing::hold_and_water`
+  is that block, lifted, and called at the payload flown.
+- **The feed-budget refit here reads the loop's `return_dry_kg` and the NEW
+  `structure_frac_eff`** (the closure reads the current value of each), and
+  returns whatever the nested call answers: a plain recursion, not a tried
+  one.
+- Measured: 26,637 frames over four configurations, 452,404 locals
+  identical, 8 refusals and 17 refits as Python's.
+- **Next, M3c2b:** the plant settle (7830-7985): the processing power,
+  liberation, refinery and ISRU plant at the payload flown, the RTG-ceiling
+  refit, `_downstream_of_hardware` twice, the settled-overshoot repair (the
+  solver, then a re-entry), and the liquid-volume cap. Its boundary is the
+  delivered-value section's first line.
 
 ### M3c1, master v1.94.0 (2026-12-10)
 
