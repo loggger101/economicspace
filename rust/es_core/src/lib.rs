@@ -20,6 +20,7 @@
 //!   * A result containing any NaN is recomputed by Python
 //!     (`Outcome::has_nan`): NaN sign and payload are not portable.
 
+mod cost;
 mod ladder;
 mod sizing;
 
@@ -490,6 +491,143 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_knapsack_defect")
         || cfg!(feature = "planted_hook_defect")
         || cfg!(feature = "planted_capped_defect")
+        || cfg!(feature = "planted_prologue_defect")
+}
+
+/// The keywords `mission_cost_prologue` reads (M2; the replay's adapter,
+/// `verify_prologue.prologue_inputs`, builds exactly these).
+const PRO_F: [&str; 25] = [
+    "m_launch", "m_outbound_prop", "m_return_prop", "refinery_kg", "isru_plant_kg",
+    "m_dry_return", "m_tank_return", "m_tank_outbound", "m_tps", "usd_per_kg_to_leo",
+    "list_price_usd", "cost_per_kg_prop", "mission_duration_yr", "processing_power_w",
+    "stay_yr", "ep_power_w", "plant_rated_per_w", "ep_rated_per_w",
+    "isru_processing_usd_per_kg", "mining_hardware_kg", "nre_recurring_overlap_fraction",
+    "contingency_fraction", "learning_curve_rate", "m_at_asteroid_strict",
+    "m_tank_outbound_strict",
+];
+const PRO_B: [&str; 13] = [
+    "isru_return", "power_is_rtg", "needs_lander", "returns_to_earth", "charge_insurance",
+    "charge_tanker_flights", "escape_direct_launch", "charge_faa_event_fee",
+    "apply_wacc_compounding", "model_repeat_manifest", "model_learning_curve",
+    "model_programme_calendar", "model_rig_calendar_cadence",
+];
+
+/// `_mission_cost_prologue` in Rust, for the replay only (M2 of
+/// RATIO_SEARCH.md; nothing in a run calls it yet).  Keywords are the values
+/// the Python reads after its own conversions; returns its 43-slot tuple, or
+/// None for a hand-back (`cost.rs` lists them).  A keyword of the wrong exact
+/// type is a hand-back too, never a conversion.
+#[pyfunction]
+#[pyo3(signature = (**kwargs))]
+fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict>>) -> PyResult<Bound<'py, PyAny>> {
+    use pyo3::exceptions::PyTypeError;
+    let kw = kwargs.ok_or_else(|| PyTypeError::new_err("mission_cost_prologue takes keywords"))?;
+    let none = || Ok(py.None().into_bound(py));
+    let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
+        kw.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("mission_cost_prologue: missing {n:?}")))
+    };
+    for (k, _) in kw.iter() {
+        let name = k.downcast_exact::<pyo3::types::PyString>()?.to_cow()?.into_owned();
+        let known = PRO_F.contains(&name.as_str()) || PRO_B.contains(&name.as_str())
+            || ["ops", "tanker_flights", "cadence_yr", "rig_trips", "nre_amortization_missions"].contains(&name.as_str());
+        if !known {
+            return Err(PyTypeError::new_err(format!("mission_cost_prologue: unknown input {name:?}")));
+        }
+    }
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
+    let ix = |v: &Bound<'py, PyAny>| -> Option<i64> {
+        let n: i64 = v.downcast_exact::<PyInt>().ok()?.extract().ok()?;
+        if n.abs() < (1i64 << 53) { Some(n) } else { None }
+    };
+    macro_rules! f { ($n:expr) => { match fx(&get($n)?) { Some(v) => v, None => return none() } } }
+    macro_rules! fo { ($n:expr) => { { let v = get($n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return none() } } } } }
+    macro_rules! b { ($n:expr) => { match bx(&get($n)?) { Some(v) => v, None => return none() } } }
+    let ops_t = get("ops")?;
+    let Ok(ops_t) = ops_t.downcast_exact::<PyTuple>() else { return none() };
+    if ops_t.len() != 22 { return none(); }
+    let mut ov = [0.0f64; 22];
+    for (i, slot) in ov.iter_mut().enumerate() {
+        match fx(&ops_t.get_item(i)?) { Some(v) => *slot = v, None => return none() }
+    }
+    let ops = cost::Ops {
+        hw_per_kg: ov[0], life_yr: ov[1], salvage: ov[2], max_trips_raw: ov[3],
+        lander_per_kg: ov[4], capsule_earth_per_kg: ov[5], berthing_per_kg: ov[6],
+        power_per_w: ov[7], rtg_per_w: ov[8], ep_drive_per_kw: ov[9], tank_per_kg: ov[10],
+        ops_per_year: ov[11], tps_per_kg: ov[12], recovery_earth: ov[13],
+        licensing_earth: ov[14], recovery_depot: ov[15], licensing_depot: ov[16],
+        liability_cost: ov[17], launch_ins_raw: ov[18], nre_total: ov[19],
+        autonomy_nre_total: ov[20], wacc_rate: ov[21],
+    };
+    let rt = get("rig_trips")?;
+    if rt.is_none() { return none(); }
+    let Ok(rt) = rt.downcast_exact::<PyTuple>() else { return none() };
+    if rt.len() != 3 { return none(); }
+    let (Some(r0), Some(r1)) = (ix(&rt.get_item(0)?), ix(&rt.get_item(1)?)) else { return none() };
+    let r2v = rt.get_item(2)?;
+    let r2 = if r2v.is_none() { None } else { match ix(&r2v) { Some(v) => Some(v), None => return none() } };
+    let Some(tanker_flights) = ix(&get("tanker_flights")?) else { return none() };
+    let Some(nre_n) = ix(&get("nre_amortization_missions")?) else { return none() };
+    let model_learning_curve = b!("model_learning_curve");
+    // the learning-curve rate is a passthrough slot only when the curve is on
+    let lc = get("learning_curve_rate")?;
+    let learning_curve_rate = if model_learning_curve { match fx(&lc) { Some(v) => v, None => return none() } } else { fx(&lc).unwrap_or(1.0) };
+    let x = cost::In {
+        ops,
+        m_launch: f!("m_launch"), m_outbound_prop: f!("m_outbound_prop"),
+        m_return_prop: f!("m_return_prop"), refinery_kg: f!("refinery_kg"),
+        isru_plant_kg: f!("isru_plant_kg"), m_dry_return: f!("m_dry_return"),
+        m_tank_return: f!("m_tank_return"), m_tank_outbound: f!("m_tank_outbound"),
+        m_tps: f!("m_tps"), m_at_asteroid_strict: fo!("m_at_asteroid_strict"),
+        m_tank_outbound_strict: fo!("m_tank_outbound_strict"),
+        usd_per_kg_to_leo: f!("usd_per_kg_to_leo"), tanker_flights,
+        list_price_usd: f!("list_price_usd"), cost_per_kg_prop: f!("cost_per_kg_prop"),
+        mission_duration_yr: f!("mission_duration_yr"),
+        processing_power_w: f!("processing_power_w"), stay_yr: f!("stay_yr"),
+        isru_return: b!("isru_return"), ep_power_w: f!("ep_power_w"),
+        power_is_rtg: b!("power_is_rtg"), cadence_yr: fo!("cadence_yr"),
+        rig_trips: (r0, r1, r2),
+        plant_rated_per_w: f!("plant_rated_per_w"), ep_rated_per_w: f!("ep_rated_per_w"),
+        needs_lander: b!("needs_lander"), returns_to_earth: b!("returns_to_earth"),
+        charge_insurance: b!("charge_insurance"),
+        charge_tanker_flights: b!("charge_tanker_flights"),
+        escape_direct_launch: b!("escape_direct_launch"),
+        charge_faa_event_fee: b!("charge_faa_event_fee"),
+        isru_processing_usd_per_kg: f!("isru_processing_usd_per_kg"),
+        mining_hardware_kg: f!("mining_hardware_kg"),
+        nre_recurring_overlap_fraction: f!("nre_recurring_overlap_fraction"),
+        contingency_fraction: f!("contingency_fraction"),
+        apply_wacc_compounding: b!("apply_wacc_compounding"),
+        model_repeat_manifest: b!("model_repeat_manifest"),
+        model_learning_curve, learning_curve_rate,
+        model_programme_calendar: b!("model_programme_calendar"),
+        nre_amortization_missions: nre_n,
+        model_rig_calendar_cadence: b!("model_rig_calendar_cadence"),
+    };
+    let Some(o) = cost::prologue(&x) else { return none() };
+    let fl = |i: usize| -> PyResult<Bound<'py, PyAny>> { Ok(o.f[i].into_pyobject(py)?.into_any()) };
+    let rig = PyTuple::new(py, [
+        o.rig_trips.0.into_pyobject(py)?.into_any(), o.rig_trips.1.into_pyobject(py)?.into_any(),
+        match o.rig_trips.2 { Some(v) => v.into_pyobject(py)?.into_any(), None => py.None().into_bound(py) },
+    ])?.into_any();
+    let rep = match o.repeat_saved {
+        Some((a, b2, c)) => PyTuple::new(py, [a, b2, c])?.into_any(),
+        None => py.None().into_bound(py),
+    };
+    let mut items: Vec<Bound<'py, PyAny>> = Vec::with_capacity(43);
+    for i in 0..43 {
+        items.push(match i {
+            2 => o.tanker_flights.into_pyobject(py)?.into_any(),
+            5 => PyBool::new(py, o.return_prop_is_ongoing).to_owned().into_any(),
+            7 => rig.clone(),
+            39 => PyBool::new(py, o.model_programme_calendar).to_owned().into_any(),
+            40 => o.nre_amortization_missions.into_pyobject(py)?.into_any(),
+            41 => PyBool::new(py, o.model_rig_calendar_cadence).to_owned().into_any(),
+            42 => rep.clone(),
+            _ => fl(i)?,
+        });
+    }
+    Ok(PyTuple::new(py, items)?.into_any())
 }
 
 #[pymodule]
@@ -500,5 +638,6 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(log_many, m)?)?;
     m.add_function(wrap_pyfunction!(exp_many, m)?)?;
     m.add_function(wrap_pyfunction!(planted_defect, m)?)?;
+    m.add_function(wrap_pyfunction!(mission_cost_prologue, m)?)?;
     Ok(())
 }

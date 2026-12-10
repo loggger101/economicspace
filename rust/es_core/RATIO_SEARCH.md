@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold. M2-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired. M3-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,38 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M2, master v1.92.0 (2026-12-09)
+
+`src/cost.rs` ports `_mission_cost_prologue` and `verify_prologue.py`
+captures, replays and fuzzes it (5.3). Decisions and findings:
+
+- **The boundary is the Python function's own conversions.** The port reads
+  the values `_mission_cost_prologue` reads after its `float()`, `.get(...,
+  default)` and truthiness (`prologue_inputs`); passthrough slots (the
+  contingency fraction, the learning rate, the stay and duration, the ops
+  constants, the three config flags and the NRE count) arrive raw and are
+  held to their exact type. M3 reads the same values from its own handles.
+- **No calc change, so no calc stamp.** 5.3 says "not wired until M3", and
+  10 asks every milestone for a calc bump; the second does not apply to a
+  milestone that changes no calc line. Master only.
+- **`**` is the C runtime's `pow` behind CPython's special cases** (a zero
+  exponent or a base of 1.0 gives 1.0); everything else CPython would raise
+  on, and an infinite exponent, hands back. The fuzz found the second: 338 of
+  194,063 cases, all WACC with an infinite duration, which no mission has.
+- **Hand-backs left for M3 to decide:** the FAA fee (not ported; off by
+  default) and a missing `rig_trips` (the evaluator always passes it).
+- Measured: 29,437 real calls identical in all 43 slots across five
+  configurations with every branch taken; 151,745 fuzzed cases identical,
+  none differing; the planted build caught on every call.
+- **M3's capture tool is built** (`capture_sections.py`, 5.4.5 steps 1-6):
+  the 25 boundaries, the live-in sets (it found that the set-up lines before
+  the first banner store locals later sections read, e.g. `leo_cap`; the
+  first derivation missed them), and per-frame snapshots, with `--check` as
+  its proof (the loop boundary's 377,300 pairs on 5 asteroids, 0 differing,
+  a planted ulp caught). Capture cost: 73.5 s for 5 benef/search asteroids,
+  so a 40-row sample is about ten minutes. The Rust `sections` feature and
+  M3a-M3f are not started.
 
 ### M1, calc 1.49.2 (2026-12-09)
 
