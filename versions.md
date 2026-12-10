@@ -395,7 +395,7 @@ Measured 2026-12-09 on this host, Stage 1-3 outputs copied out of OneDrive:
 | cislunar, return-coast boil-off reached (both prunes off), 3 rows | 123,459 frames: 6,172,950 keywords identical, 29,568 through the `exp`/`log` adjustment |
 | fuzz, 30,000 hostile calls of the evaluator | 23,451 reached the loop, every one identical; 6,549 refused before it, every one refused by Rust; 0 disagreements |
 | `planted_sec_m3a` (one ulp of `dv_ret_stored`) | CAUGHT on 2,790 of 2,790 frames |
-| `gate/gate_all.sh` | %GATE% |
+| `gate/gate_all.sh`, with the M3a steps (live 12 rows, the coast reached with prunes off, a 20,000-call fuzz, the plant) | 52 steps, 0 bad |
 
 Not done: M3b-M3f (the loop natively, the settle-up, the value and mission
 shape, the prologue and programme choice wired, the key end to end and its
