@@ -105,6 +105,10 @@ PRO="$W/cap_pro_cis.pkl $W/cap_pro_dials.pkl $W/cap_pro_mars.pkl"
 $PY rust/es_core/verify_prologue.py --replay $PRO < /dev/null 2>&1 | grep -E "^REPLAY|^PATHS|^VERDICT"; rec prologue_replay 0 ${PIPESTATUS[0]}
 $PY rust/es_core/verify_prologue.py --fuzz $PRO --n 100000 < /dev/null 2>&1 | grep -E "^FUZZ|^VERDICT"; rec prologue_fuzz 0 ${PIPESTATUS[0]}
 
+echo "== STEP M3's section capture: 3 rows, then its self-check (with its own plant)"
+$PY rust/es_core/capture_sections.py --capture "$W/cap_sections.pkl.gz" "$OUT" 3 $BEN < /dev/null 2>&1 | grep -E "^CAPTURED"; rec sections_capture 0 ${PIPESTATUS[0]}
+$PY rust/es_core/capture_sections.py --check "$W/cap_sections.pkl.gz" < /dev/null 2>&1 | grep -E "^CHECK|^PLANT|^VERDICT"; rec sections_check 0 ${PIPESTATUS[0]}
+
 echo "== STEP shadow benef/search 40"
 $PY $SH "$OUT" 40 $BEN < /dev/null 2>&1 | tail -14; rec shadow_benef 0 ${PIPESTATUS[0]}
 echo "== STEP shadow raw/search 60"

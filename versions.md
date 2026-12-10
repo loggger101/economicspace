@@ -392,7 +392,7 @@ Measured 2026-12-09 on this host:
 | replay, five captures (cislunar benef/search 25 rows and raw/search 150; reliability + WACC + learning + insurance 8; mars_surface 15; earth_surface 15) | 29,437 calls, every one identical in all 43 slots; no hand-back. Every branch ran: ISRU 2,300, RTG 11,773, lander 9,254, Earth return 7,647, insurance, WACC and learning 2,992 each, repeat manifest all |
 | fuzz, 200,000 draws | 194,063 cases: 151,745 identical, 0 differing, 0 answered where Python raised; handed back where Python raised 23,596, where it answered a NaN 18,384, on `**` with an infinite exponent 338, unexplained 0 |
 | `planted_prologue_defect` (one ulp of `capsule_base`) | CAUGHT on 15,926 of 15,926 replayed calls |
-| `gate/gate_all.sh`, with the three new steps (replay, fuzz, plant) | %GATE% |
+| `gate/gate_all.sh`, with the three new steps (replay, fuzz, plant) | 46 steps, 0 bad (prologue replay 18,918 calls identical; fuzz 97,085 cases, 0 differing, 0 unexplained; the plant caught). The section-capture step was added after that run and run alone: 2,790 frames, 136,710 pairs, 0 differing, its plant caught |
 
 **And M3's oracle, `rust/es_core/capture_sections.py`.** M3 ports
 `_evaluate_combo_at_ratio` one section at a time, each replayed against
