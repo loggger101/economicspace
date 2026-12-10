@@ -46,7 +46,13 @@ Two rules keep it the default:
    then re-prices the winner in full exactly as it always does, so every
    number in the row is still Python's. Since master v1.90.0 the answer also
    carries the winning rung's `total_cost` and `g`, which the key-only
-   search (RATIO_SEARCH.md, M0) reads instead of pricing that rung again. `_mission_cost_tail(totals_only=True)`
+   search (RATIO_SEARCH.md, M0) reads instead of pricing that rung again.
+   Since master v1.91.0 (M1) a capped rung on a hold that is not engineered
+   is sold in the ladder by spacevalue's `capped_sale_value`, not called
+   back; the winner's sale comes back with the choice so calc can seed
+   `cap_by_programme`, and every native sale goes to `sale_hook` for
+   verify.py check 8. An engineered hold or an elasticity market still
+   calls back. `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are called back. A rung whose market
    answer is not trivial (elasticity, or a capacity ceiling that binds and
@@ -326,6 +332,7 @@ asteroid, the time did not move and no collection ran.
 
 | change | gate | saving (share of Rust-mode search) | verdict |
 |---|---|---|---|
+| **M1 of RATIO_SEARCH.md (master v1.91.0, 2026-12-09)**: the ladder sells a capped rung itself on a hold that is not engineered | the shadow in four configurations, `planted_capped_defect` caught, check 8 parity with a thinned-sales plant, e2e (see versions.md, master v1.91.0) | `ladder_ab.py`: benef/search 4.29% +/- 0.03%, rerun 4.27% +/- 0.03% of search (150 rows, 54,893 ladders); raw/search 4.28% +/- 0.03%, rerun 4.36% +/- 0.03% (1,000 rows, 20,383 ladders); 0 answers differing | **kept** |
 | **M0 of RATIO_SEARCH.md (master v1.90.0, 2026-12-09)**: the search ranks candidates by key (`_cand_key`) and evaluates the winner in full once; the ladder returns the winning rung's total and gross | verify.py both modes, `gate_all.sh` with nine new steps (see versions.md, master v1.90.0); `keyonly_ab.py` compared every pair of rows, 0 differing | `keyonly_ab.py` (whole asteroids, paired, cislunar): benef/search 11.25% +/- 2.75%, rerun 10.88% +/- 2.18% (150 rows); benef N = 1 9.03% +/- 1.52%, rerun 8.50% +/- 1.46%; raw/search 3.41% +/- 0.93% (1,000 rows); Python mode, benef/search, 0.80% +/- 1.30% (40 rows): nothing | **kept** |
 | ladder: remember `learning`, `calendar` and `mining_rel` ACROSS calls (`ProgrammeLadder`'s shared memo, keyed on Python's own cache equality; `memo=False` turns it off for measuring) | audited shadow (default, and reliability + WACC + learning), 0 mismatches; `planted_memo_defect` (one ulp on memo hits) caught by the rung self-check | benef/search 2.44% +/- 0.08%, rerun 2.13% +/- 0.07%; reliability + WACC + learning 5.81% +/- 0.07%; raw/search 1.45% +/- 0.17% | **kept** |
 | `payload_mix` formatted only for the winner (calc.py: `_format_payload_mix` in `evaluate_asteroid`), not for every candidate | e2e catalogs byte-identical in all three runs, Python legs included (the default path changed too) | 103,658 discarded strings at 6.2 us: 2.7% of benef/search; 0.07% raw | **kept** |
@@ -374,6 +381,7 @@ The planted copies, which only the gate uses:
     python -m maturin build --release --features planted_memo_defect -o dist-plantmemo
     python -m maturin build --release --features planted_knapsack_defect -o dist-plantknap
     python -m maturin build --release --features planted_hook_defect -o dist-planthook
+    python -m maturin build --release --features planted_capped_defect -o dist-plantcapped
 
 The gate also runs spacevalue's own tests, so it needs `pip install pytest`, which
 no requirements file installs.
@@ -401,7 +409,8 @@ another host.
 | `verify_rust.py --capture *.pkl` | `exp` and `log` bitwise; solver replay; 300k hostile fuzz; fast-path share of the replay alone | the captures |
 | `verify_rust.py --expect-defect` | the `planted_defect` build is CAUGHT | that build installed |
 | `shadow_rust.py OUT ROWS ...` | every `_evaluate_combo_at_ratio` call, including each recursive repair, computed all-Python and all-Rust and compared recursively, bit for bit; every solver call outside it (pre-filter, combo bound) answered by both solvers and compared; the ladder in audit mode; the Rust share of each path that ran (loop, ladder, in-loop knapsack evaluations, calc's cargo calls) | a scratch output dir |
-| `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect` and `planted_knapsack_defect` builds are each CAUGHT | that build installed |
+| `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect`, `planted_knapsack_defect` and `planted_capped_defect` builds are each CAUGHT | that build installed |
+| `ladder_ab.py OUT ROWS ...` (master v1.91.0) | per-ladder paired timing of native capped sales against calling back, every answer compared | a scratch output dir |
 | `shadow_rust.py OUT ROWS ...` with spacevalue's planted `spacevalue_cargo_rs` installed | VERDICT FAIL, with mismatches (the shadow swaps calc's cargo calls per mode too) | that build installed |
 | `shadow_rust.py --set field=value ...` | the same, with a `CalcConfig` dial set for the run, to reach paths the defaults never take | |
 | `e2e_rust.py OUT ROWS WORKERS ...` | Stage 4 run Python, Rust, Python: `profitability_catalog.csv` byte-identical, in-process and through the pool; the catalog is deleted before each run and a run that writes none fails | a scratch output dir |
