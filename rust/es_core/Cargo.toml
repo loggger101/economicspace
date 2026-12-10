@@ -37,6 +37,8 @@ planted_knapsack_defect = ["spacevalue_cargo_core/planted_knapsack_defect"]
 planted_hook_defect = []
 # ...and in every capped sale the ladder makes itself (M1): one ulp of each.
 planted_capped_defect = []
+# ...and in one slot of the Rust cost prologue (M2): one ulp of `capsule_base`.
+planted_prologue_defect = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and

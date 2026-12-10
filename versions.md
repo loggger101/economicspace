@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.92.0](#master-v1920)
 - [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492)
 - [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491)
 - [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
@@ -148,7 +149,7 @@ one that does not say is not to be used.
 | 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.31.1** | v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
 | 4 | `modules/calc.py` | **1.49.2** | v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.91.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| - | `master.py` | **1.92.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -253,6 +254,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.92.0](#master-v1920) | 2026-12-09 | **the cost prologue in Rust** (M2 of `rust/es_core/RATIO_SEARCH.md`), proven on 29,437 replayed calls and 194,063 fuzzed ones and not yet wired; no stamp and no number moves |
 | [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492) | 2026-12-09 | **the Rust ladder sells a capped rung itself** (M1 of `rust/es_core/RATIO_SEARCH.md`): no default capped rung calls Python back; every row byte-identical; search about 4.3% faster in Rust mode (paired, benef and raw) |
 | [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491) | 2026-12-09 | **the search ranks candidates by key and evaluates the winner in full once** (M0 of `rust/es_core/RATIO_SEARCH.md`); `es_core`'s ladder returns the winning rung's total and gross; every row byte-identical; beneficiated search 9% to 11% faster in Rust mode (paired), raw 3% |
 | [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490) | 2026-12-08 | **spacecost `v0.23.0`, spacevalue `v0.9.0`, `prices-2026-12-02b` and catalog `data-2026-12-03`**: every published upstream release adopted; on samples Mars surface 32.4% and earth_surface up to 8.3% worse, in space parts per million to 0.1%; Gaia DR4 retypes 23,904 bodies and moves no winner |
@@ -355,6 +357,60 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.92.0
+
+**The cost prologue in Rust, proven by replay and not yet wired: M2 of [the
+ratio-search port](rust/es_core/RATIO_SEARCH.md).** `es_core`'s new
+`src/cost.rs` is `_mission_cost_prologue` line for line: the N-independent
+half of the cost cascade, whose 43-slot tuple the Rust ladder already reads.
+No run calls it yet (M3's evaluator will), so nothing in calc.py changes, no
+calc stamp moves and an `es_core` built at master v1.91.0 still loads. It
+exists now as `es_core.mission_cost_prologue(**kw)`, for the replay.
+
+`rust/es_core/verify_prologue.py` holds it to Python:
+
+- `--capture` records every real call in a Stage 4 run: the inputs the port
+  reads (`prologue_inputs`: the Python function's own `float()`, `.get()` and
+  truthiness applied to the call's own arguments; passthrough slots raw, so
+  their exact type is held) and the tuple Python returned.
+- `--replay` compares all 43 slots of every record, types included.
+- `--fuzz` perturbs captured inputs (zeros, signed zeros, negatives, 1e300,
+  NaN, infinities, every branch flag flipped, the repeat manifest's keys
+  removed) and asks Python's own function for the truth on the same inputs.
+
+Rust hands back (answers None) rather than approximate: the FAA event fee
+(off by default; not ported), a missing `rig_trips`, a `**` CPython would
+raise on or one with an infinite exponent (`py_pow` calls the C runtime's
+`pow`, which is what CPython calls, after CPython's own special cases), a
+zero divisor, and any NaN in the answer (NaN payloads are not portable).
+
+Measured 2026-12-09 on this host:
+
+| check | result |
+|---|---|
+| replay, five captures (cislunar benef/search 25 rows and raw/search 150; reliability + WACC + learning + insurance 8; mars_surface 15; earth_surface 15) | 29,437 calls, every one identical in all 43 slots; no hand-back. Every branch ran: ISRU 2,300, RTG 11,773, lander 9,254, Earth return 7,647, insurance, WACC and learning 2,992 each, repeat manifest all |
+| fuzz, 200,000 draws | 194,063 cases: 151,745 identical, 0 differing, 0 answered where Python raised; handed back where Python raised 23,596, where it answered a NaN 18,384, on `**` with an infinite exponent 338, unexplained 0 |
+| `planted_prologue_defect` (one ulp of `capsule_base`) | CAUGHT on 15,926 of 15,926 replayed calls |
+| `gate/gate_all.sh`, with the three new steps (replay, fuzz, plant) | 46 steps, 0 bad (prologue replay 18,918 calls identical; fuzz 97,085 cases, 0 differing, 0 unexplained; the plant caught). The section-capture step was added after that run and run alone: 2,790 frames, 136,710 pairs, 0 differing, its plant caught |
+
+**And M3's oracle, `rust/es_core/capture_sections.py`.** M3 ports
+`_evaluate_combo_at_ratio` one section at a time, each replayed against
+Python's own locals at its boundary (RATIO_SEARCH.md 5.4.5). The tool finds
+the 25 section banners at the function body's indentation (a moved or renamed
+one refuses the run), derives each section's live-in set from the bytecode
+(Python 3.13's two-name superinstructions included, and the locals the set-up
+lines store before the first banner), and snapshots those values with
+`sys.monitoring` LINE events on the evaluator's code object alone, one record
+per frame, nested repairs with their parent. Values are written exactly
+(`float` and `np.float64` apart). Its `--check` holds every frame's snapshot
+at the sizing-loop boundary to the keywords the loop was called with, and
+must catch a one-ulp plant in them. On 5 benef/search asteroids: 7,700 frames
+(3,091 nested), 377,300 keyword and live-in pairs, 0 differing, the plant
+caught; the capture ran 73.5 s.
+
+Not done: wiring the prologue and porting the evaluator (M3), M4. The fee is
+not ported.
 
 ## master v1.91.0 / calc v1.49.2
 

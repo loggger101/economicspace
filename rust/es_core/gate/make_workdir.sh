@@ -71,4 +71,16 @@ if [ ! -f "$W/cap_ben.pkl" ]; then
   }
   capture "$MARS" 60 "$W/cap_ben.pkl" --destination mars_surface --beneficiated --search
 fi
+# M2 (master v1.92.0): real `_mission_cost_prologue` calls for the Rust
+# prologue's replay, at cislunar (defaults, and every dial the prologue
+# branches on) and at mars_surface (the lander's rate).  A few minutes in all.
+VP="rust/es_core/verify_prologue.py"
+pcap() {
+  local pkl="$1"; shift
+  [ -f "$pkl" ] && return 0
+  python -X utf8 "$VP" --capture "$pkl" "$@" < /dev/null 2>&1 | grep -E "^CAPTURED" || { echo "refused: prologue capture $pkl"; exit 4; }
+}
+pcap "$W/cap_pro_cis.pkl" "$W/out" 25 --destination cislunar --beneficiated --search
+pcap "$W/cap_pro_dials.pkl" "$W/out" 8 --set model_reliability=True --set apply_wacc_compounding=True --set model_learning_curve=True --set charge_insurance=True --destination cislunar --beneficiated --search
+pcap "$W/cap_pro_mars.pkl" "$MARS" 15 --destination mars_surface --beneficiated --search
 ls -la "$W" "$W/out"
