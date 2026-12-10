@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3c built (master v1.93.0-v1.95.0), not wired. M3d-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0). M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,33 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M3f, master v1.97.0 / calc v1.49.4 (2026-12-10)
+
+- **M3f-a, the frame end to end** (`src/frame.rs`): M3a through M3e chained
+  from the handles, every repair a native recursion (a tried repair, the
+  relax pair's first maximum by `selection_key`, the settle-up's). Held to
+  every live frame by `verify_sections.py --m3f` (the audited shadow of
+  ## 8.2: losers and nested frames included), on eleven configurations.
+- **M3f-b, wired** (calc 1.49.4): `evaluate_combo` evaluates its key-only
+  candidates through an `es_core.M3fHandle`; counters `frame_rust` /
+  `frame_python`; the stale-build guard reads `M3F_EVENTS` and
+  `M3fHandle`; check 8's hook (## 8.3, the M3 row) is `_ES_FRAME_HOOK`, fed
+  each candidate's events (every frame's answer; every ladder's ceiling,
+  rungs and capped sales), with a parity plant (`halfsolves`).
+- **Finding: the first wiring was slower on raw ore** (-9.8% of search on
+  1,000 raw rows, +34% on benef). A py-spy native profile put about 85% of
+  `m3f_key` in marshalling (dict reads, exact-type checks, re-reading the
+  cargo table and phase lists on every frame) and about 15% in the model.
+  The handles are now parsed once per combo (`M3fHandle`) and built once
+  per body in Python; the same samples then measured +25.4% raw and +69.6%
+  benef.
+- **The body-budget resize became a native recursion** after a profile of
+  the wired build showed its hand-backs (1.1% of benef candidates on 120
+  rows, all `body_resize`) taking a third of the search time. Remaining
+  hand-backs: `price_engineered_hold=False` `engineered` 1,898 of 11,531
+  frames; elasticity all. Next: M4 (the ratio loop, one crossing per
+  combo), then the engineered hold's capped rungs.
 
 ### M3e, master v1.96.0 / calc v1.49.3 (2026-12-10)
 

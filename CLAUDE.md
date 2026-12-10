@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.3`, master `1.96.0` (checked by `verify_docs.py` check 2; the master
+calc `1.49.4`, master `1.97.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -455,6 +455,11 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   (`_programme_ladder_cached`'s, built before the body-resource budget
   drops rungs); calc passes it to Rust (`fleet_ladder`, calc 1.49.3) rather
   than letting Rust derive it from the rungs it was given.
+- **A search candidate Rust evaluates whole runs none of calc's Python**
+  (calc 1.49.4, `es_core.M3fHandle`): a harness wrapping
+  `_evaluate_combo_at_ratio` or anything under it sees only hand-backs.
+  check 8 reads `_ES_FRAME_HOOK`; `calc._NATIVE_FRAME = False` or
+  `ECONOMICSPACE_RUST=0` restores the Python path.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.

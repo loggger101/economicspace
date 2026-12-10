@@ -1349,6 +1349,8 @@ fn m3e_programme<'py>(py: Python<'py>, pro_kw: Bound<'py, PyDict>, d: Bound<'py,
     Ok(match ladder::key_native(&x, &pro, None) {
         ladder::KeyNext::Refuse => PyTuple::new(py, [s("refuse")?])?.into_any(),
         ladder::KeyNext::HandBack(why) => back(why)?,
+        // M3e's replay stops at the resize; M3f recurses on it
+        ladder::KeyNext::Resize(_) => back("body_resize")?,
         ladder::KeyNext::Key(total, gross, n, fl, w, priced) => {
             let k = PyDict::new(py);
             k.set_item("profit_usd", gross - total)?;
@@ -1433,6 +1435,8 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<frame::M3fHandle>()?;
     // the kinds of `m3f_key`'s check 8 events; calc refuses a build without them
     m.add("M3F_EVENTS", ("solve", "ladder"))?;
+    // calc's `_LOAD_RESIZE_TRIES`, which the native body-budget resize repeats
+    m.add("LOAD_RESIZE_TRIES", frame::LOAD_RESIZE_TRIES)?;
     m.add_function(wrap_pyfunction!(helper_learning_curve, m)?)?;
     m.add_function(wrap_pyfunction!(helper_calendar, m)?)?;
     m.add_function(wrap_pyfunction!(helper_mining_reliability, m)?)?;

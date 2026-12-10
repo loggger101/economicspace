@@ -92,6 +92,9 @@ pub(crate) struct Tally {
 /// stop at `_repair_depth >= 3`); a frame past it hands back.
 const MAX_FRAMES: u64 = 256;
 
+/// calc's `_LOAD_RESIZE_TRIES`: how many smaller loads the resize tries.
+pub(crate) const LOAD_RESIZE_TRIES: usize = 4;
+
 fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
     match k {
         None => (f64::NEG_INFINITY, f64::NEG_INFINITY),
@@ -584,10 +587,67 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     };
     let mut lt = ladder::LadderTrace::default();
     let kn = ladder::key_native(&x, &pro, t.trace.as_ref().map(|_| &mut lt));
-    if let Some(tr) = t.trace.as_mut() {
+    if let (Some(tr), ladder::KeyNext::Key(..)) = (t.trace.as_mut(), &kn) {
+        // Python prices the ceiling and runs the ladder only on this path
         tr.push(Ev::Ladder(lt));
     }
     match kn {
+        ladder::KeyNext::Resize(over) => {
+            // calc 1.49.4: `_refit_to_feed_budget(m_payload, isru_feed_kg,
+            // target_ratio if beneficiate else 1.0, body_kg / n * (1.0 - 1e-9),
+            // False)` for a spread of the rungs the body cannot feed, then
+            // `max([_solved_again(payload_cap_kg, _repair_depth, _relax, False)]
+            // + loads, key=selection_key)`: the loads are evaluated first, and
+            // the first maximum wins
+            let Some(body_kg) = p.body_kg else { return Ok(Err("body_mass")) };
+            let damped = a.damped_steps + ran.damped_here as i64;
+            let fpp = if beneficiate { target_ratio } else { 1.0 };
+            let (fuel, sfe, dry) = (v2("isru_feed_kg"), v2("structure_frac_eff"), ran.return_dry_kg);
+            let step = std::cmp::max(1, over.len() / LOAD_RESIZE_TRIES);
+            let mut cands: Vec<Option<Key>> = Vec::with_capacity(1 + over.len());
+            let mut loads: Vec<Option<Key>> = Vec::new();
+            for &n in over.iter().step_by(step) {
+                let budget = body_kg / n as f64 * (1.0 - 1e-9);
+                let den1 = m_payload * (1.0 + sfe) + dry;
+                if den1 == 0.0 {
+                    return Ok(Err("zero_div"));
+                }
+                let per_load = fuel / den1;
+                let den2 = fpp + per_load * (1.0 + sfe);
+                if den2 == 0.0 {
+                    return Ok(Err("zero_div"));
+                }
+                let cap = (budget - per_load * dry) / den2;
+                let k = if !(0.0 < cap && cap < m_payload) || a.repair_depth >= 3 {
+                    None
+                } else {
+                    match recurse(Args { cap: Some(cap), depth: a.repair_depth + 1, damped, relax: None, resize: false }, t)? {
+                        Ok(k) => k,
+                        Err(why) => return Ok(Err(why)),
+                    }
+                };
+                loads.push(k);
+            }
+            let again = match recurse(Args { cap: a.payload_cap, depth: a.repair_depth, damped, relax: a.relax, resize: false }, t)? {
+                Ok(k) => k,
+                Err(why) => return Ok(Err(why)),
+            };
+            cands.push(again);
+            cands.extend(loads);
+            let mut best: Option<Key> = None;
+            let mut best_k = (0.0f64, 0.0f64);
+            for (i, k) in cands.into_iter().enumerate() {
+                let kk = selection_key(&k, on_profit);
+                if kk.0.is_nan() || kk.1.is_nan() {
+                    return Ok(Err("nan"));
+                }
+                if i == 0 || (if kk.0 != best_k.0 { kk.0 > best_k.0 } else { kk.1 > best_k.1 }) {
+                    best = k;
+                    best_k = kk;
+                }
+            }
+            Ok(Ok(best))
+        }
         ladder::KeyNext::Refuse => Ok(Ok(None)),
         ladder::KeyNext::HandBack(why) => Ok(Err(why)),
         ladder::KeyNext::Key(total, gross, _n, _f, _w, _priced) => Ok(Ok(Some(Key {

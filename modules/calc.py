@@ -4953,6 +4953,12 @@ _ES_LADDER_INPUTS = (
 )
 
 
+# Smaller loads a body too small for its programme ladder is tried at; see
+# `model_body_resource_budget`.  The ladder is geometric, so a few span it.
+# The native candidate repeats it (`es_core.LOAD_RESIZE_TRIES`, checked at
+# import below).
+_LOAD_RESIZE_TRIES = 4
+
 # calc 1.49.4: what `es_core.m3f_key` reports to verify.py check 8 (its
 # `trace` events); a build without them predates the native candidate.
 _ES_FRAME_EVENTS = ("solve", "ladder")
@@ -4998,7 +5004,8 @@ def _load_rust():
             or tuple(getattr(es_core.ProgrammeLadder, "INPUT_NAMES", ()))
             != _ES_LADDER_INPUTS
             or tuple(getattr(es_core, "M3F_EVENTS", ())) != _ES_FRAME_EVENTS
-            or not hasattr(es_core, "M3fHandle")):
+            or not hasattr(es_core, "M3fHandle")
+            or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -6857,11 +6864,6 @@ def _report_rust_counters(totals: Tuple[int, ...]) -> None:
             "Python; the es_core build does not reproduce this calc.py. "
             "Re-run the gate (rust/es_core/README.md) or set "
             "ECONOMICSPACE_RUST=0." % c["ladder_selfcheck_mismatch"])
-
-
-# Smaller loads a body too small for its programme ladder is tried at; see
-# `model_body_resource_budget`.  The ladder is geometric, so a few span it.
-_LOAD_RESIZE_TRIES = 4
 
 
 def _damp_blend(base: Tuple[float, ...], target: Tuple[float, ...],

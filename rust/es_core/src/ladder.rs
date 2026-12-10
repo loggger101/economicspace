@@ -1276,7 +1276,10 @@ pub(crate) enum KeyNext {
     Key(f64, f64, i64, i64, i64, i64),
     /// `if not programmes: return None`
     Refuse,
-    /// the body-budget resize (a recursion) or anything only Python answers
+    /// the body-budget resize (calc 1.49.4, a recursion the caller makes):
+    /// the rungs the body cannot feed at this load, sorted, unique
+    Resize(Vec<i64>),
+    /// anything only Python answers
     HandBack(&'static str),
 }
 
@@ -1317,7 +1320,11 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
         let Some(m) = py_div(body_kg, x.feed_kg + x.isru_feed_kg) else { return KeyNext::HandBack("zero_div") };
         max_n = m;
         if x.resize_load && programmes.iter().any(|p| (p.0 as f64) > max_n) {
-            return KeyNext::HandBack("body_resize");
+            // `over = sorted({p[0] for p in programmes if p[0] > max_n})`
+            let mut over: Vec<i64> = programmes.iter().map(|p| p.0).filter(|&n| (n as f64) > max_n).collect();
+            over.sort_unstable();
+            over.dedup();
+            return KeyNext::Resize(over);
         }
         programmes.retain(|p| p.0 == 1 || (p.0 as f64) <= max_n);
         if programmes.is_empty() {
