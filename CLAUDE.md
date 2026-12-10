@@ -449,6 +449,8 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   only the winner in full. A chooser that reads another field of a candidate
   must add it to `_CAND_KEY_FIELDS` and the key, or it reads a default off
   every key; `_check_winner` sees winners only.
+- **`sum()` over floats is compensated** (CPython 3.12+, Neumaier); a Rust
+  port of a Python `sum` uses `evaluator::py_sum`, never a plain loop.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.

@@ -410,9 +410,33 @@ computed (fourteen):
 | `planted_sec_m3c2b` (one ulp of the settled launch mass) | CAUGHT on 299 of 299 settled frames |
 | `gate/gate_all.sh` | %GATE% |
 
-Not done: M3d (the delivered value and the mission shape), M3e (the
-prologue and programme choice wired), M3f (the key end to end and its
-wiring), M4.
+**M3d, the delivered value and the mission shape** (`evaluator::shape`,
+`m3c2a_settle(..., through_plant=True, through_shape=True)`): the knapsack on
+the hold flown (spacevalue's crate), the cargo-volume refit, the stay, the
+mission duration and its limit, the campaign cadence, the rig's trips
+(`int(life // stay)` as CPython's float floor division computes it), the
+market mode, the surplus fraction, the sale terms and the reliability
+constants. `verify_sections.py --m3d` holds every local the cost prologue
+reads, the mix, the sale terms and the rig trips included:
+
+| check | result |
+|---|---|
+| cislunar benef/search, 8 rows | 1,945 frames reached the cost prologue, all 50,570 locals identical |
+| cislunar raw/search, 300 rows | 6,053 frames, 157,378 locals identical |
+| reliability + WACC + learning, 8 rows | 2,994 frames, 77,844 locals identical |
+| earth_surface benef/search, 5 rows | 1,939 frames, 50,414 locals identical |
+| both prunes off, 4 rows | 1,239 frames, 32,214 locals identical |
+| `planted_sec_m3d` (one ulp of the mission duration) | CAUGHT on 299 of 299 frames |
+
+**What M3d found: Python's `sum()` over floats is not plain addition.** Since
+CPython 3.12 the built-in `sum` adds floats with Neumaier's compensated
+summation and adds the compensation once at the end. The hold's volume and
+the raw cargo's sale terms differed by one ulp until `py_sum` ported it.
+Not exercised by any sample: the mission-duration refusal and the
+cargo-volume refit.
+
+Not done: M3e (the prologue and the programme choice wired), M3f (the key
+end to end and its wiring), M4.
 
 ## master v1.94.0
 
