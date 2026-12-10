@@ -395,7 +395,18 @@ verify.py check 8 counts key-only solves; `gate_all.sh` gains nine steps.
 Measured 2026-12-09 on this host, cislunar, Stage 1-3 outputs (catalog
 `data-2026-12-03`, `prices-2026-12-02b`) copied out of OneDrive:
 
-%TABLE%
+| check | result |
+|---|---|
+| `verify.py check` against the pre-M0 baseline, `ECONOMICSPACE_RUST=0` | ALL CHECKS PASSED: check 1 MATCH on all four cells; check 8 counted every in-combo solve key-only (benef+search 168,701 of 168,701) |
+| the same, Rust mode (the variable unset) | ALL CHECKS PASSED, the same hashes; check 8's counts equal Python mode's (benef+search 2,848,677 rungs) |
+| `gate/gate_all.sh`, 40 steps | 37 as required on the first run: every plant caught, every e2e catalog byte-identical, check 8 parity on every count. The three others re-run alone, same builds installed: `sv_pytest` and `plant_sv_test_share` failed because `pytest` was not installed (nothing installs it), and pass with it (6 tests; the test-share plant caught 3 of 3); `plant_keyonly_audit` crashed because the plant also trips the winner self-check and, in Rust mode, the ladder's self-check, which end the run first, and passes once it counts the self-check and runs in Python mode (5,345 of 5,345 keys caught) |
+| `keyonly_e2e.py`: off, on, off | byte-identical: benef/search 150 rows (`cb6d064c25b7a4fc`), raw/search 400 (`8172b9719df2cd08`), Python mode benef/search 40 (`6f91891208eb99dc`) |
+| shadow, benef/search 40, raw/search 60, reliability + WACC + learning 12 | 193,799, 23,655 and 65,045 calls, 0 mismatches; 193,317 of the first are key-only |
+| totals audit: every key's total and gross against its programme priced in full | 10,729 keys (Rust mode) and 5,345 (Python mode), 0 differing |
+| plant: winning key one ulp off | the self-check raised on 3 of 3 asteroids with a winner |
+| plant: every concentrating key a thousand times dearer | 20 of 40 rows move to an unplanted raw winner with the self-check silent on every one: why e2e and the shadow stay in the gate |
+| type census | four `float`, `settle_repairs` and `sizing_damped` `int`, `_target_ratio` `float`, `_beneficiate` `bool`; no numpy scalar |
+| `keyonly_ab.py`, every pair of rows compared, 0 differing | benef/search 11.25% +/- 2.75%, rerun 10.88% +/- 2.18% of search; benef N = 1 9.03% +/- 1.52%, rerun 8.50% +/- 1.46% (150 rows); raw/search 3.41% +/- 0.93% (1,000 rows); Python mode 0.80% +/- 1.30% (40 rows) |
 
 Not done: M1-M4. Not measured: any destination but cislunar.
 

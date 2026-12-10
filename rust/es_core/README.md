@@ -375,6 +375,9 @@ The planted copies, which only the gate uses:
     python -m maturin build --release --features planted_knapsack_defect -o dist-plantknap
     python -m maturin build --release --features planted_hook_defect -o dist-planthook
 
+The gate also runs spacevalue's own tests, so it needs `pip install pytest`, which
+no requirements file installs.
+
 es_core links spacevalue's `cargo_core` by git at the tag `requirements.txt`
 pins spacevalue to (`Cargo.toml`; `Cargo.lock` holds its commit). Rust mode
 also needs spacevalue's Python extension; both install with
