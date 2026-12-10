@@ -35,6 +35,8 @@ planted_knapsack_defect = ["spacevalue_cargo_core/planted_knapsack_defect"]
 # ...and in the ladder's check 8 hook: about half the rungs Rust prices alone
 # never reach verify.py (no number moves; only check 8's audit is blinded).
 planted_hook_defect = []
+# ...and in every capped sale the ladder makes itself (M1): one ulp of each.
+planted_capped_defect = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and

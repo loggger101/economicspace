@@ -60,14 +60,14 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect; do
+for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
 cd "$SV/rust/cargo_py"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/spacevalue_cargo"
 python -m maturin build --release -o "$B/svgood" < /dev/null 2>&1 | tail -1
 python -m maturin build --release --features planted_knapsack_defect -o "$B/svplant" < /dev/null 2>&1 | tail -1
-n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 9 ]; rec build_9_wheels 0 $?
+n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 10 ]; rec build_10_wheels 0 $?
 cd "$REPO"
 inst_es good; inst_sv svgood
 python -c "import es_core, spacevalue_cargo_rs; print('installed good:', es_core.planted_defect(), spacevalue_cargo_rs.planted_defect())" < /dev/null
@@ -92,6 +92,8 @@ $PY "$C8" parity "$C8REF" < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec chec
 echo "== STEP plant: check 8 hook dropped, then thinned"
 $PY "$C8" parity "$C8REF" --plant nohook < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_check8_nohook 1 ${PIPESTATUS[0]}
 $PY "$C8" parity "$C8REF" --plant half < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_check8_half 1 ${PIPESTATUS[0]}
+echo "== STEP plant: check 8 sale hook thinned (calc 1.49.2: capped sales made in Rust)"
+$PY "$C8" parity "$C8REF" --plant halfsales < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_check8_halfsales 1 ${PIPESTATUS[0]}
 echo "== STEP control: the good build passes with only the ladder swapped (the planted build's leg)"
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec check8_parity_ladder_only 0 ${PIPESTATUS[0]}
 
@@ -104,6 +106,8 @@ echo "== STEP shadow raw/search 60"
 $PY $SH "$OUT" 60 $RAW < /dev/null 2>&1 | tail -14; rec shadow_raw 0 ${PIPESTATUS[0]}
 echo "== STEP shadow rel+wacc+learning 12"
 $PY $SH --set model_reliability=True --set apply_wacc_compounding=True --set model_learning_curve=True "$OUT" 12 $BEN < /dev/null 2>&1 | tail -14; rec shadow_dials 0 ${PIPESTATUS[0]}
+echo "== STEP shadow engineered hold 12 (calc 1.49.2: its capped rungs still call back)"
+$PY $SH --set price_engineered_hold=False "$OUT" 12 $BEN < /dev/null 2>&1 | tail -14; rec shadow_engineered 0 ${PIPESTATUS[0]}
 echo "== STEP shadow refuses --set on a CLI-owned field"
 $PY $SH --set use_beneficiation=False "$OUT" 5 $BEN < /dev/null 2>&1 | tail -1; rec shadow_set_refused 1 ${PIPESTATUS[0]}
 
@@ -120,7 +124,7 @@ inst_es planted_defect
 ECONOMICSPACE_RUST=1 python -c "import sys; sys.path.insert(0,'.'); import modules.calc" < /dev/null 2>&1 | tail -1; rec guard_planted_es 1 ${PIPESTATUS[0]}
 $PY rust/es_core/verify_rust.py --expect-defect --capture "$W/cap_ben.pkl" "$W/cap_raw.pkl" < /dev/null 2>&1 | tail -3; rec plant_solver_replay 0 ${PIPESTATUS[0]}
 $PY $SH --expect-defect "$OUT" 40 $BEN < /dev/null 2>&1 | grep -E "^SHADOW|^OUTSIDE|^PLANT"; rec plant_solver_shadow 0 ${PIPESTATUS[0]}
-for f in planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect; do
+for f in planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_capped_defect; do
   echo "== STEP plant: $f"
   inst_es $f
   $PY $SH --expect-defect "$OUT" 40 $BEN < /dev/null 2>&1 | grep -E "^SHADOW|^OUTSIDE|^PLANT"; rec "plant_$f" 0 ${PIPESTATUS[0]}

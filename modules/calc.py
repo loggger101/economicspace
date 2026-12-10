@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.1"
+    pipeline_version: str = "1.49.2"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -4933,6 +4933,12 @@ _ES_STATE_NAMES = (
     "carried_ep_kg", "return_dry_kg", "hardware_est_kg", "cascade",
     "trial_payload", "r_ret", "hold_water", "ep_ret_share",
 )
+# calc 1.49.2: what `es_core.ProgrammeLadder.run` hands back on DONE, in
+# order.  calc 1.49.1 and 1.49.2 each lengthened it (the winner's total and
+# gross; its native sale) without touching the loop's state, so the loop's
+# names alone would pass a build that answers the old tuple.
+_ES_LADDER_ANSWER = ("best_n", "best_f", "best_w", "priced_count",
+                     "total_cost", "g", "native_sale")
 
 
 def _load_rust():
@@ -4969,7 +4975,9 @@ def _load_rust():
         raise RuntimeError(
             "spacevalue_cargo_rs was built with planted_knapsack_defect; "
             "rebuild it without the feature")
-    if tuple(getattr(es_core.SizingLoop, "STATE_NAMES", ())) != _ES_STATE_NAMES:
+    if (tuple(getattr(es_core.SizingLoop, "STATE_NAMES", ())) != _ES_STATE_NAMES
+            or tuple(getattr(es_core.ProgrammeLadder, "ANSWER_NAMES", ()))
+            != _ES_LADDER_ANSWER):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -6741,6 +6749,11 @@ _ES_LADDER = _ES_CORE.ProgrammeLadder() if _ES_CORE is not None else None
 # `_price_programme` (the rungs check 8's `_mission_cost_tail` wrapper cannot
 # see).  None, the default, collects nothing.
 _ES_LADDER_HOOK = None
+# calc 1.49.2: the same for the capped sales the Rust ladder makes itself
+# (`ladder.rs`, M1 of RATIO_SEARCH.md), which reach neither
+# `_capped_sale_value` nor `optimal_payload_mix`, so verify.py check 8 would
+# not see them.  None outside check 8.
+_ES_SALE_HOOK = None
 
 
 # What each Rust object answered and what it handed back to Python, in this
@@ -8543,6 +8556,14 @@ def _evaluate_combo_at_ratio(
             price=lambda n, f, w: _price_programme(n, f, w, full=False),
             refine=lambda f: _fleet_refinement_cached(f, fleet_ladder),
             rung_hook=_ES_LADDER_HOOK,
+            # calc 1.49.2: what a capped rung's sale reads, so a hold that is
+            # not engineered (`price_engineered_hold`, the default) is sold in
+            # Rust by spacevalue's own `capped_sale_value` rather than by
+            # calling `_price_programme` back.  An engineered hold still is.
+            sale_terms=sale_terms, surplus_frac=surplus_frac,
+            engineered=bool(beneficiate and payload_mix
+                            and not config.price_engineered_hold),
+            sale_hook=_ES_SALE_HOOK,
         )
     if _rl is not None and _rl[0] not in (0, 2):
         # a stale or mismatched build: never read an unknown answer
@@ -8550,6 +8571,21 @@ def _evaluate_combo_at_ratio(
     if _rl is not None and _rl[0] == 2:
         best_n, best_f, best_w, priced_count = _rl[1][:4]
         best_priced = (None,)       # re-priced in full below, as always
+        # calc 1.49.2: a winning rung the Rust ladder SOLD itself (a capped
+        # sale, M1) was never seen by `cap_by_programme`, which Python's own
+        # ladder fills as it sells; the re-price below would sell it again.
+        # So its entry goes in as `_price_programme` builds one from
+        # `_capped_sale_value`'s answer, and the re-price reads it as it
+        # would have after a Python ladder.
+        if _rl[1][6] is not None:
+            cvalue, cunsold, csurplus = _rl[1][6]
+            cap_by_programme[(best_n, best_f)] = (
+                cvalue,
+                cvalue / gross_base if gross_base > 0 else 1.0,
+                cunsold,
+                cvalue / m_payload if m_payload > 0 else 0.0,
+                csurplus,
+            )
     else:
         best_n, best_f, best_w = programmes[0]
         best_priced  = _price_programme(best_n, best_f, best_w,

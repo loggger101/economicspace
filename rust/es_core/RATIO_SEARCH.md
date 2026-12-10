@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0). M1-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold. M2-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,29 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M1, calc 1.49.2 (2026-12-09)
+
+Built as 5.2 says for the default hold: `ProgrammeLadder.run` takes
+`sale_terms`, `surplus_frac`, `engineered` and `sale_hook`, and a capped rung
+on a hold that is not engineered is sold in `ladder.rs` by
+`spacevalue_cargo_core::capped_sale_value` (`Cap::Native`, with Python's memo
+semantics). **Not done, and why:** 5.2.1 step 6, the engineered hold
+(`price_engineered_hold=False`, off by default), still calls back; its
+knapsack with caps is a second port that no default run reaches.
+
+What the gate found that this file did not foresee:
+
+- **The winner's sale must reach Python's memo.** Python's ladder fills
+  `cap_by_programme` as it sells, so the winner's full re-price reads the
+  memo. A natively sold winner was sold a second time there, which check 8
+  counted (raw/search: 6,197 sales against Python mode's 6,196). The ladder
+  now returns the winner's `(value, unsold, surplus)`, and calc seeds the memo
+  entry exactly as `_price_programme` builds one. Parity then matched.
+- **What M1 saves (5.2.6), `ladder_ab.py` (per ladder, paired, cislunar):**
+  benef/search 4.29% +/- 0.03% and 4.27% +/- 0.03% of search; raw/search
+  4.28% +/- 0.03% and 4.36% +/- 0.03%. The sampler had said ~4%. Every
+  answer compared, 0 differing.
 
 ### M0, calc 1.49.1 (2026-12-09)
 

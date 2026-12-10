@@ -25,12 +25,21 @@
 //! `cap_by_programme`'s memo semantics are kept: a rung priced twice skips the
 //! bound the second time, exactly as Python's cached entry does.
 //!
+//! calc 1.49.2 (M1 of RATIO_SEARCH.md): a capped rung on a hold that is not
+//! engineered (the default, `price_engineered_hold`) is sold HERE, by
+//! spacevalue's own `capped_sale_value` over the same `sale_terms`, instead of
+//! calling Python's `_price_programme` back.  An engineered hold, an
+//! elasticity market, a NaN price, a non-exact input or a NaN answer still
+//! calls back.  Every native sale's value goes to `sale_hook` (verify.py
+//! check 8 audits every capped sale against the rung ceiling).
+//!
 //! Anything uncertain returns FALLBACK and the Python ladder runs: a non-exact
 //! type, a zero divisor, a NaN key (tuple comparison of NaN depends on object
 //! identity in CPython), a self-check mismatch, a Python local that would be
 //! unbound.
 
 use crate::{py_div, py_max, py_min};
+use spacevalue_cargo_core as core;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
@@ -73,6 +82,17 @@ fn memo_bits(v: &Bound<'_, PyAny>) -> Option<u64> {
     Some(f.to_bits())
 }
 
+/// The plant for native capped sales: one ulp in every value (gate only).
+#[inline(always)]
+fn planted_capped(v: f64) -> f64 {
+    #[cfg(feature = "planted_capped_defect")]
+    {
+        return f64::from_bits(v.to_bits() ^ 1);
+    }
+    #[allow(unreachable_code)]
+    v
+}
+
 #[inline(always)]
 fn planted_hit(v: f64) -> f64 {
     #[cfg(feature = "planted_memo_defect")]
@@ -82,6 +102,13 @@ fn planted_hit(v: f64) -> f64 {
     #[allow(unreachable_code)]
     v
 }
+
+/// What a DONE answer carries, in order.  calc.py reads by the same tuple and
+/// checks it at import (`_ES_LADDER_ANSWER`), as it checks the loop's
+/// `STATE_NAMES`: a build whose answer differs was built from another calc.py.
+pub const ANSWER_NAMES: [&str; 7] = [
+    "best_n", "best_f", "best_w", "priced_count", "total_cost", "g", "native_sale",
+];
 
 pub const KIND_FALLBACK: u8 = 0;
 pub const KIND_DONE: u8 = 2;
@@ -226,6 +253,10 @@ struct Cbs<'a, 'py> {
     /// verify.py check 8 already sees), in pricing order.  Handed to the hook
     /// only when the ladder succeeds; a fallback reruns every rung in Python.
     rungs: Option<Vec<f64>>,
+    /// `sale_hook` given: the value of every capped sale this ladder made
+    /// itself (before reliability), in pricing order, for check 8's audit of
+    /// capped sales; Python's own sales reach check 8 through its wrappers.
+    sales: Option<Vec<f64>>,
 }
 
 impl Cbs<'_, '_> {
@@ -510,6 +541,11 @@ struct In {
     audit: bool,
     market_pool: Vec<(f64, f64)>,
     programmes: Vec<(i64, i64, Option<i64>)>,
+    /// M1: `sale_terms` (kg, price, annual market kg, market key) and the
+    /// clamped surplus fraction, when a capped rung may be sold natively:
+    /// given, exact, no NaN price, and the hold not engineered.  None: call
+    /// back for every capped rung, as before.
+    native_sale: Option<(Vec<(f64, f64, f64, String)>, f64)>,
 }
 
 enum Cap {
@@ -517,18 +553,24 @@ enum Cap {
     Plain,
     /// Python priced it (and holds the entry in its own memo)
     Py,
+    /// sold here (M1): `capped_sale_value`'s (value, unsold kg, surplus kg),
+    /// the value pre-reliability
+    Native(f64, f64, f64),
 }
 
 struct Rung {
     total: f64,
     g: f64,
+    /// M1: the capped sale this rung was priced with when it was made here
+    sale: Option<(f64, f64, f64)>,
 }
 
 /// One rung, as `_price_programme(n, f, w, full=False, incumbent)`; `None`
 /// is the rung bound's skip.  `Err`/`Ok(None)` at the outer level is fallback.
 fn price_rung(
-    x: &In, p: &Pro, n: i64, fleet: i64, w: Option<i64>, incumbent: Option<(f64, f64)>,
-    cb: &mut Cbs, caps: &mut HashMap<(i64, i64), Cap>, stats: &mut [u64; 6],
+    x: &In, terms: Option<&[core::SaleTerm<'_>]>, p: &Pro, n: i64, fleet: i64, w: Option<i64>,
+    incumbent: Option<(f64, f64)>,
+    cb: &mut Cbs, caps: &mut HashMap<(i64, i64), Cap>, stats: &mut [u64; 7],
 ) -> Step<Option<Rung>> {
     let total = tryc!(tail_total(p, n, w, fleet, cb));
     let mut ps = 1.0f64;
@@ -543,19 +585,24 @@ fn price_rung(
             stats[5] += 1;
             return Ok(None);
         }
-        return Ok(Some(Some(Rung { total, g })));
+        return Ok(Some(Some(Rung { total, g, sale: None })));
     }
     let mut g = x.gross_base;
+    let mut native_sale: Option<(f64, f64, f64)> = None;
     if x.capacity_applies {
         match caps.get(&(n, fleet)) {
             Some(Cap::Plain) => {}
+            Some(Cap::Native(v, u, sk)) => {
+                g = *v;
+                native_sale = Some((*v, *u, *sk));
+            }
             Some(Cap::Py) => {
                 let (tc, gp) = tryc!(cb.price(n, fleet, w));
                 if tc.to_bits() != total.to_bits() {
                     stats[5] += 1;
                     return Ok(None);
                 }
-                return Ok(Some(Some(Rung { total, g: gp })));
+                return Ok(Some(Some(Rung { total, g: gp, sale: None })));
             }
             None => {
                 let window = if x.model_market_wave_clock {
@@ -600,14 +647,34 @@ fn price_rung(
                             return Ok(Some(None));
                         }
                     }
-                    stats[2] += 1;
-                    let (tc, gp) = tryc!(cb.price(n, fleet, w));
-                    if tc.to_bits() != total.to_bits() {
-                        stats[5] += 1;
-                        return Ok(None);
+                    // M1: sold here, as `_capped_sale_value(sale_terms, window,
+                    // surplus_frac)` would sell it, when that is the branch
+                    // Python takes and every input is exact.
+                    let native = match (terms, &x.native_sale) {
+                        (Some(t), Some((_, surplus))) => {
+                            let (v, u, sk) = core::capped_sale_value(t, window, *surplus);
+                            if v.is_nan() || u.is_nan() || sk.is_nan() { None } else { Some((planted_capped(v), u, sk)) }
+                        }
+                        _ => None,
+                    };
+                    if let Some((v, u, sk)) = native {
+                        stats[6] += 1;
+                        if let Some(s) = cb.sales.as_mut() {
+                            s.push(v);
+                        }
+                        caps.insert((n, fleet), Cap::Native(v, u, sk));
+                        native_sale = Some((v, u, sk));
+                        g = v;
+                    } else {
+                        stats[2] += 1;
+                        let (tc, gp) = tryc!(cb.price(n, fleet, w));
+                        if tc.to_bits() != total.to_bits() {
+                            stats[5] += 1;
+                            return Ok(None);
+                        }
+                        caps.insert((n, fleet), Cap::Py);
+                        return Ok(Some(Some(Rung { total, g: gp, sale: None })));
                     }
-                    caps.insert((n, fleet), Cap::Py);
-                    return Ok(Some(Some(Rung { total, g: gp })));
                 }
             }
         }
@@ -624,7 +691,7 @@ fn price_rung(
     } else {
         cb.rust_only(total);
     }
-    Ok(Some(Some(Rung { total, g })))
+    Ok(Some(Some(Rung { total, g, sale: native_sale })))
 }
 
 /// `ProgrammeLadder.run`'s keywords: the required ones, then the optional
@@ -637,7 +704,8 @@ const RUN_REQUIRED: [&str; 24] = [
     "n_floor", "market_pool", "calendar", "learning", "mining_rel", "price",
     "refine",
 ];
-const RUN_OPTIONAL: [&str; 3] = ["rel_alpha", "p_mature", "rung_hook"];
+const RUN_OPTIONAL: [&str; 7] = ["rel_alpha", "p_mature", "rung_hook",
+                                 "sale_terms", "surplus_frac", "engineered", "sale_hook"];
 
 /// A keyword's slot in `Got` (generated from the two tables above, which stay
 /// the authority; `run_input_matches_tables` holds them together).
@@ -670,6 +738,10 @@ fn run_input(name: &str) -> Option<usize> {
         "rel_alpha" => 24,
         "p_mature" => 25,
         "rung_hook" => 26,
+        "sale_terms" => 27,
+        "surplus_frac" => 28,
+        "engineered" => 29,
+        "sale_hook" => 30,
         _ => return None,
     })
 }
@@ -677,7 +749,7 @@ fn run_input(name: &str) -> Option<usize> {
 /// `run`'s keywords by slot, read once per call; indexed by name like the
 /// map it replaces (a missing required name has already been refused).
 struct Got<'py> {
-    v: [Option<Bound<'py, PyAny>>; 27],
+    v: [Option<Bound<'py, PyAny>>; 31],
 }
 
 impl<'py> std::ops::Index<&str> for Got<'py> {
@@ -698,20 +770,25 @@ impl<'py> Got<'py> {
 /// Returns (best_n, best_f, best_w, priced_count, best total_cost, best g)
 /// or None for fallback.
 fn run_ladder(
-    x: &In, p: &Pro, cb: &mut Cbs, refine: &Bound<'_, PyAny>, stats: &mut [u64; 6],
-) -> Step<(i64, i64, Option<i64>, i64, f64, f64)> {
+    x: &In, p: &Pro, cb: &mut Cbs, refine: &Bound<'_, PyAny>, stats: &mut [u64; 7],
+) -> Step<(i64, i64, Option<i64>, i64, f64, f64, Option<(f64, f64, f64)>)> {
     let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
+    // borrowed once per ladder from the owned terms in `x`
+    let owned_terms: Option<Vec<core::SaleTerm<'_>>> = x.native_sale.as_ref().map(|(t, _)| {
+        t.iter().map(|(kg, price, mkt, key)| core::SaleTerm { kg: *kg, price: *price, mkt: *mkt, key: key.as_str() }).collect()
+    });
+    let terms = owned_terms.as_deref();
     let (mut best_n, mut best_f, mut best_w) = x.programmes[0];
-    let first = tryo!(tryc!(price_rung(x, p, best_n, best_f, best_w, None, cb, &mut caps, stats)));
+    let first = tryo!(tryc!(price_rung(x, terms, p, best_n, best_f, best_w, None, cb, &mut caps, stats)));
     let mut best_key = objective_key(first.g - first.total, first.g, first.total, x.on_profit);
-    let (mut best_total, mut best_g) = (first.total, first.g);
+    let (mut best_total, mut best_g, mut best_sale) = (first.total, first.g, first.sale);
     if key_nan(best_key) {
         return Ok(None);
     }
     let mut priced: i64 = 1;
     let rung = |inc: (f64, f64)| if x.rung_bound { Some(inc) } else { None };
     for &(n, f, w) in &x.programmes[1..] {
-        let cand = tryc!(price_rung(x, p, n, f, w, rung(best_key), cb, &mut caps, stats));
+        let cand = tryc!(price_rung(x, terms, p, n, f, w, rung(best_key), cb, &mut caps, stats));
         priced += 1;
         let Some(c) = cand else { continue };
         let key = objective_key(c.g - c.total, c.g, c.total, x.on_profit);
@@ -721,7 +798,7 @@ fn run_ladder(
         if key_gt(key, best_key) {
             best_key = key;
             (best_n, best_f, best_w) = (n, f, w);
-            (best_total, best_g) = (c.total, c.g);
+            (best_total, best_g, best_sale) = (c.total, c.g, c.sale);
         }
     }
     // `if len(programmes) > 1:` -- always, here: calc.py only calls with >1.
@@ -737,7 +814,7 @@ fn run_ladder(
         if n < x.n_floor || (n as f64) > x.max_n {
             continue;
         }
-        let cand = tryc!(price_rung(x, p, n, f, best_w, rung(best_key), cb, &mut caps, stats));
+        let cand = tryc!(price_rung(x, terms, p, n, f, best_w, rung(best_key), cb, &mut caps, stats));
         priced += 1;
         let Some(c) = cand else { continue };
         let key = objective_key(c.g - c.total, c.g, c.total, x.on_profit);
@@ -747,10 +824,10 @@ fn run_ladder(
         if key_gt(key, best_key) {
             best_key = key;
             (best_n, best_f) = (n, f);
-            (best_total, best_g) = (c.total, c.g);
+            (best_total, best_g, best_sale) = (c.total, c.g, c.sale);
         }
     }
-    Ok(Some((best_n, best_f, best_w, priced, best_total, best_g)))
+    Ok(Some((best_n, best_f, best_w, priced, best_total, best_g, best_sale)))
 }
 
 #[pyclass(frozen)]
@@ -761,8 +838,9 @@ pub struct ProgrammeLadder {
     fast: AtomicU64,
     slow: AtomicU64,
     memo: Mutex<SharedMemo>,
-    // [fast ladders, fallbacks, python-priced rungs, plain rungs, bound skips, self-check misses]
-    stats: [AtomicU64; 6],
+    // [fast ladders, fallbacks, python-priced rungs, plain rungs, bound skips,
+    //  self-check misses, capped rungs sold here (M1)]
+    stats: [AtomicU64; 7],
 }
 
 #[pymethods]
@@ -827,6 +905,26 @@ impl ProgrammeLadder {
             market_pool.push((a, c));
         }
         let Some(n_floor) = exact_i(&got["n_floor"]) else { return fallback(self) };
+        // M1: the native capped sale's inputs, all optional; anything absent,
+        // non-exact or NaN-priced, or an engineered hold, leaves it None and
+        // every capped rung calls back as before.
+        let native_sale = (|| -> PyResult<Option<(Vec<(f64, f64, f64, String)>, f64)>> {
+            let (Some(st), Some(sf), Some(en)) = (got.get("sale_terms"), got.get("surplus_frac"), got.get("engineered")) else { return Ok(None) };
+            if exact_b(en) != Some(false) { return Ok(None); }
+            let Some(sf) = exact_f(sf) else { return Ok(None) };
+            let Ok(l) = st.downcast_exact::<PyList>() else { return Ok(None) };
+            let mut v = Vec::with_capacity(l.len());
+            for it in l.iter() {
+                let Ok(t) = it.downcast_exact::<PyTuple>() else { return Ok(None) };
+                if t.len() != 4 { return Ok(None); }
+                let (Some(kg), Some(pr), Some(mk)) = (exact_f(&t.get_item(0)?), exact_f(&t.get_item(1)?), exact_f(&t.get_item(2)?)) else { return Ok(None) };
+                let k = t.get_item(3)?;
+                let Ok(ks) = k.downcast_exact::<PyString>() else { return Ok(None) };
+                if pr.is_nan() { return Ok(None); }
+                v.push((kg, pr, mk, ks.to_str()?.to_owned()));
+            }
+            Ok(Some((v, sf)))
+        })()?;
         let x = In {
             gross_base: f!("gross_base"),
             rung_gross_ub: f!("rung_gross_ub"),
@@ -847,6 +945,7 @@ impl ProgrammeLadder {
             audit: self.audit,
             market_pool,
             programmes,
+            native_sale,
         };
         // The keys `calc.py`'s three lambdas pass besides the rung: prologue
         // fields 10 (lc rate), 36 (cadence) and 31 (wacc), and the reliability
@@ -864,6 +963,7 @@ impl ProgrammeLadder {
         };
         // verify.py check 8's hook (None, the default, collects nothing)
         let hook = got.get("rung_hook").filter(|h| !h.is_none());
+        let sale_hook = got.get("sale_hook").filter(|h| !h.is_none());
         let mut cb = Cbs {
             calendar: &got["calendar"],
             learning: &got["learning"],
@@ -879,17 +979,21 @@ impl ProgrammeLadder {
             cal_key,
             pm_key,
             rungs: hook.as_ref().map(|_| Vec::new()),
+            sales: sale_hook.as_ref().map(|_| Vec::new()),
         };
-        let mut stats = [0u64; 6];
+        let mut stats = [0u64; 7];
         let res = run_ladder(&x, &pro, &mut cb, &got["refine"], &mut stats)?;
         for (i, v) in stats.iter().enumerate() {
             if i != 1 {
                 self.stats[i].fetch_add(*v, Relaxed);
             }
         }
-        let Some((bn, bf, bw, priced, btotal, bg)) = res else { return fallback(self) };
+        let Some((bn, bf, bw, priced, btotal, bg, bsale)) = res else { return fallback(self) };
         if let (Some(h), Some(totals)) = (hook.as_ref(), cb.rungs.take()) {
             h.call1((PyList::new(py, totals)?,))?;
+        }
+        if let (Some(h), Some(sales)) = (sale_hook.as_ref(), cb.sales.take()) {
+            h.call1((PyList::new(py, sales)?,))?;
         }
         self.fast.fetch_add(1, Relaxed);
         self.stats[0].fetch_add(1, Relaxed);
@@ -901,8 +1005,19 @@ impl ProgrammeLadder {
             bn.into_pyobject(py)?.into_any(), bf.into_pyobject(py)?.into_any(),
             bw_obj, priced.into_pyobject(py)?.into_any(),
             btotal.into_pyobject(py)?.into_any(), bg.into_pyobject(py)?.into_any(),
+            match bsale {
+                Some((v, u, sk)) => PyTuple::new(py, [v, u, sk])?.into_any(),
+                None => py.None().into_bound(py),
+            },
         ])?;
         PyTuple::new(py, [KIND_DONE.into_pyobject(py)?.into_any(), inner.into_any()])
+    }
+
+    /// Names of a DONE answer's fields, in order.
+    #[classattr]
+    #[allow(non_snake_case)]
+    fn ANSWER_NAMES() -> Vec<&'static str> {
+        ANSWER_NAMES.to_vec()
     }
 
     /// (ladders answered in Rust, ladders handed to Python).
@@ -911,10 +1026,10 @@ impl ProgrammeLadder {
     }
 
     /// {fast, fallback, rungs_priced_by_python, rungs_plain, rungs_bound_skipped,
-    ///  selfcheck_mismatch}
+    ///  selfcheck_mismatch, rungs_capped_native}
     fn stats(&self) -> HashMap<&'static str, u64> {
         let names = ["fast", "fallback", "rungs_priced_by_python", "rungs_plain",
-                     "rungs_bound_skipped", "selfcheck_mismatch"];
+                     "rungs_bound_skipped", "selfcheck_mismatch", "rungs_capped_native"];
         let mut m: HashMap<&'static str, u64> =
             names.iter().zip(self.stats.iter()).map(|(n, v)| (*n, v.load(Relaxed))).collect();
         m.insert("memo_hits", self.memo.lock().map(|g| g.hits).unwrap_or(0));

@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492)
 - [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491)
 - [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
 - [master v1.88.0](#master-v1880)
@@ -146,8 +147,8 @@ one that does not say is not to be used.
 | 1 | `modules/catalog.py` | **1.13.0** | v1.13.0, `data-2026-12-03`: AKARI AcuA and Gaia DR4 as fifth and sixth sources, 23,904 bodies typed from a Gaia spectrum, two provenance labels and 31 columns added; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.11.0, `data-2026-11-13`: an identity read by its grammar, a sigma kept with the value it came from, an orbit taken whole from one source, NEOWISE fits pooled once, the diameter floor applied last; two columns added (`orbit_provider`, `element_epoch_timescale`); see [master v1.76.0](#master-v1760--catalog-v1110). v1.10.0, `data-2026-10-21b`: the S complex, Q, K and L carry PGM factors computed from CI bulk over their metal fraction (1.9.0), D, Z, T and P Tagish Lake's carbon (1.10.0), and Eros, Vesta and Bennu their spacecraft shape volumes; no column added. The stamp is [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog)'s data contract; since master v1.34.0 Stage 1 installs a published release of that catalog and checks the contract rather than stamping it |
 | 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.31.1** | v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
-| 4 | `modules/calc.py` | **1.49.1** | v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.90.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| 4 | `modules/calc.py` | **1.49.2** | v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
+| - | `master.py` | **1.91.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -162,7 +163,7 @@ so the stamp is the only way to tell which code produced a given catalog.
 bumping. Bumping does not mean a number changed.** Reading a version as
 evidence that a result moved is the mistake the table below exists to prevent.
 
-Forty-two stamps so far have moved without moving a number:
+Forty-three stamps so far have moved without moving a number:
 
 | stamp | why it moved | what a re-run gives |
 |---|---|---|
@@ -208,6 +209,7 @@ Forty-two stamps so far have moved without moving a number:
 | calc `1.43.0` | performance only | bit-identical, verified |
 | calc `1.44.0` | **one opt-in fee** | bit-identical, verified (off by default) |
 | calc `1.49.1` | performance only | bit-identical, verified |
+| calc `1.49.2` | performance only | bit-identical, verified |
 
 ⚠️  **Read the module, not just the number.** `1.7.1` and `1.17.1` are different
 modules and unrelated releases, and so are `1.13.0` and `1.18.0`, which shipped
@@ -218,7 +220,7 @@ together. Every row above is calc except `mineral_value 1.7.1`,
 `transportation 1.19.0`, `mineral_value 1.16.0`, `transportation 1.23.6` and
 `mineral_value 1.17.0`.
 
-⚠️  **Derive any count of these from the table, not from a sentence.** Twelve
+⚠️  **Derive any count of these from the table, not from a sentence.** Thirteen
 rows are performance stamps and thirty are not, and that split rotted in prose
 three times before `verify_docs.py` check 2 started holding both copies of this
 table to each other and both sentences to the tables. It is spelled out here
@@ -251,6 +253,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492) | 2026-12-09 | **the Rust ladder sells a capped rung itself** (M1 of `rust/es_core/RATIO_SEARCH.md`): no default capped rung calls Python back; every row byte-identical; search about 4.3% faster in Rust mode (paired, benef and raw) |
 | [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491) | 2026-12-09 | **the search ranks candidates by key and evaluates the winner in full once** (M0 of `rust/es_core/RATIO_SEARCH.md`); `es_core`'s ladder returns the winning rung's total and gross; every row byte-identical; beneficiated search 9% to 11% faster in Rust mode (paired), raw 3% |
 | [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490) | 2026-12-08 | **spacecost `v0.23.0`, spacevalue `v0.9.0`, `prices-2026-12-02b` and catalog `data-2026-12-03`**: every published upstream release adopted; on samples Mars surface 32.4% and earth_surface up to 8.3% worse, in space parts per million to 0.1%; Gaia DR4 retypes 23,904 bodies and moves no winner |
 | [master v1.88.0](#master-v1880) | 2026-12-08 | **every destination's 2x2 measured whole at calc 1.48.0, Stage 4 in Rust**: 32 cells, 260.3 h, `gto`'s first; the runtime table, banners and launcher hours move to it (default cell 9.0 h at cislunar); the default cell's winner unmoved while the median body is worse at every destination since its last full cell; one `gto` body worse searched than at N = 1. No stamp and no model number moves |
@@ -352,6 +355,65 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.91.0 / calc v1.49.2
+
+**The Rust ladder sells a capped rung itself: M1 of [the ratio-search
+port](rust/es_core/RATIO_SEARCH.md).** Under `capacity_cap` a rung whose
+market ceiling binds and survives the incumbent bound was priced by calling
+Python's `_price_programme` back from `ladder.rs`. When the hold is not
+engineered (`price_engineered_hold`, the default) that price is
+`_capped_sale_value(sale_terms, window, surplus_frac)`, which spacevalue's
+crate already computes in Rust, so `ProgrammeLadder.run` now takes
+`sale_terms`, `surplus_frac` and `engineered` and calls
+`spacevalue_cargo_core::capped_sale_value` itself, remembering the answer
+per `(n, fleet)` as Python's `cap_by_programme` does. An engineered hold
+(its knapsack with caps), an elasticity market, a NaN price, an input that
+is not exactly a float and a NaN answer still call back. No number moves;
+the stamp moves because calc passes the new inputs.
+
+Two things keep it invisible to the row and visible to check 8:
+
+- **The winner's sale reaches calc's memo.** A Python ladder fills
+  `cap_by_programme` as it sells, so the winner's full re-price reads its
+  memo entry. The ladder now returns the winner's `(value, unsold, surplus)`
+  and calc builds that entry from it exactly as `_price_programme` does;
+  without it the re-price sold the winner again, and check 8 counted one
+  sale more in Rust mode than in Python mode (raw/search, 6,197 against
+  6,196).
+- **check 8 sees every capped sale.** The ladder hands each native sale's
+  value to `calc._ES_SALE_HOOK`, which verify.py check 8 sets to hold each
+  to the rung ceiling, as it does a sale Python makes. `check8_guard.py
+  --plant halfsales` thins that hook and must fail parity, and a Rust leg
+  that made no native sale fails as untested.
+- **A build older than this calc.py is not used.** M0 and M1 each
+  lengthened the ladder's answer without touching the loop's state, so
+  calc's stale-build check, which compared only `SizingLoop.STATE_NAMES`,
+  would have passed an old `es_core` that then failed at its first ladder.
+  `ProgrammeLadder.ANSWER_NAMES` now names the answer's fields and calc
+  compares it too (unset: Python, saying why; `=1`: refuses). Checked
+  both ways: the build from before the guard is reported stale, this one
+  loads. **Rebuild `es_core` on every host after pulling this release.**
+
+Measured 2026-12-09 on this host, cislunar, Stage 1-3 outputs copied out of
+OneDrive (this release's own environment, separate from master v1.90.0's):
+
+| check | result |
+|---|---|
+| `verify.py check` against the pre-M0 baseline, `ECONOMICSPACE_RUST=0` and the variable unset | ALL CHECKS PASSED in both: check 1 MATCH on all four cells; in Rust mode check 8 audited 294,668 capped sales on benef+search, every one made in Rust, the same count as Python mode |
+| `gate/gate_all.sh`, 43 steps (with `planted_capped_defect`, the thinned-sales plant and the engineered-hold shadow) | 43 as required, 0 bad |
+| shadow, benef/search, 40 rows | 193,799 calls compared, 0 mismatches; 94,297 capped rungs sold in Rust, 0 called back; ladder audit 0 mismatches |
+| shadow, raw/search, 60 rows | 23,655 calls, 0 mismatches; 17,988 capped rungs sold in Rust, 0 called back |
+| shadow, reliability + WACC + learning, 12 rows | 65,045 calls, 0 mismatches; 33,529 capped rungs sold in Rust |
+| shadow, `price_engineered_hold=False`, 12 rows | 48,621 calls, 0 mismatches; 15,161 engineered capped rungs still called back, 1,990 raw-hold rungs sold in Rust |
+| `planted_capped_defect` build (one ulp of every native sale) | CAUGHT by the ladder audit, 5,932 rungs |
+| `check8_guard.py parity` | every count equal in both modes (raw/search 33,101 rungs and 6,196 sales; benef/search 168,809 rungs) |
+| `check8_guard.py --plant halfsales` | parity FAILS, as it must |
+| e2e, benef/search 150 rows and raw/search 1,000 rows, 1 worker | Python, Rust, Python byte-identical (`546c2e6fca7a6e48` and `5d8302c6856f8446`) |
+| `ladder_ab.py`, every ladder called both ways, answers compared | benef/search 4.29% +/- 0.03%, rerun 4.27% +/- 0.03% of search (150 rows, 54,893 ladders); raw/search 4.28% +/- 0.03%, rerun 4.36% +/- 0.03% (1,000 rows, 20,383 ladders); 0 answers differing |
+
+Not done: the engineered hold's capped rungs (still called back), M2-M4.
+Not measured: any destination but cislunar.
 
 ## master v1.90.0 / calc v1.49.1
 
@@ -13664,6 +13726,11 @@ high-inclination arrival. No config field or output column moved, and
 - **New functions**: `_cand_key`, `_same_bits`, `_check_winner`, `_audit_key_totals`; module switches `_KEY_ONLY_SEARCH`, `_KEY_ONLY_AUDIT`, `_KEY_ONLY_RAISE` and the counter `_KEY_ONLY_STATS` (measurement and gate only).
 - **New keyword** `key_only` on `_evaluate_combo_at_ratio` and `evaluate_combo` (default False: the full result, as before).
 - **No new config field or output column.** Pairs with an `es_core` built at this commit: its `ProgrammeLadder` answer carries the winning rung's total and gross.
+
+**`1.49.2`  the Rust ladder sells a capped rung itself.** Full write-up: [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492).
+- **No number moves.**
+- calc passes `sale_terms`, `surplus_frac`, `engineered` and `sale_hook` to `ProgrammeLadder.run`, and seeds `cap_by_programme` with the winner's native sale; new module global `_ES_SALE_HOOK` (verify.py check 8 only).
+- **No new config field, function or output column.** Pairs with an `es_core` built at this commit.
 
 **`1.44.0`  the FAA per-event fee, opt-in.** Full write-up: [master v1.72.0 / calc v1.44.0](#master-v1720--calc-v1440).
 - **New config fields**: `charge_faa_event_fee` (default `False`),

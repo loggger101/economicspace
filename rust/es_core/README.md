@@ -6,7 +6,7 @@ faster, so the Python is the fallback, not the path to prefer.
 
 | `ECONOMICSPACE_RUST` | Stage 4 runs |
 |---|---|
-| unset, empty or `auto` | Rust when `es_core` and `spacevalue_cargo_rs` are both installed and `es_core` was built for this calc.py (its `SizingLoop.STATE_NAMES` match), otherwise Python |
+| unset, empty or `auto` | Rust when `es_core` and `spacevalue_cargo_rs` are both installed and `es_core` was built for this calc.py (its `SizingLoop.STATE_NAMES` and, since master v1.91.0, `ProgrammeLadder.ANSWER_NAMES` match), otherwise Python |
 | `1` | Rust, or refuses to start, naming what is missing |
 | `0` | Python |
 
@@ -46,7 +46,13 @@ Two rules keep it the default:
    then re-prices the winner in full exactly as it always does, so every
    number in the row is still Python's. Since master v1.90.0 the answer also
    carries the winning rung's `total_cost` and `g`, which the key-only
-   search (RATIO_SEARCH.md, M0) reads instead of pricing that rung again. `_mission_cost_tail(totals_only=True)`
+   search (RATIO_SEARCH.md, M0) reads instead of pricing that rung again.
+   Since master v1.91.0 (M1) a capped rung on a hold that is not engineered
+   is sold in the ladder by spacevalue's `capped_sale_value`, not called
+   back; the winner's sale comes back with the choice so calc can seed
+   `cap_by_programme`, and every native sale goes to `sale_hook` for
+   verify.py check 8. An engineered hold or an elasticity market still
+   calls back. `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are called back. A rung whose market
    answer is not trivial (elasticity, or a capacity ceiling that binds and
@@ -326,6 +332,7 @@ asteroid, the time did not move and no collection ran.
 
 | change | gate | saving (share of Rust-mode search) | verdict |
 |---|---|---|---|
+| **M1 of RATIO_SEARCH.md (master v1.91.0, 2026-12-09)**: the ladder sells a capped rung itself on a hold that is not engineered | the shadow in four configurations, `planted_capped_defect` caught, check 8 parity with a thinned-sales plant, e2e (see versions.md, master v1.91.0) | `ladder_ab.py`: benef/search 4.29% +/- 0.03%, rerun 4.27% +/- 0.03% of search (150 rows, 54,893 ladders); raw/search 4.28% +/- 0.03%, rerun 4.36% +/- 0.03% (1,000 rows, 20,383 ladders); 0 answers differing | **kept** |
 | **M0 of RATIO_SEARCH.md (master v1.90.0, 2026-12-09)**: the search ranks candidates by key (`_cand_key`) and evaluates the winner in full once; the ladder returns the winning rung's total and gross | verify.py both modes, `gate_all.sh` with nine new steps (see versions.md, master v1.90.0); `keyonly_ab.py` compared every pair of rows, 0 differing | `keyonly_ab.py` (whole asteroids, paired, cislunar): benef/search 11.25% +/- 2.75%, rerun 10.88% +/- 2.18% (150 rows); benef N = 1 9.03% +/- 1.52%, rerun 8.50% +/- 1.46%; raw/search 3.41% +/- 0.93% (1,000 rows); Python mode, benef/search, 0.80% +/- 1.30% (40 rows): nothing | **kept** |
 | ladder: remember `learning`, `calendar` and `mining_rel` ACROSS calls (`ProgrammeLadder`'s shared memo, keyed on Python's own cache equality; `memo=False` turns it off for measuring) | audited shadow (default, and reliability + WACC + learning), 0 mismatches; `planted_memo_defect` (one ulp on memo hits) caught by the rung self-check | benef/search 2.44% +/- 0.08%, rerun 2.13% +/- 0.07%; reliability + WACC + learning 5.81% +/- 0.07%; raw/search 1.45% +/- 0.17% | **kept** |
 | `payload_mix` formatted only for the winner (calc.py: `_format_payload_mix` in `evaluate_asteroid`), not for every candidate | e2e catalogs byte-identical in all three runs, Python legs included (the default path changed too) | 103,658 discarded strings at 6.2 us: 2.7% of benef/search; 0.07% raw | **kept** |
@@ -335,24 +342,29 @@ asteroid, the time did not move and no collection ran.
 | remembering a combo's ratio solves inside `evaluate_combo` (the same ratio solved twice) | counted, not built | 6 repeats in 48,241 solves (0.01%) | declined: there is almost nothing to remember |
 | sharing pass 1, the EP stage floor and the second solve between the pre-filter (`_closes_carrying_its_own_stage`) and the combo bound (`_combo_key_bound`) | not built | sampler estimate ~0.5% of benef/search, ~1.5-3% of raw (not measured per call) | declined as an easy win: under the bar on the expensive cells, and it changes what the bound's admissibility proof reads (CLAUDE.md: a change to pass 1's inputs re-proves the bound) |
 
-### Open candidates (sized by the sampler only, not built)
+### Open candidates (2026-12-09, after M0 and M1)
 
-Each is above the ~2% bar on the sampler's figure, and each is a real port
-rather than an easy win. Measure one per call (the method above) before
-starting it.
+Sized from the full-catalog campaign and the sampler above ("Where the time
+goes now"); measure one per call before starting it.
 
-- **Price the ladder's capped rungs in `ladder.rs`.** The capacity branch of
-  `_price_programme` (window or wave clock, `_capped_sale_value`, the
-  reshaped knapsack with caps) and `_mission_cost_tail`, using
-  `spacevalue_cargo_core`, which es_core already links, rather than calling
-  back through Python. ~4% of benef search and ~3% of raw, at most ~7% and
-  ~5%. It touches the rung
-  ceiling's proof: check 8 audits every capped sale, and a change to the
-  capacity branch re-proves `_rung_gross_ceiling`.
+- **Done since the last list:** the ladder's capped rungs (M1, 4.3% of
+  search; the engineered hold still calls back, off by default) and, not on
+  the list, the key-only search (M0, 9-11% of beneficiated search).
+- **The evaluator itself (M3, then M4: RATIO_SEARCH.md).** Everything in
+  `_evaluate_combo_at_ratio` but the loop and ladder calls (the plant and
+  containment settles, the delivered value, the market and cost prologue
+  blocks, the repairs) plus `selection_key` reads roughly 37-43% of
+  beneficiated search on the sampler, and beneficiated cells are 90% of a
+  full 2x2's core time. It is the only lever left of that size, and the
+  plan's M2 (the cost prologue, replay-verified) is its first step.
 - **Port the raw pre-filter and combo bound** (`_closes_carrying_its_own_stage`,
-  `_pass1_cascade`, `_combo_key_bound`): ~18% of raw search, ~3% of benef.
-  The bound is admissible by a term-by-term proof, and `verify.py` check 8
-  must catch a planted floor on the Rust bound before it can be trusted.
+  `_pass1_cascade`, `_combo_key_bound`): 30.4% of raw/search at calc
+  1.49.0 (it was ~18% at 1.46.0), 3.3% of beneficiated. Raw cells are a tenth
+  of the campaign's core time, so at most ~3% of a full 2x2. The bound is
+  admissible by a term-by-term proof, and `verify.py` check 8 must catch a
+  planted floor on the Rust bound before it can be trusted.
+- **The engineered hold's capped rungs** (`price_engineered_hold=False`):
+  the knapsack with caps in `ladder.rs`; no default run reaches it.
 
 ## Build
 
@@ -374,6 +386,7 @@ The planted copies, which only the gate uses:
     python -m maturin build --release --features planted_memo_defect -o dist-plantmemo
     python -m maturin build --release --features planted_knapsack_defect -o dist-plantknap
     python -m maturin build --release --features planted_hook_defect -o dist-planthook
+    python -m maturin build --release --features planted_capped_defect -o dist-plantcapped
 
 The gate also runs spacevalue's own tests, so it needs `pip install pytest`, which
 no requirements file installs.
@@ -401,7 +414,8 @@ another host.
 | `verify_rust.py --capture *.pkl` | `exp` and `log` bitwise; solver replay; 300k hostile fuzz; fast-path share of the replay alone | the captures |
 | `verify_rust.py --expect-defect` | the `planted_defect` build is CAUGHT | that build installed |
 | `shadow_rust.py OUT ROWS ...` | every `_evaluate_combo_at_ratio` call, including each recursive repair, computed all-Python and all-Rust and compared recursively, bit for bit; every solver call outside it (pre-filter, combo bound) answered by both solvers and compared; the ladder in audit mode; the Rust share of each path that ran (loop, ladder, in-loop knapsack evaluations, calc's cargo calls) | a scratch output dir |
-| `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect` and `planted_knapsack_defect` builds are each CAUGHT | that build installed |
+| `shadow_rust.py --expect-defect` | the `planted_defect`, `planted_loop_defect`, `planted_ladder_defect`, `planted_memo_defect`, `planted_knapsack_defect` and `planted_capped_defect` builds are each CAUGHT | that build installed |
+| `ladder_ab.py OUT ROWS ...` (master v1.91.0) | per-ladder paired timing of native capped sales against calling back, every answer compared | a scratch output dir |
 | `shadow_rust.py OUT ROWS ...` with spacevalue's planted `spacevalue_cargo_rs` installed | VERDICT FAIL, with mismatches (the shadow swaps calc's cargo calls per mode too) | that build installed |
 | `shadow_rust.py --set field=value ...` | the same, with a `CalcConfig` dial set for the run, to reach paths the defaults never take | |
 | `e2e_rust.py OUT ROWS WORKERS ...` | Stage 4 run Python, Rust, Python: `profitability_catalog.csv` byte-identical, in-process and through the pool; the catalog is deleted before each run and a run that writes none fails | a scratch output dir |
