@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired. M3-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a built (master v1.93.0), not wired. M3b-M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,33 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M3a, master v1.93.0 (2026-12-09)
+
+`src/evaluator.rs::to_loop`: the evaluator's first line to the sizing loop's
+call, against live Python frames (`verify_sections.py`). Decisions and
+findings:
+
+- **Replayed online, not from a capture file.** 5.4.5 replays each section
+  against snapshots; for M3a the loop's own keywords are the boundary, and a
+  live run reads them at the call with the frame's original arguments in
+  hand, so no serialisation stands between Python and the comparison. The
+  capture tool stays for the sections whose boundary is not a call.
+- **No `sections` cargo feature yet.** M3a's entry, like M2's, is a replay
+  function in the normal build that no run calls; the feature that keeps
+  section entries out of production matters once a section can be confused
+  with a wired path (M3f).
+- **Handles hold what Python resolves once.** The run handle carries the
+  config fields and the three ops rows these sections read; the body handle
+  `AsteroidContext`'s fields; the combo handle the vehicle and propellant
+  constants Python caches on the row dicts, and the per-(body, propellant)
+  ISRU answers. The candidate is the evaluator's own arguments.
+- **What real runs never reach, the fuzz does.** No candidate a search
+  makes is refused before the loop (the pre-filter removed them), and the
+  callers never pass `aero=None`; `--m3a-fuzz` calls the evaluator directly
+  and found every refusal agreeing (6,549 of 30,000 cases).
+- Measured: 159,499 real frames over three configurations, 31.9 M keywords
+  identical, every keyword either computed or held to its source.
 
 ### M2, master v1.92.0 (2026-12-09)
 

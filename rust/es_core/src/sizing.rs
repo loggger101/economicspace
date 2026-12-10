@@ -324,7 +324,7 @@ fn py_min3(a: f64, b: f64, c: f64) -> f64 {
 
 /// `math.log`: ValueError (here None) for x <= 0, NaN in -> NaN out.
 #[inline(always)]
-fn py_log(x: f64) -> Option<f64> {
+pub(crate) fn py_log(x: f64) -> Option<f64> {
     if x <= 0.0 {
         None
     } else {

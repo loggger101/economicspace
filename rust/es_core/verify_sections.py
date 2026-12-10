@@ -1,0 +1,367 @@
+# -*- coding: utf-8 -*-
+"""M3's section replays (RATIO_SEARCH.md 5.4.5), against a live Python run.
+
+    python rust/es_core/verify_sections.py --m3a OUT_DIR ROWS [--expect-defect] [--set F=V ...] [run_pipeline flags...]
+
+Runs Stage 4 in-process in Python mode, one worker (OUT_DIR holds Stage 1-3
+outputs and is written to).  `sys.monitoring` records each
+`_evaluate_combo_at_ratio` frame's own arguments as it starts (a repair is
+its own frame).
+
+M3a: when a frame calls the sizing loop, the four handles Rust reads are built
+from that frame's arguments (`handles`: what is resolved once per run, per
+body, per vehicle and propellant, and the candidate) and
+`es_core.m3a_loop_inputs` must hand back every keyword it computes equal to
+the one Python passed, bit for bit and type for type; the keywords that are
+config or context reads are held to their source here.  A frame that returns
+without calling the loop must be one Rust refuses.  Hand-backs are counted by
+reason.  `--expect-defect` (a `planted_sec_m3a` build) exits 0 only if the
+plant is CAUGHT.
+"""
+import ast
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, REPO)
+os.chdir(REPO)
+os.environ["ECONOMICSPACE_RUST"] = "0"
+import modules.calc as calc   # noqa: E402
+import bitsame                # noqa: E402
+import es_core                # noqa: E402
+
+CODE = calc._evaluate_combo_at_ratio.__code__
+ARGS = CODE.co_varnames[:CODE.co_argcount]
+
+
+def handles(a):
+    """The four dicts `m3a_loop_inputs` reads, from a frame's own arguments."""
+    config, ops_df, ctx = a["config"], a["ops_df"], a["ctx"]
+    vehicle, propellant = a["vehicle"], a["propellant"]
+    run = dict(
+        model_tank_mass=bool(config.model_tank_mass),
+        uses_tps=calc.uses_tps(config),
+        heat_shield_frac_of_payload=config.heat_shield_frac_of_payload,
+        model_isru_processing=bool(config.model_isru_processing),
+        use_beneficiation=config.use_beneficiation,
+        model_low_thrust_time=bool(config.model_low_thrust_time),
+        model_propellant_boiloff=bool(config.model_propellant_boiloff),
+        model_return_coast_boiloff=bool(config.model_return_coast_boiloff),
+        station_keeping_floor_yr=config.station_keeping_floor_yr,
+        damp_sizing_loop=bool(getattr(config, "damp_sizing_loop", False)),
+        separate_ep_units=bool(config.separate_ep_units),
+        refinery_throughput=calc._ops_value(
+            ops_df, "In-space processing plant throughput", default=100.0),
+        isru_plant_throughput=calc._ops_value(
+            ops_df, "ISRU propellant plant throughput", default=7.28),
+        water_wh=calc._ops_value(
+            ops_df, "Water liberation energy (bound water)", default=2_500.0),
+        g0=calc.G0_M_S2, water_kg_per_kg_hydrolox=calc.WATER_KG_PER_KG_HYDROLOX)
+    body = dict(
+        mineable_kg=ctx.mineable_kg, throughput_cap_kg=ctx.throughput_cap_kg,
+        structure_frac=ctx.structure_frac, window_wait_yr=ctx.window_wait_yr,
+        ops=tuple(ctx.ops), solar_w_per_kg=ctx.solar_w_per_kg,
+        plant_w_per_kg_solar=ctx.plant_w_per_kg_solar,
+        has_refinery=a["refinery"] is not None)
+    vconsts = vehicle.get(calc._VEHICLE_CONSTS_KEY) or calc._vehicle_consts(vehicle)
+    sc = (propellant.get(calc._SIZING_CONSTS_KEY)
+          or calc._sizing_propellant_consts(propellant, config))
+    ratio = (calc.isru_feed_kg_per_kg_propellant(a["asteroid_row"], propellant, config)
+             if a["isru"] else None)
+    material = propellant.get("isru_feed_material")
+    water = (float(propellant.get("isru_feed_kg_per_kg") or 0.0) if material == "water"
+             else calc.WATER_KG_PER_KG_HYDROLOX if material is None else 0.0)
+    wh = propellant.get("isru_processing_wh_per_kg")
+    combo = dict(
+        leo_cap=vconsts[1], dv_penalty=sc[0], thruster_eff_row=sc[1],
+        thruster_kg_per_n_row=sc[2], tank_frac=sc[3], isp_s_val=sc[4], boiloff_pct=sc[5],
+        isru_ratio=None if ratio is None else float(ratio),
+        isru_water_per_kg_prop=water,
+        isru_processing_wh=None if wh is None else float(wh))
+    cand = dict(
+        dv_out_m_s=a["dv_out_m_s"], dv_ret_m_s=a["dv_ret_m_s"], aero=a["aero"],
+        tps_frac=a["tps_frac"], isru=bool(a["isru"]), power_rtg=a["power_mode"] == "rtg",
+        target_ratio=a["target_ratio"], beneficiate=a["beneficiate"],
+        dv_capture_m_s=a["dv_capture_m_s"], relax=bool(a["_relax"]))
+    return run, body, combo, cand
+
+
+def passthrough(a):
+    """The loop keywords that are reads, not arithmetic, and their sources."""
+    config, ctx, phases = a["config"], a["ctx"], a["phases"]
+    return dict(
+        ep_target_thrust_yr=config.ep_target_thrust_yr,
+        rtg_max_power_w=config.rtg_max_power_w,
+        mining_hardware_kg=config.mining_hardware_kg,
+        return_vehicle_dry_kg=config.return_vehicle_dry_kg,
+        station_keeping_floor_yr=config.station_keeping_floor_yr,
+        mine_rate_kg_per_day=(config.mining_hardware_kg
+                              * config.mining_rate_kg_per_day_per_kg_rig),
+        ice_frac=ctx.cargo_ice_frac, carry_ep_home=config.carry_ep_home,
+        model_isru_feed_budget=config.model_isru_feed_budget,
+        size_ep_on_flown_load=config.size_ep_on_flown_load,
+        model_raw_excavation_power=config.model_raw_excavation_power,
+        model_water_liberation=config.model_water_liberation,
+        model_volatile_containment=config.model_volatile_containment,
+        refit_rtg_ceiling=config.refit_rtg_ceiling,
+        has_refinery=a["refinery"] is not None, has_phases=bool(phases),
+        payload_cap_kg=a["payload_cap_kg"])
+
+
+CALLBACKS = ("hold_refining", "cargo_water", "cargo")
+
+
+def m3a(argv):
+    expect = "--expect-defect" in argv
+    argv = [x for x in argv if x != "--expect-defect"]
+    if es_core.planted_defect() != expect:
+        raise SystemExit("build mismatch: planted_defect()=%s, --expect-defect=%s"
+                         % (es_core.planted_defect(), expect))
+    out_dir, rows, rest = argv[0], argv[1], argv[2:]
+    while rest and rest[0] == "--set":
+        field, _, value = rest[1].partition("=")
+        setattr(calc.CONFIG, field, ast.literal_eval(value))
+        print("SET     %s = %r" % (field, getattr(calc.CONFIG, field)))
+        rest = rest[2:]
+    n = dict(frames=0, loops=0, refused=0, rust_refused=0, refuse_disagree=0,
+             keywords=0, differ=0, pass_names=0, pass_differ=0, unreached=0)
+    back, cov, shown = {}, dict(isru=0, rtg=0, electric=0, coast=0, aero_default=0,
+                                not_benef=0, relax=0), []
+    stack = []
+
+    def rust(a):
+        try:
+            return es_core.m3a_loop_inputs(*handles(a))
+        except Exception as e:   # noqa: BLE001  a handle Python could not build
+            return ("handback", "adapter:" + type(e).__name__)
+
+    mon = sys.monitoring
+    tool = mon.PROFILER_ID
+    mon.use_tool_id(tool, "verify_sections")
+
+    def on_start(code, offset):
+        loc = sys._getframe(1).f_locals
+        a = {k: loc[k] for k in ARGS}
+        stack.append({"a": a, "rs": rust(a), "loop": False})
+
+    def on_return(code, offset, retval):
+        fr = stack.pop()
+        n["frames"] += 1
+        rs = fr["rs"]
+        if rs[0] == "handback":
+            back[rs[1]] = back.get(rs[1], 0) + 1
+            return
+        if fr["loop"]:
+            return
+        n["refused"] += 1
+        if rs[0] == "refuse":
+            n["rust_refused"] += 1
+        else:
+            n["refuse_disagree"] += 1
+
+    def on_unwind(code, offset, exc):
+        if code is CODE and stack:
+            stack.pop()
+
+    mon.register_callback(tool, mon.events.PY_START, on_start)
+    mon.register_callback(tool, mon.events.PY_RETURN, on_return)
+    mon.register_callback(tool, mon.events.PY_UNWIND, on_unwind)
+    mon.set_local_events(tool, CODE, mon.events.PY_START | mon.events.PY_RETURN)
+    mon.set_events(tool, mon.events.PY_UNWIND)
+
+    class Loop:
+        """Python mode's stand-in for `_ES_LOOP`: compares, then says
+        FALLBACK so Python's own loop runs as always."""
+
+        def run(self, **kw):
+            fr = stack[-1]
+            fr["loop"] = True
+            n["loops"] += 1
+            a, rs = fr["a"], fr["rs"]
+            if rs[0] == "handback":
+                return (0,)
+            if rs[0] == "refuse":
+                n["refuse_disagree"] += 1
+                return (0,)
+            got = rs[1]
+            for k, v in got.items():
+                n["keywords"] += 1
+                d = bitsame.diffs(kw[k], v, k)
+                if d:
+                    n["differ"] += 1
+                    if len(shown) < 4:
+                        shown.append(d)
+            for k, v in passthrough(a).items():
+                n["pass_names"] += 1
+                if bitsame.diffs(kw[k], v, k):
+                    n["pass_differ"] += 1
+            n["unreached"] += len(set(kw) - set(got) - set(passthrough(a)) - set(CALLBACKS))
+            cov["isru"] += got["isru"]
+            cov["rtg"] += got["power_is_rtg"]
+            cov["electric"] += got["is_electric"]
+            # the return-coast boil-off adjustment ran (it moved the stored Δv)
+            cov["coast"] += got["dv_ret_stored"] != a["dv_ret_m_s"] * handles(a)[2]["dv_penalty"]
+            cov["aero_default"] += a["aero"] is None
+            cov["not_benef"] += not got["beneficiate"]
+            cov["relax"] += got["relax"]
+            return (0,)
+
+    calc._ES_LOOP = Loop()
+    import run_pipeline
+    sys.argv = ["run_pipeline.py", "--stages", "4", "--rows", rows,
+                "--workers", "1", "--output", out_dir] + rest
+    try:
+        run_pipeline.main()
+    except SystemExit:
+        pass
+    mon.set_local_events(tool, CODE, 0)
+    mon.set_events(tool, 0)
+    mon.free_tool_id(tool)
+    print()
+    print("M3A     %(frames)d frames, %(loops)d reached the loop: %(keywords)d computed "
+          "keywords compared, %(differ)d differing; %(pass_names)d passthrough keywords "
+          "held to their source, %(pass_differ)d differing; %(unreached)d keywords "
+          "neither computed nor checked" % n)
+    print("REFUSE  %(refused)d frames returned before the loop: Rust refused "
+          "%(rust_refused)d; %(refuse_disagree)d disagreements" % n)
+    print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
+    print("PATHS   " + ", ".join("%s %d" % kv for kv in cov.items()))
+    for d in shown:
+        print("   ", "; ".join(d[:4]))
+    if expect:
+        print("PLANT", "CAUGHT" if n["differ"] else "MISSED")
+        return 0 if n["differ"] else 1
+    ok = (n["loops"] > 0 and n["differ"] == 0 and n["pass_differ"] == 0
+          and n["unreached"] == 0 and n["refuse_disagree"] == 0
+          and sum(back.values()) <= 0.01 * max(1, n["frames"]))
+    print("VERDICT", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+class _Stop(Exception):
+    """Raised by the fuzz's loop stand-in: the keywords are all it needs."""
+
+
+def m3a_fuzz(argv):
+    """`--m3a-fuzz OUT_DIR ROWS N [run_pipeline flags...]`: collect real
+    frames' arguments from a short run, then call the evaluator itself on
+    hostile variants of them (every argument these sections branch on, and the
+    body's RTG row and the propellant's ISRU rows) and hold Rust to what
+    Python does: the same keywords where Python reaches the loop, a refusal
+    where it returns None first, a hand-back where it raises."""
+    import random
+    out_dir, rows, count, rest = argv[0], argv[1], int(argv[2]), argv[3:]
+    pool = []
+    mon = sys.monitoring
+    tool = mon.PROFILER_ID
+    mon.use_tool_id(tool, "verify_sections_fuzz")
+
+    def on_start(code, offset):
+        if len(pool) < 3000:
+            loc = sys._getframe(1).f_locals
+            pool.append({k: loc[k] for k in ARGS})
+    mon.register_callback(tool, mon.events.PY_START, on_start)
+    mon.set_local_events(tool, CODE, mon.events.PY_START)
+    import run_pipeline
+    sys.argv = ["run_pipeline.py", "--stages", "4", "--rows", rows,
+                "--workers", "1", "--output", out_dir] + rest
+    try:
+        run_pipeline.main()
+    except SystemExit:
+        pass
+    mon.set_local_events(tool, CODE, 0)
+    mon.free_tool_id(tool)
+    got = {}
+
+    class Loop:
+        def run(self, **kw):
+            got["kw"] = kw
+            raise _Stop()
+    calc._ES_LOOP = Loop()
+    rnd = random.Random(20261209)
+    n = dict(cases=0, loop=0, match=0, differ=0, refused=0, rust_refused=0,
+             disagree=0, raised=0, back_where_raised=0, answered_where_raised=0)
+    back, shown = {}, []
+    HOST = (0.0, -0.0, -50.0, 1e-300, 1e6, 1e300, float("nan"), float("inf"))
+    for _ in range(count):
+        a = dict(rnd.choice(pool))
+        for _k in range(rnd.randint(1, 3)):
+            r = rnd.random()
+            if r < 0.15:
+                a["aero"] = rnd.choice([None, True, False])
+            elif r < 0.25:
+                a["tps_frac"] = rnd.choice([None, 0.0, 0.07, 0.3])
+            elif r < 0.35:
+                a["isru"] = not a["isru"]
+            elif r < 0.45:
+                a["power_mode"] = rnd.choice(["solar", "rtg"])
+            elif r < 0.55:
+                a["beneficiate"] = rnd.choice([None, True, False])
+                a["target_ratio"] = rnd.choice([1.0, 2.5, 7.3])
+            elif r < 0.65:
+                a["dv_capture_m_s"] = rnd.choice(HOST + (500.0, 3000.0))
+            elif r < 0.75:
+                k = rnd.choice(["dv_out_m_s", "dv_ret_m_s"])
+                a[k] = rnd.choice(HOST + (4000.0,))
+            elif r < 0.85:
+                ops = list(a["ctx"].ops)
+                ops[5] = rnd.choice([0.0, -1.0, 4.0])       # the RTG's W/kg
+                a["ctx"] = a["ctx"]._replace(ops=tuple(ops))
+            else:
+                p = dict(a["propellant"])
+                p["isru_processing_wh_per_kg"] = rnd.choice([None, float("nan"), 0.0, 1500.0])
+                p["isru_feed_material"] = rnd.choice([None, "water", "regolith"])
+                a["propellant"] = p
+        rs = es_core.m3a_loop_inputs(*handles(a)) if True else None
+        n["cases"] += 1
+        got.clear()
+        try:
+            ret = calc._evaluate_combo_at_ratio(**a)
+            py = ("returned", ret)
+        except _Stop:
+            py = ("loop", got["kw"])
+        except Exception as e:     # noqa: BLE001
+            py = ("raised", type(e).__name__)
+        if py[0] == "raised":
+            n["raised"] += 1
+            n["back_where_raised" if rs[0] == "handback" else "answered_where_raised"] += 1
+            continue
+        if rs[0] == "handback":
+            back[rs[1]] = back.get(rs[1], 0) + 1
+            continue
+        if py[0] == "returned":
+            n["refused"] += 1
+            if rs[0] == "refuse" and py[1] is None:
+                n["rust_refused"] += 1
+            else:
+                n["disagree"] += 1
+            continue
+        n["loop"] += 1
+        if rs[0] != "loop":
+            n["disagree"] += 1
+            continue
+        bad = [d for k, v in rs[1].items() for d in bitsame.diffs(py[1][k], v, k)]
+        if bad:
+            n["differ"] += 1
+            if len(shown) < 4:
+                shown.append(bad[:3])
+        else:
+            n["match"] += 1
+    print()
+    print("M3AFUZZ %(cases)d cases: %(loop)d reached the loop (%(match)d identical, "
+          "%(differ)d differing); %(refused)d refused before it (Rust refused "
+          "%(rust_refused)d); %(raised)d raised (Rust handed back %(back_where_raised)d, "
+          "answered %(answered_where_raised)d); %(disagree)d disagreements" % n)
+    print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
+    for d in shown:
+        print("   ", "; ".join(d))
+    ok = (n["loop"] > 0 and n["refused"] > 0 and n["differ"] == 0 and n["disagree"] == 0
+          and n["answered_where_raised"] == 0)
+    print("VERDICT", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    mode, rest = sys.argv[1], sys.argv[2:]
+    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz}[mode](rest))

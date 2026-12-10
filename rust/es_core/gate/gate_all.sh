@@ -60,14 +60,14 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect; do
+for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
 cd "$SV/rust/cargo_py"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/spacevalue_cargo"
 python -m maturin build --release -o "$B/svgood" < /dev/null 2>&1 | tail -1
 python -m maturin build --release --features planted_knapsack_defect -o "$B/svplant" < /dev/null 2>&1 | tail -1
-n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 11 ]; rec build_11_wheels 0 $?
+n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 12 ]; rec build_12_wheels 0 $?
 cd "$REPO"
 inst_es good; inst_sv svgood
 python -c "import es_core, spacevalue_cargo_rs; print('installed good:', es_core.planted_defect(), spacevalue_cargo_rs.planted_defect())" < /dev/null
@@ -109,6 +109,12 @@ echo "== STEP M3's section capture: 3 rows, then its self-check (with its own pl
 $PY rust/es_core/capture_sections.py --capture "$W/cap_sections.pkl.gz" "$OUT" 3 $BEN < /dev/null 2>&1 | grep -E "^CAPTURED"; rec sections_capture 0 ${PIPESTATUS[0]}
 $PY rust/es_core/capture_sections.py --check "$W/cap_sections.pkl.gz" < /dev/null 2>&1 | grep -E "^CHECK|^PLANT|^VERDICT"; rec sections_check 0 ${PIPESTATUS[0]}
 
+echo "== STEP M3a: the evaluator to the loop's call, against live frames, then fuzzed"
+VS="rust/es_core/verify_sections.py"
+$PY $VS --m3a "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3A|^REFUSE|^BACK|^VERDICT"; rec m3a_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3a "$OUT" 3 --set prune_infeasible_combos=False --set prune_dominated_combos=False $BEN < /dev/null 2>&1 | grep -E "^M3A|^PATHS|^VERDICT"; rec m3a_live_coast 0 ${PIPESTATUS[0]}
+$PY $VS --m3a-fuzz "$OUT" 4 20000 $BEN < /dev/null 2>&1 | grep -E "^M3AFUZZ|^VERDICT"; rec m3a_fuzz 0 ${PIPESTATUS[0]}
+
 echo "== STEP shadow benef/search 40"
 $PY $SH "$OUT" 40 $BEN < /dev/null 2>&1 | tail -14; rec shadow_benef 0 ${PIPESTATUS[0]}
 echo "== STEP shadow raw/search 60"
@@ -141,6 +147,9 @@ done
 echo "== STEP plant: planted_prologue_defect (one ulp of one prologue slot)"
 inst_es planted_prologue_defect
 $PY rust/es_core/verify_prologue.py --replay $PRO --expect-defect < /dev/null 2>&1 | grep -E "^REPLAY|^PLANT"; rec plant_prologue_replay 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_sec_m3a (one ulp of one loop keyword)"
+inst_es planted_sec_m3a
+$PY $VS --m3a "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3A|^PLANT"; rec plant_m3a 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_hook_defect (check 8 hook, ladder only)"
 inst_es planted_hook_defect
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_planted_hook_defect 1 ${PIPESTATUS[0]}

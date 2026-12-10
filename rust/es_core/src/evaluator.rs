@@ -1,0 +1,206 @@
+//! M3 of RATIO_SEARCH.md: `_evaluate_combo_at_ratio` in Rust, one section at
+//! a time.  Each step is replayed against Python's own values at its
+//! boundary before the next starts (5.4.5); nothing here is wired into a run.
+//!
+//! M3a (master v1.93.0): everything from the evaluator's first line to the
+//! sizing loop's call -- the per-row constants, ISRU feasibility, the power
+//! source, the electric device, the tankage and boil-off flags, and the loop
+//! set-up (the return-coast boil-off adjustment, the stay and outbound
+//! estimates) -- producing the keywords `SizingLoop.run` is called with, or
+//! the refusal Python returns before the loop.  The constants Python resolves
+//! once per run, per body or per (vehicle, propellant) come in as handles
+//! (`Run`, `Body`, `Combo`); what varies with the candidate is computed here.
+
+use crate::{py_exp, py_max};
+
+/// Per run: the config fields these sections read and three ops-table rows.
+pub struct Run {
+    pub model_tank_mass: bool,
+    pub uses_tps: bool,
+    pub heat_shield_frac_of_payload: f64,
+    pub model_isru_processing: bool,
+    pub use_beneficiation: bool,
+    pub model_low_thrust_time: bool,
+    pub model_propellant_boiloff: bool,
+    pub model_return_coast_boiloff: bool,
+    pub station_keeping_floor_yr: f64,
+    pub damp_sizing_loop: bool,
+    pub separate_ep_units: bool,
+    /// `_ops_value` rows: refinery throughput, ISRU plant throughput, bound-water liberation
+    pub refinery_throughput: f64,
+    pub isru_plant_throughput: f64,
+    pub water_wh: f64,
+    pub g0: f64,
+    pub water_kg_per_kg_hydrolox: f64,
+}
+
+/// Per asteroid: `AsteroidContext` fields and two facts about the body's cargo.
+pub struct Body {
+    pub mineable_kg: f64,
+    pub throughput_cap_kg: f64,
+    pub structure_frac: f64,
+    pub window_wait_yr: f64,
+    /// `ctx.ops`, `_ops_sizing_constants`' twelve, in its order
+    pub ops: [f64; 12],
+    pub solar_w_per_kg: f64,
+    pub plant_w_per_kg_solar: f64,
+    pub has_refinery: bool,
+}
+
+/// Per (vehicle, propellant), and the ISRU answers that are per (body, propellant).
+pub struct Combo {
+    pub leo_cap: f64,
+    pub dv_penalty: f64,
+    pub thruster_eff_row: Option<f64>,
+    pub thruster_kg_per_n_row: Option<f64>,
+    pub tank_frac: f64,
+    pub isp_s_val: f64,
+    pub boiloff_pct: f64,
+    /// `isru_feed_kg_per_kg_propellant(...)`, as `float(...)`; None: no ISRU here
+    pub isru_ratio: Option<f64>,
+    /// the water baked out per kg of ISRU propellant, as the evaluator resolves it
+    pub isru_water_per_kg_prop: f64,
+    /// `float(propellant["isru_processing_wh_per_kg"])` when the row states one
+    pub isru_processing_wh: Option<f64>,
+}
+
+/// The candidate: the evaluator's own arguments.
+pub struct Cand {
+    pub dv_out_m_s: f64,
+    pub dv_ret_m_s: f64,
+    pub aero: Option<bool>,
+    pub tps_frac: Option<f64>,
+    pub isru: bool,
+    pub power_rtg: bool,
+    pub target_ratio: f64,
+    pub beneficiate: Option<bool>,
+    pub dv_capture_m_s: f64,
+    pub relax: bool,
+}
+
+/// What these sections hand the loop, by `SizingLoop.run`'s keyword.
+pub struct LoopIn {
+    pub f: Vec<(&'static str, f64)>,
+    pub b: Vec<(&'static str, bool)>,
+}
+
+pub enum Exit {
+    /// Python returns None before the loop
+    Refuse,
+    /// not reproduced exactly: the reason, counted
+    HandBack(&'static str),
+    Loop(LoopIn),
+}
+
+pub fn to_loop(r: &Run, body: &Body, c: &Combo, x: &Cand) -> Exit {
+    if c.leo_cap <= 0.0 {
+        return Exit::Refuse;
+    }
+    let tank_frac = if r.model_tank_mass { c.tank_frac } else { 0.0 };
+    let dv_penalty = c.dv_penalty;
+    let dv_out_m_s = x.dv_out_m_s * dv_penalty;
+    let dv_ret_m_s = x.dv_ret_m_s * dv_penalty;
+    let aero = x.aero.unwrap_or(r.uses_tps);
+    let tps_frac = if aero { x.tps_frac.unwrap_or(r.heat_shield_frac_of_payload) } else { 0.0 };
+
+    let (mut isru_feed_per_kg_prop, mut isru_water_per_kg_prop) = (0.0, 0.0);
+    if x.isru {
+        let Some(ratio) = c.isru_ratio else { return Exit::Refuse };
+        isru_feed_per_kg_prop = ratio;
+        isru_water_per_kg_prop = c.isru_water_per_kg_prop;
+    }
+    let mut isru_process_wh_per_kg = 0.0;
+    if x.isru && r.model_isru_processing {
+        if let Some(wh) = c.isru_processing_wh {
+            if wh.is_nan() {
+                return Exit::Refuse;
+            }
+            isru_process_wh_per_kg = wh;
+        }
+    }
+    let [dig_wh, benef_wh, _base_w_per_kg, ep_eff, ep_kg_per_kw, rtg_w_per_kg,
+         ppu_only_kg_per_kw, _dark_frac_raw, _storage_wh_per_kg, _storage_eta,
+         _baseline_dark_h, containment_per_kg] = body.ops;
+    let ep_w_per_kg = body.solar_w_per_kg;
+    let mut plant_w_per_kg = body.plant_w_per_kg_solar;
+    let mut power_is_rtg = false;
+    if x.power_rtg {
+        if rtg_w_per_kg <= 0.0 {
+            return Exit::Refuse;
+        }
+        plant_w_per_kg = rtg_w_per_kg;
+        power_is_rtg = true;
+    }
+    let beneficiate = x.beneficiate.unwrap_or(r.use_beneficiation);
+    let target_ratio = if beneficiate { x.target_ratio } else { 1.0 };
+    let is_electric = r.model_low_thrust_time && dv_penalty > 1.0;
+    // `_ep_device_consts`
+    let (mut eff_used, mut thruster_kg_per_n, mut ppu_kg_per_kw) = (ep_eff, 0.0, ep_kg_per_kw);
+    if is_electric {
+        if let Some(e) = c.thruster_eff_row {
+            eff_used = e;
+        }
+        if let Some(k) = c.thruster_kg_per_n_row {
+            thruster_kg_per_n = k;
+            ppu_kg_per_kw = ppu_only_kg_per_kw;
+        }
+    }
+    let models_boiloff = r.model_propellant_boiloff && c.boiloff_pct > 0.0 && !x.isru;
+
+    // the loop set-up
+    let refinery_rate = if body.has_refinery { r.refinery_throughput } else { 0.0 };
+    let isru_plant_rate = if isru_process_wh_per_kg > 0.0 { r.isru_plant_throughput } else { 0.0 };
+    let isp_s_val = c.isp_s_val;
+    let boiloff_pct = c.boiloff_pct;
+    let mut dv_ret_stored = dv_ret_m_s;
+    if r.model_return_coast_boiloff && r.model_propellant_boiloff && boiloff_pct > 0.0
+        && x.dv_capture_m_s > 0.0
+    {
+        let ve = isp_s_val * r.g0;
+        if ve == 0.0 {
+            return Exit::HandBack("zero_div");
+        }
+        let cruise_yr = py_max(0.5, 0.000_23 * dv_ret_m_s);
+        let Some(r_capture) = py_exp(x.dv_capture_m_s * dv_penalty / ve) else { return Exit::HandBack("overflow") };
+        let Some(e_ret) = py_exp(dv_ret_m_s / ve) else { return Exit::HandBack("overflow") };
+        let Some(e_boil) = py_exp(boiloff_pct / 100.0 * cruise_yr * 365.25) else { return Exit::HandBack("overflow") };
+        if r_capture == 0.0 {
+            return Exit::HandBack("zero_div");
+        }
+        let r_coast = e_ret / r_capture * (1.0 + e_boil * (r_capture - 1.0));
+        let Some(lg) = crate::sizing::py_log(r_coast) else { return Exit::HandBack("domain") };
+        dv_ret_stored = isp_s_val * r.g0 * lg;
+    }
+    let stay_est_yr = r.station_keeping_floor_yr + body.window_wait_yr;
+    let outbound_yr = py_max(0.5, 0.000_23 * dv_out_m_s);
+
+    let f = vec![
+        ("leo_cap", c.leo_cap), ("isp_s_val", isp_s_val), ("dv_out_m_s", dv_out_m_s),
+        ("dv_ret_stored", dv_ret_stored), ("dv_ret_eff", dv_ret_stored),
+        ("tps_frac", tps_frac), ("tank_frac", tank_frac),
+        ("structure_frac", body.structure_frac), ("structure_frac_eff", body.structure_frac),
+        ("mineable_kg", body.mineable_kg), ("throughput_cap_kg", body.throughput_cap_kg),
+        ("window_wait_yr", body.window_wait_yr), ("stay_est_yr", stay_est_yr),
+        ("outbound_yr", outbound_yr), ("boiloff_pct", boiloff_pct),
+        ("boiloff_factor", 1.0), ("eff_used", eff_used), ("ep_w_per_kg", ep_w_per_kg),
+        ("ppu_kg_per_kw", ppu_kg_per_kw), ("thruster_kg_per_n", thruster_kg_per_n),
+        ("isru_feed_per_kg_prop", isru_feed_per_kg_prop),
+        ("isru_water_per_kg_prop", isru_water_per_kg_prop),
+        ("isru_process_wh_per_kg", isru_process_wh_per_kg),
+        ("isru_plant_rate", isru_plant_rate), ("refinery_rate", refinery_rate),
+        ("target_ratio", target_ratio), ("dig_wh", dig_wh), ("benef_wh", benef_wh),
+        ("containment_per_kg", containment_per_kg), ("water_wh", r.water_wh),
+        ("plant_w_per_kg", plant_w_per_kg),
+        ("power_system_kg", 0.0), ("ep_system_kg", 0.0), ("refinery_kg", 0.0),
+        ("isru_feed_kg", 0.0), ("isru_prop_kg", 0.0), ("containment_frac", 0.0),
+        ("ep_power_watts", 0.0), ("ep_thrust_yr", 0.0), ("ep_thrust_n", 0.0),
+        ("processing_power_watts", 0.0), ("ep_ret_share", 0.0),
+    ];
+    let b = vec![
+        ("separate_ep", r.separate_ep_units), ("models_boiloff", models_boiloff),
+        ("is_electric", is_electric), ("isru", x.isru), ("beneficiate", beneficiate),
+        ("power_is_rtg", power_is_rtg), ("damp", r.damp_sizing_loop), ("relax", x.relax),
+    ];
+    let _ = (aero, isru_water_per_kg_prop);
+    Exit::Loop(LoopIn { f, b })
+}
