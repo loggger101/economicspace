@@ -298,3 +298,144 @@ pub fn after_loop(ran: &crate::sizing::Ran, a: &After) -> Next {
         hardware_total_kg: a.mining_hardware_kg + ran.power_system_kg + ran.ep_system_kg + ran.refinery_kg + plant,
     }
 }
+
+// ── M3c1 (master v1.95.0): the volume and throughput caps, the mass balance ─
+
+/// What the first part of the settle-up reads besides the loop's state.
+pub struct Settle1 {
+    /// `float(asteroid_row["density_gcm3"])`, None when absent
+    pub density_gcm3: Option<f64>,
+    /// `vconsts[0]`
+    pub fairing_m3: f64,
+    pub throughput_cap_kg: f64,
+    pub mineable_kg: f64,
+    pub isru: bool,
+    pub beneficiate: bool,
+    pub target_ratio: f64,
+    pub models_boiloff: bool,
+    pub payload_cap: Option<f64>,
+    pub repair_depth: i64,
+    pub damped_steps: i64,
+    pub resize_load: bool,
+    pub model_isru_feed_budget: bool,
+    pub reclose_volume_capped_hold: bool,
+    // the loop's state
+    pub isru_feed_kg: f64,
+    pub trial_payload: Option<f64>,
+    pub return_dry_kg: f64,
+    pub structure_frac_eff: f64,
+    pub damped_here: i64,
+    /// `cascade["max_payload_kg"]`, `["r_ret"]`, `["r_out"]`
+    pub max_payload_kg: f64,
+    pub r_ret: f64,
+    pub r_out: f64,
+}
+
+/// The locals the containment settle reads, in Python's names.
+pub struct Settled1 {
+    pub f: Vec<(&'static str, f64)>,
+    pub b: Vec<(&'static str, bool)>,
+}
+
+pub enum Next1 {
+    Refuse,
+    /// a nested call whose answer, when not None, is the frame's; otherwise
+    /// the frame goes on with `Settled1` (the two repairs here are of that kind)
+    Try(Recurse, Box<Next1>),
+    Continue(Settled1),
+    HandBack(&'static str),
+}
+
+/// From the volume cap to the beneficiation mass balance, in Python's order.
+pub fn settle1(x: &Settle1) -> Next1 {
+    use crate::{py_div, py_min};
+    let d = match x.density_gcm3 {
+        Some(v) if !v.is_nan() && v > 0.0 => v,
+        _ => 2.0,
+    };
+    let bulk_density_kg_per_L = d;
+    let fairing_m3 = x.fairing_m3;
+    let usable_return_m3 = 0.25 * fairing_m3;
+    let volume_capacity_kg = usable_return_m3 * 1000.0 * bulk_density_kg_per_L;
+    let ore_throughput_kg = py_max(0.0, x.throughput_cap_kg - x.isru_feed_kg);
+    let ore_mineable_kg = py_max(0.0, x.mineable_kg - x.isru_feed_kg);
+    let ratio = if x.beneficiate { x.target_ratio } else { 1.0 };
+    let damped = x.damped_steps + x.damped_here;
+    // the ISRU feed budget: a refit tried, the frame goes on if it answers None
+    let mut tried: Option<Recurse> = None;
+    if x.model_isru_feed_budget && x.isru {
+        let Some(tp) = x.trial_payload else { return Next1::HandBack("unset") };
+        if tp * ratio + x.isru_feed_kg > py_min(x.throughput_cap_kg, x.mineable_kg) + 1e-6 {
+            // `_refit_to_feed_budget(trial_payload, isru_feed_kg, ratio)`
+            let budget = py_min(x.throughput_cap_kg, x.mineable_kg);
+            let dry = x.return_dry_kg;
+            let sfe = x.structure_frac_eff;
+            let Some(per_load) = py_div(x.isru_feed_kg, tp * (1.0 + sfe) + dry) else { return Next1::HandBack("zero_div") };
+            let Some(cap) = py_div(budget - per_load * dry, ratio + per_load * (1.0 + sfe)) else { return Next1::HandBack("zero_div") };
+            if (0.0 < cap && cap < tp) && x.repair_depth < 3 {
+                tried = Some((Some(cap), x.repair_depth + 1, damped, None, x.resize_load));
+            }
+        }
+    }
+    let rest = settle1_rest(x, bulk_density_kg_per_L, fairing_m3, usable_return_m3,
+                            volume_capacity_kg, ore_throughput_kg, ore_mineable_kg, damped);
+    match tried {
+        Some(r) => Next1::Try(r, Box::new(rest)),
+        None => rest,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn settle1_rest(
+    x: &Settle1, bulk_density_kg_per_L: f64, fairing_m3: f64, usable_return_m3: f64,
+    volume_capacity_kg: f64, ore_throughput_kg: f64, ore_mineable_kg: f64, damped: i64,
+) -> Next1 {
+    use crate::py_min;
+    let mut m_payload_demand = py_min(x.max_payload_kg, ore_mineable_kg);
+    if let Some(cap) = x.payload_cap {
+        if m_payload_demand > cap {
+            m_payload_demand = cap;
+        }
+    }
+    let volume_fits = m_payload_demand <= volume_capacity_kg;
+    let mut throughput_fits = m_payload_demand <= ore_throughput_kg;
+    let m_payload = if x.beneficiate {
+        py_min(m_payload_demand, volume_capacity_kg)
+    } else {
+        py_min(py_min(m_payload_demand, volume_capacity_kg), ore_throughput_kg)
+    };
+    if m_payload <= 0.0 || m_payload.is_nan() {
+        // `if m_payload <= 0: return None`; a NaN goes on in Python: hand back
+        return if m_payload.is_nan() { Next1::HandBack("nan") } else { Next1::Refuse };
+    }
+    let mut reclose: Option<Recurse> = None;
+    if x.reclose_volume_capped_hold && x.models_boiloff && !volume_fits
+        && m_payload == volume_capacity_kg && x.repair_depth < 3
+    {
+        reclose = Some((Some(volume_capacity_kg), x.repair_depth + 1, damped, None, x.resize_load));
+    }
+    let (feed_kg, concentration_ratio) = if x.beneficiate {
+        let feed = py_min(py_min(m_payload * x.target_ratio, ore_throughput_kg), ore_mineable_kg);
+        let feed = py_max(feed, m_payload);
+        throughput_fits = feed <= ore_throughput_kg;
+        (feed, if m_payload > 0.0 { feed / m_payload } else { 1.0 })
+    } else {
+        (m_payload, 1.0)
+    };
+    let return_volume_m3 = m_payload / bulk_density_kg_per_L / 1000.0;
+    let done = Settled1 {
+        f: vec![
+            ("bulk_density_kg_per_L", bulk_density_kg_per_L), ("fairing_m3", fairing_m3),
+            ("usable_return_m3", usable_return_m3), ("volume_capacity_kg", volume_capacity_kg),
+            ("ore_throughput_kg", ore_throughput_kg), ("ore_mineable_kg", ore_mineable_kg),
+            ("m_payload_demand", m_payload_demand), ("m_payload", m_payload),
+            ("feed_kg", feed_kg), ("concentration_ratio", concentration_ratio),
+            ("return_volume_m3", return_volume_m3), ("r_ret", x.r_ret), ("r_out", x.r_out),
+        ],
+        b: vec![("volume_fits", volume_fits), ("throughput_fits", throughput_fits)],
+    };
+    match reclose {
+        Some(r) => Next1::Try(r, Box::new(Next1::Continue(done))),
+        None => Next1::Continue(done),
+    }
+}

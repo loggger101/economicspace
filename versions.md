@@ -256,7 +256,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
-| [master v1.94.0](#master-v1940) | 2026-12-10 | **M3b: the sizing loop called from Rust and the exits after it**, against 275,793 live loops (every state, refit, refusal, recursion and hardware total as Python's); not yet wired; no stamp and no number moves |
+| [master v1.94.0](#master-v1940) | 2026-12-10 | **M3b and M3c1: the sizing loop called from Rust, the exits after it, and the settle-up to the mass balance**, against 275,793 live loops and 27,078 frames past them (every state, repair, refusal, recursion and settled local as Python's); not yet wired; no stamp and no number moves |
 | [master v1.93.0](#master-v1930) | 2026-12-09 | **M3a: the evaluator in Rust up to the sizing loop's call**, replayed against live Python frames (31.9 M keywords on 159,499 frames identical) and fuzzed; not yet wired; no stamp and no number moves |
 | [master v1.92.0](#master-v1920) | 2026-12-09 | **the cost prologue in Rust** (M2 of `rust/es_core/RATIO_SEARCH.md`), proven on 29,437 replayed calls and 194,063 fuzzed ones and not yet wired; no stamp and no number moves |
 | [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492) | 2026-12-09 | **the Rust ladder sells a capped rung itself** (M1 of `rust/es_core/RATIO_SEARCH.md`): no default capped rung calls Python back; every row byte-identical; search about 4.3% faster in Rust mode (paired, benef and raw) |
@@ -364,8 +364,9 @@ module in numeric order.
 
 ## master v1.94.0
 
-**M3b of [the ratio-search port](rust/es_core/RATIO_SEARCH.md): the sizing
-loop called from Rust, and the exits after it.** M3a's loop inputs now go
+**M3b and M3c1 of [the ratio-search port](rust/es_core/RATIO_SEARCH.md): the
+sizing loop called from Rust, the exits after it, and the settle-up's first
+part.** M3a's loop inputs now go
 straight into `sizing.rs`'s loop (`run_native`, with the starting state
 `SizingLoop.run` gives it), and `evaluator.rs::after_loop` ports what the
 evaluator does next, each in the Python's own expression and order: the
@@ -394,9 +395,31 @@ Measured 2026-12-10 on this host:
 | cislunar raw/search, 300 rows | 51,839 loops identical; 382 relax pairs among 17,205 recursions; all as Python did |
 | earth_surface benef/search, 5 rows | 10,220 loops identical; all as Python did |
 | `planted_sec_m3b` (one ulp of the hardware total) | CAUGHT on 424 of 424 continuing frames |
-| `gate/gate_all.sh` | %GATE% |
 
-Not done: M3c-M3f, M4.
+**M3c1, the settle-up from the volume cap to the beneficiation mass
+balance** (`evaluator::settle1`): the bulk-density default, the volume and
+throughput caps, the ISRU feed-budget refit, the payload demand against the
+caps, the volume reclose and the mass balance. Two of its repairs are
+"tried": Python calls the nested evaluation and returns its answer only when
+it is not None, otherwise it goes on, so Rust answers the nested call's
+arguments together with what the frame does if it comes back None.
+`verify_sections.py --m3c1` holds a frame that goes on to every local the
+containment settle reads (fifteen), at that section's first line:
+
+| check | result |
+|---|---|
+| cislunar benef/search, 8 rows | 4,693 frames past the loop, every one reaching the containment settle with all 70,395 locals identical |
+| cislunar benef/search, both prunes off, 4 rows | 2,280 frames: 54 repairs tried, each the next child with the requested arguments; 2,232 reached the containment settle (33,480 locals identical) |
+| cislunar raw/search, 300 rows | 15,521 frames: 393 repairs tried; 15,128 reached the containment settle (226,920 locals identical) |
+| earth_surface benef/search, 5 rows | 4,584 frames, 68,760 locals identical |
+| `planted_sec_m3c1` (one ulp of the settled feed) | CAUGHT on 424 of 424 frames |
+
+Not exercised by any sample: the `m_payload <= 0` refusal. Not done:
+M3c2 (containment and the plant settle), M3d-M3f, M4.
+
+| check | result |
+|---|---|
+| `gate/gate_all.sh` | %GATE% |
 
 ## master v1.93.0
 

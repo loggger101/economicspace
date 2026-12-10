@@ -60,14 +60,14 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b; do
+for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
 cd "$SV/rust/cargo_py"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/spacevalue_cargo"
 python -m maturin build --release -o "$B/svgood" < /dev/null 2>&1 | tail -1
 python -m maturin build --release --features planted_knapsack_defect -o "$B/svplant" < /dev/null 2>&1 | tail -1
-n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 13 ]; rec build_13_wheels 0 $?
+n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 14 ]; rec build_14_wheels 0 $?
 cd "$REPO"
 inst_es good; inst_sv svgood
 python -c "import es_core, spacevalue_cargo_rs; print('installed good:', es_core.planted_defect(), spacevalue_cargo_rs.planted_defect())" < /dev/null
@@ -117,6 +117,9 @@ $PY $VS --m3a-fuzz "$OUT" 4 20000 $BEN < /dev/null 2>&1 | grep -E "^M3AFUZZ|^VER
 echo "== STEP M3b: the loop called natively and the exits after it, against live frames"
 $PY $VS --m3b "$OUT" 8 $BEN < /dev/null 2>&1 | grep -E "^M3B|^KINDS|^VERDICT"; rec m3b_live 0 ${PIPESTATUS[0]}
 $PY $VS --m3b "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3B|^KINDS|^VERDICT"; rec m3b_live_raw 0 ${PIPESTATUS[0]}
+echo "== STEP M3c1: the settle-up to the mass balance, against live frames"
+$PY $VS --m3c1 "$OUT" 8 $BEN < /dev/null 2>&1 | grep -E "^M3C1|^VERDICT"; rec m3c1_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3c1 "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3C1|^VERDICT"; rec m3c1_live_raw 0 ${PIPESTATUS[0]}
 
 echo "== STEP shadow benef/search 40"
 $PY $SH "$OUT" 40 $BEN < /dev/null 2>&1 | tail -14; rec shadow_benef 0 ${PIPESTATUS[0]}
@@ -156,6 +159,9 @@ $PY $VS --m3a "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3A|^PL
 echo "== STEP plant: planted_sec_m3b (one ulp of the hardware total after the loop)"
 inst_es planted_sec_m3b
 $PY $VS --m3b "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3B|^PLANT"; rec plant_m3b 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_sec_m3c1 (one ulp of the settled feed)"
+inst_es planted_sec_m3c1
+$PY $VS --m3c1 "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3C1|^PLANT"; rec plant_m3c1 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_hook_defect (check 8 hook, ladder only)"
 inst_es planted_hook_defect
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_planted_hook_defect 1 ${PIPESTATUS[0]}

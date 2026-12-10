@@ -1212,6 +1212,12 @@ pub(crate) struct Ran {
     pub stay_est_yr: f64,
     pub return_dry_kg: f64,
     pub structure_frac_eff: f64,
+    // M3c1: what the first settle-up part reads
+    pub isru_feed_kg: f64,
+    pub trial_payload: Option<f64>,
+    pub max_payload_kg: f64,
+    pub r_ret: f64,
+    pub r_out: f64,
     st: State,
 }
 
@@ -1264,7 +1270,12 @@ pub(crate) fn run_native(
         power_system_kg: st.power_system_kg, ep_system_kg: st.ep_system_kg,
         refinery_kg: st.refinery_kg, isru_prop_kg: st.isru_prop_kg,
         stay_est_yr: st.stay_est_yr, return_dry_kg: st.return_dry_kg,
-        structure_frac_eff: st.structure_frac_eff, st,
+        structure_frac_eff: st.structure_frac_eff,
+        isru_feed_kg: st.isru_feed_kg, trial_payload: st.trial_payload,
+        max_payload_kg: st.cascade.as_ref().map(|c| c.max_payload()).unwrap_or(f64::NAN),
+        r_ret: st.cascade.as_ref().map(|c| c.r_ret()).unwrap_or(f64::NAN),
+        r_out: st.cascade.as_ref().map(|c| c.r_out()).unwrap_or(f64::NAN),
+        st,
     })
 }
 
