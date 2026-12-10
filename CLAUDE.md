@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.0`, master `1.89.0` (checked by `verify_docs.py` check 2; the master
+calc `1.49.1`, master `1.90.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -445,6 +445,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   memo on config **values**, never `id(config)`; never memoise a warning path.
 - `maxsize=None` is safe only when you can name the key space's ceiling;
   otherwise bound it.
+- **The search compares candidate KEYS** (`_cand_key`, calc 1.49.1) and evaluates
+  only the winner in full. A chooser that reads another field of a candidate
+  must add it to `_CAND_KEY_FIELDS` and the key, or it reads a default off
+  every key; `_check_winner` sees winners only.
 - `AsteroidContext` holds only what does not vary with the candidate.
   Non-electric candidates skip the stage-2 solver.
 - **Market ceilings never reach the sizing path**: `_cargo_water_kg` calls
