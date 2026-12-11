@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0).** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0).** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,21 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M5 (beyond the plan), master v1.99.0 / calc v1.49.6 (2026-12-11)
+
+- A profile after M4 (120 benef rows): the native search 48% of the
+  per-asteroid time, `_closes_carrying_its_own_stage` 27%, `_combo_key_bound`
+  14%. Both now run in Rust (`es_core.Prefilter`; `M3fHandle.bound`), with
+  `_pass1_cascade` and `_ep_stage_floor` shared (`src/prefilter.rs`).
+- **Finding: a per-call A/B charged the bound for the handle it builds.**
+  The bound reads the combo's `M3fHandle`, which the combo's search would
+  build anyway, so `bound_ab.py`'s paired calls priced it at -3% on raw
+  ore; paired whole asteroids (`keyonly_ab.py --switch _NATIVE_BOUND`) put
+  it at +13.9%. Price a change by the unit that pays for everything it moves.
+- **Finding: two config fields are ints** (`mining_hardware_kg`,
+  `return_vehicle_dry_kg`); an exact-float parse handed back every call
+  until it took an exact int as Python's arithmetic does.
 
 ### M4, master v1.98.0 / calc v1.49.5 (2026-12-10)
 
