@@ -415,7 +415,7 @@ OneDrive:
 | `keyonly_ab.py --switch _NATIVE_BOUND` | benef/search 120 rows **-7.59% +/- 1.66%**; raw/search 1,000 rows **-13.88% +/- 0.72%**; 0 rows differing |
 | `planted_prefilter_defect` (the stage it sizes halved) / `planted_bound_defect` (cost floor 1.6x) | CAUGHT on 771 of 3,778 calls / 755 of 755 keys |
 | `verify_sections.py --m3f` benef/search 6 rows | 11,531 frames as Python did; calc's handles (with `combo_bound_applies`) held to the replay's, 0 differ |
-%M5E2E%
+| `e2e_rust.py` (Rust mode against Python, whole Stage 4, one worker), benef/search 150 rows / raw/search 1,000 rows | byte-identical / byte-identical; 2.02x / 1.34x on the whole run, catalog load included (1.86x / 1.30x at master v1.97.0-1.98.0) |
 %M5VERIFY%
 %M5GATE%
 
