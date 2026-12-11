@@ -89,6 +89,45 @@ impl Hasher for Fx {
 }
 
 pub(crate) type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<Fx>>;
+
+/// M8: the native key's maps, kept between calls and cleared rather than
+/// built and grown from empty each time. A cleared map answers every lookup
+/// as a new one does, and nothing here iterates these maps, so no answer
+/// can move. At most four sets are kept; each holds the capacity of the
+/// largest ladder it has served.
+#[derive(Default)]
+struct Scratch {
+    cal: FxMap<i64, (f64, f64)>,
+    lc: FxMap<i64, f64>,
+    pm: FxMap<(i64, i64), f64>,
+    caps: FxMap<(i64, i64), Cap>,
+}
+
+thread_local! {
+    static SCRATCH: std::cell::RefCell<Vec<Scratch>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn scratch_take() -> Scratch {
+    match SCRATCH.with(|v| v.borrow_mut().pop()) {
+        Some(mut s) => {
+            s.cal.clear();
+            s.lc.clear();
+            s.pm.clear();
+            s.caps.clear();
+            s
+        }
+        None => Scratch::default(),
+    }
+}
+
+fn scratch_put(s: Scratch) {
+    SCRATCH.with(|v| {
+        let mut v = v.borrow_mut();
+        if v.len() < 4 {
+            v.push(s);
+        }
+    });
+}
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::Mutex;
 
@@ -895,14 +934,26 @@ impl<'py> Got<'py> {
 fn run_ladder(
     x: &In, p: &Pro, cb: &mut Cbs, refine: Option<&Bound<'_, PyAny>>, stats: &mut [u64; 7],
 ) -> Step<(i64, i64, Option<i64>, i64, f64, f64, Option<(f64, f64, f64)>)> {
-    let mut caps: FxMap<(i64, i64), Cap> = FxMap::default();
+    // M8: the caps map comes from the pool and goes back to it on every exit
+    let mut sc = scratch_take();
+    let mut caps = std::mem::take(&mut sc.caps);
+    let out = run_ladder_in(x, p, cb, refine, stats, &mut caps);
+    sc.caps = caps;
+    scratch_put(sc);
+    out
+}
+
+fn run_ladder_in(
+    x: &In, p: &Pro, cb: &mut Cbs, refine: Option<&Bound<'_, PyAny>>, stats: &mut [u64; 7],
+    caps: &mut FxMap<(i64, i64), Cap>,
+) -> Step<(i64, i64, Option<i64>, i64, f64, f64, Option<(f64, f64, f64)>)> {
     // borrowed once per ladder from the owned terms in `x`
     let owned_terms: Option<Vec<core::SaleTerm<'_>>> = x.native_sale.as_ref().map(|(t, _)| {
         t.iter().map(|(kg, price, mkt, key)| core::SaleTerm { kg: *kg, price: *price, mkt: *mkt, key: key.as_str() }).collect()
     });
     let terms = owned_terms.as_deref();
     let (mut best_n, mut best_f, mut best_w) = x.programmes[0];
-    let first = tryo!(tryc!(price_rung(x, terms, p, best_n, best_f, best_w, None, cb, &mut caps, stats)));
+    let first = tryo!(tryc!(price_rung(x, terms, p, best_n, best_f, best_w, None, cb, caps, stats)));
     let mut best_key = objective_key(first.g - first.total, first.g, first.total, x.on_profit);
     let (mut best_total, mut best_g, mut best_sale) = (first.total, first.g, first.sale);
     if key_nan(best_key) {
@@ -911,7 +962,7 @@ fn run_ladder(
     let mut priced: i64 = 1;
     let rung = |inc: (f64, f64)| if x.rung_bound { Some(inc) } else { None };
     for &(n, f, w) in &x.programmes[1..] {
-        let cand = tryc!(price_rung(x, terms, p, n, f, w, rung(best_key), cb, &mut caps, stats));
+        let cand = tryc!(price_rung(x, terms, p, n, f, w, rung(best_key), cb, caps, stats));
         priced += 1;
         let Some(c) = cand else { continue };
         let key = objective_key(c.g - c.total, c.g, c.total, x.on_profit);
@@ -957,7 +1008,7 @@ fn run_ladder(
         if n < x.n_floor || (n as f64) > x.max_n {
             continue;
         }
-        let cand = tryc!(price_rung(x, terms, p, n, f, best_w, rung(best_key), cb, &mut caps, stats));
+        let cand = tryc!(price_rung(x, terms, p, n, f, best_w, rung(best_key), cb, caps, stats));
         priced += 1;
         let Some(c) = cand else { continue };
         let key = objective_key(c.g - c.total, c.g, c.total, x.on_profit);
@@ -1415,9 +1466,12 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
         programmes: programmes.iter().map(|&(n, f, w)| (n, f, Some(w))).collect(),
         native_sale,
     };
+    // M8: this call's maps, from the pool
+    let mut sc = scratch_take();
     let mut cb = Cbs {
         calendar: None, learning: None, mining_rel: None, price: None,
-        cal_memo: FxMap::default(), lc_memo: FxMap::default(), pm_memo: FxMap::default(),
+        cal_memo: std::mem::take(&mut sc.cal), lc_memo: std::mem::take(&mut sc.lc),
+        pm_memo: std::mem::take(&mut sc.pm),
         shared: None, lc_key: None, cal_key: None, pm_key: None,
         lc_rate: pro.lc_rate, cal_args: pro.wacc.map(|w| (pro.cadence, w)),
         pm_args: Some((x.p_first, x.rel_alpha, x.p_mature)),
@@ -1428,11 +1482,10 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
     let why = if engineered && x.capacity_applies { "engineered" } else { "ladder" };
     let res = if single {
         let (n, f, w) = programmes[0];
-        let mut caps: FxMap<(i64, i64), Cap> = FxMap::default();
         let terms: Option<Vec<core::SaleTerm<'_>>> = li.native_sale.as_ref().map(|(t, _)| {
             t.iter().map(|(kg, price, mkt, key)| core::SaleTerm { kg: *kg, price: *price, mkt: *mkt, key: key.as_str() }).collect()
         });
-        match price_rung(&li, terms.as_deref(), pro, n, f, Some(w), None, &mut cb, &mut caps, &mut stats) {
+        match price_rung(&li, terms.as_deref(), pro, n, f, Some(w), None, &mut cb, &mut sc.caps, &mut stats) {
             Ok(Some(Some(r))) => Some((n, f, Some(w), 1i64, r.total, r.g)),
             _ => None,
         }
@@ -1447,6 +1500,11 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
         t.rungs = cb.rungs.take().unwrap_or_default();
         t.sales = cb.sales.take().unwrap_or_default();
     }
+    sc.cal = std::mem::take(&mut cb.cal_memo);
+    sc.lc = std::mem::take(&mut cb.lc_memo);
+    sc.pm = std::mem::take(&mut cb.pm_memo);
+    drop(cb);
+    scratch_put(sc);
     match res {
         Some((n, f, Some(w), priced, total, g)) => KeyNext::Key(planted_key(total), g, n, f, w, priced),
         _ => KeyNext::HandBack(why),
