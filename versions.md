@@ -416,7 +416,7 @@ OneDrive:
 |---|---|
 | `M3fHandle.search` replayed on the 4,971 combos of 60 benef/search rows, three runs per build, the builds alternating, nothing else running | master v1.99.3 79.4 / 79.7 / 78.8 us a combo (median of 10 passes), this release 75.5 / 76.3 / 75.5 us: about 4.5% off. Every one of the 4,971 answers identical across all runs, floats compared by bits |
 | `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH, check 2 MATCH on every cell, check 8 0 violations; every count and every hash as at master v1.99.3 |
-%M10GATE%
+| `gate/gate_all.sh` on the whole release (no new steps: M10 adds no feature and no plant), which re-runs the replay and the e2e catalogs above on it | 91 steps, 0 bad: `m3f_live` (benef, raw, dials, engineered) and every `e2e_*` catalog as required; every plant still hits, the same counts as at master v1.99.3 (key-only winner 70 keys, loser 10,925, the audit's tail 226,414) |
 
 ## master v1.99.3
 
