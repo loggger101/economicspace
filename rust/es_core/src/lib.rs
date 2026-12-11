@@ -65,6 +65,15 @@ pub(crate) enum Outcome {
     },
 }
 
+/// `a == b` for names: equal lengths, then the same address (the hot path's
+/// names are one set of `'static` literals, so most matches stop here), then
+/// the first byte, then the bytes. Answers exactly as `a == b` does.
+#[inline(always)]
+pub(crate) fn same(a: &str, b: &str) -> bool {
+    let (x, y) = (a.as_bytes(), b.as_bytes());
+    x.len() == y.len() && (x.as_ptr() == y.as_ptr() || (x.first() == y.first() && x == y))
+}
+
 /// Python's two-argument `max(a, b)`: `a` unless `b > a`.
 #[inline(always)]
 pub(crate) fn py_max(a: f64, b: f64) -> f64 {
@@ -844,7 +853,7 @@ fn m3b_core<'py>(
     let Some(input) = sizing::in_from_names(&f, &b, cap) else { return Ok(Err(Pre::HandBack("loop_inputs"))) };
     let native = sizing::native_from(&item("cargo")?);
     let ran = sizing::run_native(r.g0, &input, native.as_ref(), &item("hold_refining")?, &item("cargo_water")?)?;
-    let get_f = |name: &str| f.iter().find(|(k, _)| *k == name).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    let get_f = |name: &str| f.iter().find(|(k, _)| crate::same(k, name)).map(|(_, v)| *v).unwrap_or(f64::NAN);
     let relaxv = item("relax_arg")?;
     let relax = if relaxv.is_none() { None } else { match bx(&relaxv) { Some(v) => Some(v), None => return Ok(Err(Pre::HandBack("not_exact"))) } };
     let ints = |n: &str| -> PyResult<Option<i64>> { Ok(item(n)?.downcast_exact::<PyInt>().ok().and_then(|i| i.extract().ok())) };
@@ -1034,8 +1043,8 @@ fn m3c2a_settle<'py>(
         if n.abs() < (1i64 << 53) { Some(n as f64) } else { None }
     };
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
-    let lf = |n: &str| li.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
-    let lb = |n: &str| li.b.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
+    let lf = |n: &str| li.f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v);
+    let lb = |n: &str| li.b.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v);
     // M3c1, as m3c1_settle runs it
     let dens = get(&s1, "density_gcm3")?;
     let density_gcm3 = if dens.is_none() { None } else { match fx(&dens) { Some(v) => Some(v), None => return back("not_exact") } };
@@ -1064,7 +1073,7 @@ fn m3c2a_settle<'py>(
         evaluator::Next1::Continue(d) => d,
         _ => return Ok(PyTuple::new(py, [s("not_m3c2")?])?.into_any()),
     };
-    let df = |n: &str| done.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    let df = |n: &str| done.f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
     let m_payload = df("m_payload");
     let feed_kg = df("feed_kg");
     // the knapsack step, as the loop takes it
@@ -1107,7 +1116,7 @@ fn m3c2a_settle<'py>(
             PyTuple::new(py, [s("recurse")?, r.into_any(), s(tag)?])?.into_any()
         }
         evaluator::Next2::Continue(vals, _hw) if through_plant => {
-            let v2 = |n: &str| vals.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+            let v2 = |n: &str| vals.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
             let (Some(dig_wh), Some(benef_wh), Some(water_wh), Some(refinery_rate), Some(isru_plant_rate),
                  Some(iproc), Some(plant_w), Some(isp), Some(dv_out), Some(leo_cap)) = (
                 lf("dig_wh"), lf("benef_wh"), lf("water_wh"), lf("refinery_rate"), lf("isru_plant_rate"),
@@ -1158,7 +1167,7 @@ fn m3c2a_settle<'py>(
                     PyTuple::new(py, [s("recurse")?, r.into_any(), s(tag)?])?.into_any()
                 }
                 evaluator::Next2::Continue(vals3, _) if through_shape => {
-                    let v3 = |n: &str| vals3.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+                    let v3 = |n: &str| vals3.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
                     let g = |n: &str| get(&s1, n);
                     let (Some(bulk_value), Some(max_dur), Some(synodic), Some(life_yr), Some(max_trips),
                          Some(spf)) = (
@@ -1339,7 +1348,7 @@ fn m3e_programme<'py>(py: Python<'py>, pro_kw: Bound<'py, PyDict>, d: Bound<'py,
         capacity_applies: b!("capacity_applies"), saturation_applies: b!("saturation_applies"),
         gross_base: f!("gross_base"), m_payload: f!("m_payload"),
         sale_terms: get("sale_terms")?.extract()?, payload_mix: get("payload_mix")?.extract()?,
-        phases: get("phases")?.extract()?, beneficiate: b!("beneficiate"),
+        phases: std::sync::Arc::new(get("phases")?.extract()?), beneficiate: b!("beneficiate"),
         price_engineered_hold: b!("price_engineered_hold"),
         prune_dominated_rungs: b!("prune_dominated_rungs"), on_profit: b!("on_profit"),
         mission_duration_yr: f!("mission_duration_yr"), cadence_yr: f!("cadence_yr"),

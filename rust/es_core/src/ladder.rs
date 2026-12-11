@@ -1295,7 +1295,7 @@ pub(crate) struct ProgIn {
     pub sale_terms: Vec<(f64, f64, f64, String)>,
     pub payload_mix: Vec<(String, f64)>,
     /// (name, price), in the phase table's order
-    pub phases: Vec<(String, f64)>,
+    pub phases: std::sync::Arc<Vec<(String, f64)>>,
     pub beneficiate: bool,
     pub price_engineered_hold: bool,
     pub prune_dominated_rungs: bool,
