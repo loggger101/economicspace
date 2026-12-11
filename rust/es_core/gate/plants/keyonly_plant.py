@@ -96,6 +96,10 @@ class PlantedHandle:
     def search(self, *a, **k):
         return self._planted(self.h.search(*a, **k))
 
+    def __getattr__(self, name):
+        # Every other method (M5's `.bound`, `.inexact`) is the real one's.
+        return getattr(self.h, name)
+
 
 def planted_handle(*a, **kw):
     return PlantedHandle(ORIG_HANDLE(*a, **kw))

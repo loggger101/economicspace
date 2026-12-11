@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.5"
+    pipeline_version: str = "1.49.6"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -4617,6 +4617,48 @@ def _closes_carrying_its_own_stage(
     )["viable"])
 
 
+# calc 1.49.6: `_closes_carrying_its_own_stage` in Rust (`es_core.Prefilter`,
+# `src/prefilter.rs`), with `_pass1_cascade` and `_ep_stage_floor` under it;
+# a call Rust cannot answer exactly (an inexact input, the solver's own
+# fallback, a division Python raises on) is answered by the Python.  A
+# measurement switch, read per body, never a fallback.
+_NATIVE_PREFILTER = True
+# [answered in Rust, by Python], this process
+_PREFILTER_COUNTS = [0, 0]
+
+
+def _prefilter2_cfg(config: CalcConfig) -> Dict[str, Any]:
+    """The config reads `es_core.Prefilter` takes, as the Python reads them."""
+    return dict(
+        g0=G0_M_S2,
+        model_tank_mass=bool(config.model_tank_mass),
+        model_low_thrust_time=bool(config.model_low_thrust_time),
+        size_ep_on_flown_load=bool(config.size_ep_on_flown_load),
+        model_propellant_boiloff=bool(config.model_propellant_boiloff),
+        damp_sizing_loop=bool(getattr(config, "damp_sizing_loop", False)),
+        station_keeping_floor_yr=config.station_keeping_floor_yr,
+        mining_hardware_kg=config.mining_hardware_kg,
+        return_vehicle_dry_kg=config.return_vehicle_dry_kg,
+        ep_target_thrust_yr=config.ep_target_thrust_yr)
+
+
+def _closes_stage2(pf, leo_capacity_kg, sizing_consts, ops, solar_w_per_kg,
+                   structure_frac, window_wait_yr, dv_out_m_s, dv_ret_m_s,
+                   tps_frac, isru, config) -> bool:
+    """`_closes_carrying_its_own_stage`, from Rust where it answers."""
+    if pf is not None:
+        r = pf.closes(leo_capacity_kg, sizing_consts, ops, solar_w_per_kg,
+                      structure_frac, window_wait_yr, dv_out_m_s, dv_ret_m_s,
+                      tps_frac, isru)
+        if r is not None:
+            _PREFILTER_COUNTS[0] += 1
+            return r
+        _PREFILTER_COUNTS[1] += 1
+    return _closes_carrying_its_own_stage(
+        leo_capacity_kg, sizing_consts, ops, solar_w_per_kg, structure_frac,
+        window_wait_yr, dv_out_m_s, dv_ret_m_s, tps_frac, isru, config)
+
+
 def _combo_can_close(
     leo_capacity_kg: float,
     consts:          Tuple[float, float, float, float],
@@ -5005,7 +5047,8 @@ def _load_rust():
             != _ES_LADDER_INPUTS
             or tuple(getattr(es_core, "M3F_EVENTS", ())) != _ES_FRAME_EVENTS
             or not hasattr(es_core, "M3fHandle")
-            or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES):
+            or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES
+            or not hasattr(es_core, "Prefilter")):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -6816,6 +6859,7 @@ _RUST_COUNTER_NAMES = (
     "loop_knapsack_rust", "loop_knapsack_python", "ladder_rust",
     "ladder_python", "ladder_selfcheck_mismatch", "cargo_rust", "cargo_python",
     "frame_rust", "frame_python", "search_rust", "search_python",
+    "prefilter_rust", "prefilter_python", "bound_rust", "bound_python",
 )
 
 
@@ -6827,7 +6871,8 @@ def _rust_counters() -> Optional[Tuple[int, ...]]:
     st = _ES_LADDER.stats()
     return (_ES_SOLVER.counts() + _ES_LOOP.counts() + _ES_LOOP.knapsack_counts()
             + (st["fast"], st["fallback"], st["selfcheck_mismatch"])
-            + tuple(_sv_cargo_rs.counts()) + tuple(_FRAME_COUNTS))
+            + tuple(_sv_cargo_rs.counts()) + tuple(_FRAME_COUNTS)
+            + tuple(_PREFILTER_COUNTS) + tuple(_BOUND_COUNTS))
 
 
 def _counter_delta(after: Tuple[int, ...], before: Tuple[int, ...]) -> Tuple[int, ...]:
@@ -6861,7 +6906,9 @@ def _report_rust_counters(totals: Tuple[int, ...]) -> None:
             ("ladder       ", "ladder_rust", "ladder_python"),
             ("cargo calls  ", "cargo_rust", "cargo_python"),
             ("candidates   ", "frame_rust", "frame_python"),
-            ("ratio search ", "search_rust", "search_python")):
+            ("ratio search ", "search_rust", "search_python"),
+            ("pre-filter 2 ", "prefilter_rust", "prefilter_python"),
+            ("combo bound  ", "bound_rust", "bound_python")):
         print(f"    {label}  {share(fast, slow)}")
         if c[fast] == 0 and c[slow] > 0:
             print(f"     WARN   every {label.strip()} call fell back to Python")
@@ -9682,7 +9729,9 @@ def _m3f_body_dicts(asteroid_row: Row, bulk_value_per_kg: float,
         max_concentration_ratio=float(config.max_concentration_ratio),
         concentration_search_steps=int(config.concentration_search_steps),
         search_concentration_past_purity=bool(config.search_concentration_past_purity),
-        config_market_mode=_market_mode(config))
+        config_market_mode=_market_mode(config),
+        # calc 1.49.6: the combo bound's regime test
+        combo_bound_applies=bool(_combo_bound_applies(config, market_mode)))
     return run, body, extra, s1, s2
 
 
@@ -9774,6 +9823,37 @@ def _m3f_handle(asteroid_row: Row, vehicle: Row, propellant: Row,
 
 
 _HANDED_BACK = object()
+
+# calc 1.49.6: the combo bound's key from Rust (`M3fHandle.bound`, the
+# handle the combo's candidates are evaluated on); a combo Rust cannot bound
+# exactly is bounded by `_combo_key_bound`.  A measurement switch.
+_NATIVE_BOUND = True
+# [bounded in Rust, by Python], this process
+_BOUND_COUNTS = [0, 0]
+
+
+def _bound_key(asteroid_row, vehicle, propellant, bulk_value_per_kg,
+               dv_out_m_s, dv_ret_m_s, ops_df, config, phases, aero, isru,
+               ctx, market_mode, tps_frac, markets, refinery, dv_capture_m_s):
+    """`_combo_key_bound(...)[0]`, from Rust where it answers."""
+    if (_NATIVE_BOUND and _NATIVE_FRAME and _ES_CORE is not None
+            and ctx is not None):
+        h = _m3f_handle(asteroid_row, vehicle, propellant, bulk_value_per_kg,
+                        ops_df, config, phases, markets, isru, ctx, market_mode,
+                        refinery)
+        key = h.bound(dict(
+            dv_out_m_s=dv_out_m_s, dv_ret_m_s=dv_ret_m_s, aero=aero,
+            tps_frac=tps_frac, isru=bool(isru), power_rtg=False,
+            target_ratio=1.0, beneficiate=None, dv_capture_m_s=dv_capture_m_s,
+            relax=False))
+        if key is not None:
+            _BOUND_COUNTS[0] += 1
+            return key
+        _BOUND_COUNTS[1] += 1
+    return _combo_key_bound(
+        asteroid_row, vehicle, propellant, bulk_value_per_kg, dv_out_m_s,
+        dv_ret_m_s, ops_df, config, phases, aero, isru, ctx, market_mode,
+        tps_frac=tps_frac)[0]
 
 
 def _m3f_solve(h, cand: Dict[str, Any]):
@@ -10474,6 +10554,9 @@ def evaluate_asteroid(
     # v1.41.0: the combo bound, resolved once per asteroid.  See
     # `_combo_key_bound`; off, or under a regime its proof does not cover,
     # every combo is solved exactly as before.
+    # calc 1.49.6: the pre-filter's second stage in Rust; see `_closes_stage2`
+    prefilter2 = (_ES_CORE.Prefilter(_prefilter2_cfg(config))
+                  if _ES_CORE is not None and _NATIVE_PREFILTER else None)
     bound_on = (bool(getattr(config, "prune_dominated_combos", True))
                 and _combo_bound_applies(config, market_mode))
 
@@ -10558,8 +10641,8 @@ def evaluate_asteroid(
                     # Δv × ISRU) replaces one per ratio per power source, which
                     # is ~8 to ~16 of them.  See the function for why refusing
                     # here is a decision rather than a guess.
-                    if sizing_consts is not None and not _closes_carrying_its_own_stage(
-                            leo_cap, sizing_consts, ctx.ops,
+                    if sizing_consts is not None and not _closes_stage2(
+                            prefilter2, leo_cap, sizing_consts, ctx.ops,
                             ctx.solar_w_per_kg, ctx.structure_frac,
                             window_wait_yr, dv_out, dv_ret, dv_tps,
                             isru, config):
@@ -10573,10 +10656,11 @@ def evaluate_asteroid(
                 for power_mode in power_modes:
                     if bound_on:
                         if bound is None:
-                            bound = _combo_key_bound(
+                            bound = _bound_key(
                                 asteroid_row, vehicle, propellant, bulk_value,
                                 dv_out, dv_ret, ops_df, config, phases, dv_aero,
-                                isru, ctx, market_mode, tps_frac=dv_tps)[0]
+                                isru, ctx, market_mode, dv_tps, markets,
+                                refinery, dv_capture)
                         if bound <= best_key:
                             continue
                     result = evaluate_combo(

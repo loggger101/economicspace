@@ -195,6 +195,9 @@ pub(crate) struct Parsed {
     bound_rel: f64,
     // M4: `evaluate_combo`'s own dials (None: not exact, `search` hands back)
     search: Option<Search>,
+    // M5b: the combo bound's config reads (None: not exact, `bound` hands back)
+    p1: crate::prefilter::P1,
+    bound_applies: Option<bool>,
 }
 
 impl Parsed {
@@ -300,6 +303,15 @@ impl Parsed {
             wave_clock: nx!(bx(&g2("model_market_wave_clock")?)),
             bound_rel: nx!(fx(&g2("bound_rel")?)),
             search: Search::from_dict(&h.s2)?,
+            p1: crate::prefilter::P1 {
+                g0: r.g0, model_tank_mass: r.model_tank_mass,
+                model_propellant_boiloff: r.model_propellant_boiloff,
+                station_keeping_floor_yr: r.station_keeping_floor_yr,
+                mining_hardware_kg: pf("mining_hardware_kg"),
+                return_vehicle_dry_kg: pf("return_vehicle_dry_kg"),
+                ep_target_thrust_yr: pf("ep_target_thrust_yr"),
+            },
+            bound_applies: bx(&g2("combo_bound_applies")?),
             r, bd, c, pass_f, pass_b, relax_osc, native,
         };
         Ok(Ok(p))
@@ -778,6 +790,14 @@ impl M3fHandle {
         self.answer(py, &cand, Args { cap, depth, damped, relax, resize }, trace)
     }
 
+    /// M5b: `_combo_key_bound(...)[0]` for the combo arguments in `cand`, or
+    /// None where Python must answer.
+    fn bound(&self, cand: Bound<'_, PyDict>) -> PyResult<Option<(f64, f64)>> {
+        let Ok(p) = &self.p else { return Ok(None) };
+        let Some(x) = crate::read_cand(&cand)? else { return Ok(None) };
+        Ok(p.bound(&x))
+    }
+
     /// M4: the combo's whole ratio search; answers as `key` does, with the
     /// count of candidates evaluated where `key` gives frames.
     #[pyo3(signature = (cand, trace=false))]
@@ -1003,4 +1023,203 @@ fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
         }
     }
     Ok(Ok(best))
+}
+
+// ── M5b: the combo bound (`_combo_key_bound`'s key) ─────────────────────────
+
+const NO_BOUND: (f64, f64) = (f64::INFINITY, f64::INFINITY);
+const NO_RESULT: (f64, f64) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+
+/// `int(x)` of a float: None where Python raises or past 2**53.
+fn py_int(x: f64) -> Option<i64> {
+    if !x.is_finite() {
+        return None;
+    }
+    let t = x.trunc();
+    if t.abs() >= 9_007_199_254_740_992.0 {
+        return None;
+    }
+    Some(t as i64)
+}
+
+impl Parsed {
+    /// `_combo_key_bound(...)[0]` for the candidate's combo arguments in `x`
+    /// (its Δv, aero, ISRU and shield fraction): the key no result of this
+    /// combo can beat, line for line.  None where Python must answer.
+    pub(crate) fn bound(&self, x: &evaluator::Cand) -> Option<(f64, f64)> {
+        let p = self;
+        if !p.bound_applies? {
+            return Some(NO_BOUND);
+        }
+        let cin = p.cin.as_ref()?;
+        let ops_c = &cin.ops;
+        let (c, bd, r) = (&p.c, &p.bd, &p.r);
+        let leo = c.leo_cap;
+        if leo <= 0.0 {
+            return Some(NO_RESULT);
+        }
+        let sc: crate::prefilter::Sc = (c.dv_penalty, c.thruster_eff_row, c.thruster_kg_per_n_row,
+                                        c.tank_frac, c.isp_s_val, c.boiloff_pct);
+        let dv_penalty = c.dv_penalty;
+        let tank_frac = if r.model_tank_mass { c.tank_frac } else { 0.0 };
+        let tps_frac = if x.aero == Some(true) {
+            x.tps_frac.unwrap_or(r.heat_shield_frac_of_payload)
+        } else {
+            0.0
+        };
+        let d0 = p.rvd;
+        let p1 = &p.p1;
+        let Some((pass1, dv_ret_eff)) = crate::prefilter::pass1_cascade(
+            p1, leo, sc, bd.structure_frac, bd.window_wait_yr, x.dv_out_m_s, x.dv_ret_m_s, tps_frac, x.isru)?
+            else { return Some(NO_BOUND) };
+        let (viable1, _mo, _mr, k_ret, r_ret) = crate::prefilter::cascade(&pass1);
+        if !viable1 {
+            return Some(NO_RESULT);
+        }
+        let (mut ep_kg, mut ep_w) = (0.0f64, 0.0f64);
+        if r.model_low_thrust_time && dv_penalty > 1.0 && !p.flown {
+            let (k, w) = crate::prefilter::ep_stage_floor(p1, &pass1, sc, &bd.ops, bd.solar_w_per_kg, tps_frac, !x.isru)?;
+            ep_kg = crate::py_max(0.0, k - 0.01 * crate::py_max(k, 1.0));
+            ep_w = crate::py_max(0.0, w);
+        }
+        let mut casc_payload = match pass1 {
+            crate::Outcome::Full { m_payload_max, .. } | crate::Outcome::Isru { m_payload_max, .. } => m_payload_max,
+            crate::Outcome::Infeasible { .. } => 0.0,
+        };
+        if ep_kg > 0.0 {
+            let o = crate::solve(p1.g0, leo, c.isp_s_val, x.dv_out_m_s * dv_penalty, dv_ret_eff,
+                                 p1.mining_hardware_kg + ep_kg, d0, tps_frac, x.isru, bd.structure_frac, tank_frac)?;
+            casc_payload = match o {
+                crate::Outcome::Full { m_payload_max, .. } | crate::Outcome::Isru { m_payload_max, .. } => m_payload_max,
+                crate::Outcome::Infeasible { .. } => return Some(NO_RESULT),
+            };
+        }
+        // `asteroid_mission_duration_yr(dv_out * pen, dv_ret * pen, mining_yr=stay_floor)`
+        let stay_floor = r.station_keeping_floor_yr + bd.window_wait_yr;
+        let outbound_yr = crate::py_max(0.5, 0.000_23 * (x.dv_out_m_s * dv_penalty));
+        let return_yr = crate::py_max(0.5, 0.000_23 * (x.dv_ret_m_s * dv_penalty));
+        let duration_floor = crate::py_max(1.0, outbound_yr + stay_floor + return_yr);
+        if duration_floor > p.max_dur {
+            return Some(NO_RESULT);
+        }
+        let density = match p.density_gcm3 {
+            Some(d) if d > 0.0 => d,
+            _ => 2.0,
+        };
+        let payload_ub = crate::py_min(crate::py_min(casc_payload, bd.mineable_kg), 0.25 * p.fairing_m3 * 1000.0 * density);
+        let bulk = p.bulk_value;
+        let prices: Vec<f64> = p.phases5.iter().map(|ph| ph.2).collect();
+        let mut gross_ub;
+        if bulk < 0.0 || !prices.iter().all(|&pr| pr >= 0.0) {
+            // `max([0.0, bulk] + [p for p in prices if p == p])`
+            let mut m = 0.0f64;
+            for v in std::iter::once(bulk).chain(prices.iter().copied().filter(|v| !v.is_nan())) {
+                if v > m {
+                    m = v;
+                }
+            }
+            gross_ub = payload_ub * m;
+        } else {
+            let mut per_kg = bulk;
+            let fracs: Vec<f64> = p.phases5.iter().map(|ph| ph.1).collect();
+            let frac_sum = evaluator::py_sum(&fracs);
+            if frac_sum > 0.0 {
+                let fp: Vec<f64> = p.phases5.iter().map(|ph| ph.1 * ph.2).collect();
+                per_kg = crate::py_max(per_kg, evaluator::py_sum(&fp) / frac_sum);
+            }
+            gross_ub = payload_ub * per_kg;
+            if r.use_beneficiation && !p.phases5.is_empty() && payload_ub > 0.0 {
+                let feed_ub = crate::py_max(payload_ub, crate::py_min(bd.throughput_cap_kg, bd.mineable_kg));
+                let (value, ..) = sizing::full_mix(p.native.as_ref()?, payload_ub, feed_ub)??;
+                gross_ub = crate::py_max(gross_ub, value);
+            }
+        }
+        gross_ub *= 1.0 + 1e-9;
+        let price_leo = cin.usd_per_kg_to_leo;
+        let prop_per_kg = cin.cost_per_kg_prop;
+        let cont = 1.0 + cin.contingency_fraction;
+        let rates = [price_leo, prop_per_kg, ops_c.hw_per_kg, ops_c.lander_per_kg,
+                     ops_c.capsule_earth_per_kg, ops_c.berthing_per_kg, ops_c.power_per_w,
+                     ops_c.ep_drive_per_kw, ops_c.tank_per_kg, ops_c.ops_per_year, ops_c.tps_per_kg,
+                     ops_c.recovery_earth, ops_c.licensing_earth, ops_c.recovery_depot,
+                     ops_c.licensing_depot, cin.isru_processing_usd_per_kg];
+        let salvage = ops_c.salvage;
+        if !rates.iter().all(|v| v.is_finite() && *v >= 0.0) || !(cont > 0.0) || !(0.0 <= salvage && salvage <= 1.0) {
+            return Some(NO_BOUND);
+        }
+        let (r_out, k_out) = match pass1 {
+            crate::Outcome::Full { r_out, k_out, .. } | crate::Outcome::Isru { r_out, k_out, .. } => (r_out, k_out),
+            crate::Outcome::Infeasible { .. } => return None,
+        };
+        let shield = 1.0 + tps_frac;
+        let return_prop = k_ret * shield * d0 * (r_ret - 1.0);
+        let max_trips_raw = ops_c.max_trips_raw;
+        let trips_cap_on = p.svc_life && p.trip_lim && max_trips_raw > 0.0;
+        let mut rig_kg = cin.mining_hardware_kg;
+        if cin.model_repeat_manifest {
+            let n_cfg = cin.nre_amortization_missions.max(1);
+            let cap = if trips_cap_on { py_int(max_trips_raw)?.max(1) } else { 0 };
+            let share = if p.market_mode == "single_mission" {
+                1.0
+            } else if !p.dials.optimise_programme_scale {
+                let num = if cap != 0 { (n_cfg as f64 / cap as f64).ceil() } else { 1.0 };
+                num / n_cfg as f64
+            } else if cap != 0 {
+                1.0 / cap as f64
+            } else {
+                0.0
+            };
+            rig_kg = cin.mining_hardware_kg * share;
+        }
+        let at_asteroid = rig_kg + shield * d0 + tank_frac * return_prop + (if x.isru { 0.0 } else { return_prop });
+        let outbound_prop = at_asteroid * k_out * (r_out - 1.0);
+        let launch = price_leo * at_asteroid * (1.0 + k_out * (r_out - 1.0) * (1.0 + tank_frac));
+        let capsule_per_kg = if cin.needs_lander {
+            ops_c.lander_per_kg
+        } else if cin.returns_to_earth {
+            ops_c.capsule_earth_per_kg
+        } else {
+            ops_c.berthing_per_kg
+        };
+        let (recovery, licensing) = if cin.returns_to_earth {
+            (ops_c.recovery_earth, ops_c.licensing_earth)
+        } else {
+            (ops_c.recovery_depot, ops_c.licensing_depot)
+        };
+        let mut rig_share = 0.0;
+        if trips_cap_on {
+            rig_share = cin.mining_hardware_kg * ops_c.hw_per_kg * (1.0 - salvage) / py_int(max_trips_raw)?.max(1) as f64;
+        }
+        let mut per_unit = 0.0;
+        if !cin.model_learning_curve {
+            let mut ep_rated = 1.0;
+            if p.rated_on && p.ep_w > 0.0 {
+                ep_rated = p.base_w / p.ep_w;
+            }
+            per_unit = d0 * capsule_per_kg
+                + (if tps_frac > 0.0 { tps_frac * d0 * ops_c.tps_per_kg } else { 0.0 })
+                + tank_frac * (outbound_prop + return_prop) * ops_c.tank_per_kg
+                + ep_w * ops_c.power_per_w * ep_rated
+                + ep_w / 1000.0 * ops_c.ep_drive_per_kw;
+        }
+        let lines = launch
+            + outbound_prop * prop_per_kg
+            + return_prop * (if x.isru { cin.isru_processing_usd_per_kg } else { prop_per_kg })
+            + rig_share + per_unit
+            + ops_c.ops_per_year * duration_floor
+            + recovery + licensing
+            + (if cin.charge_insurance && ops_c.liability_cost > 0.0 { ops_c.liability_cost } else { 0.0 });
+        let cost_lb = cont * lines * (1.0 - 1e-9);
+        #[cfg(feature = "planted_bound_defect")]
+        let cost_lb = cost_lb * 1.6;
+        Some(if p.on_profit {
+            (0.0, gross_ub - cost_lb)
+        } else if gross_ub - cost_lb > 0.0 {
+            (1.0, gross_ub - cost_lb)
+        } else if gross_ub > 0.0 {
+            (0.0, -(cost_lb / gross_ub))
+        } else {
+            (-1.0, -cost_lb)
+        })
+    }
 }
