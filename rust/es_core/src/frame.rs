@@ -177,6 +177,8 @@ pub(crate) struct Parsed {
     market_mode: String,
     dens5: Vec<(String, f64)>,
     phases5: Vec<(String, f64, f64, f64, String)>,
+    /// `phases5` as the ladder reads it, (name, price), built once a handle (M7)
+    phases2: std::sync::Arc<Vec<(String, f64)>>,
     relt: (f64, f64, f64, f64, f64),
     // M3e: the prologue's fixed keywords, parsed; the dials
     cin: Option<cost::In>,
@@ -232,8 +234,8 @@ impl Parsed {
                        "refit_rtg_ceiling", "has_refinery", "has_phases"].into_iter().enumerate() {
             pass_b[i] = (n, nx!(bx(&e(n)?)));
         }
-        let pf = |n: &str| pass_f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
-        let pb = |n: &str| pass_b.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(false);
+        let pf = |n: &str| pass_f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
+        let pb = |n: &str| pass_b.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(false);
         let relax_osc = nx!(bx(&e("relax_oscillating_sizing")?));
         let native = sizing::native_from(&e("cargo")?);
         let g1 = |n: &str| get(&h.s1, n);
@@ -280,6 +282,7 @@ impl Parsed {
             market_mode: g1("market_mode")?.extract()?,
             dens5: g1("phase_density")?.extract()?,
             phases5: g1("phases")?.extract()?,
+            phases2: Default::default(),
             relt: g1("reliability")?.extract()?,
             cin: crate::cost_in(&h.s2)?,
             on_profit: nx!(bx(&g2("on_profit")?)),
@@ -314,6 +317,8 @@ impl Parsed {
             bound_applies: bx(&g2("combo_bound_applies")?),
             r, bd, c, pass_f, pass_b, relax_osc, native,
         };
+        let mut p = p;
+        p.phases2 = std::sync::Arc::new(p.phases5.iter().map(|(n, _f, pr, _m, _k)| (n.clone(), *pr)).collect());
         Ok(Ok(p))
     }
 }
@@ -354,7 +359,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         else { return Ok(Err("loop_inputs")) };
     let ran = sizing::run_native(p.r.g0, &input, p.native.as_ref(), hold_cb, water_cb)?;
     // the first match in `to_loop`'s list, then the passthrough's
-    let get_f = |name: &str| li.f.iter().chain(p.pass_f.iter()).find(|(k, _)| *k == name)
+    let get_f = |name: &str| li.f.iter().chain(p.pass_f.iter()).find(|(k, _)| crate::same(k, name))
         .map(|(_, v)| *v).unwrap_or(f64::NAN);
     let a = evaluator::After {
         relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, damped_steps: args.damped,
@@ -399,11 +404,11 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         evaluator::Next::Continue { .. } => {}
     }
 
-    let lf_scan = |n: &str| li.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
-    let lb_scan = |n: &str| li.b.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
+    let lf_scan = |n: &str| li.f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v);
+    let lb_scan = |n: &str| li.b.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v);
     // `to_loop`'s lists are fixed: read at the name's place when it is there
-    let lf = |i: usize, n: &str| match li.f.get(i) { Some((k, v)) if *k == n => Some(*v), _ => lf_scan(n) };
-    let lb = |i: usize, n: &str| match li.b.get(i) { Some((k, v)) if *k == n => Some(*v), _ => lb_scan(n) };
+    let lf = |i: usize, n: &str| match li.f.get(i) { Some((k, v)) if crate::same(k, n) => Some(*v), _ => lf_scan(n) };
+    let lb = |i: usize, n: &str| match li.b.get(i) { Some((k, v)) if crate::same(k, n) => Some(*v), _ => lb_scan(n) };
     // M3c1
     let (Some(isru), Some(beneficiate), Some(models_boiloff), Some(target_ratio)) =
         (lb(3, "isru"), lb(4, "beneficiate"), lb(1, "models_boiloff"), lf(25, "target_ratio")) else { return Ok(Err("m3a")) };
@@ -432,7 +437,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             evaluator::Next1::Continue(d) => break d,
         }
     };
-    let df = |n: &str| done.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    let df = |n: &str| done.f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
     let m_payload = df("m_payload");
     let feed_kg = df("feed_kg");
 
@@ -464,7 +469,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         evaluator::Next2::Recurse(r) => return recurse(Args::settle(&r), t),
         evaluator::Next2::Continue(vals, _hw) => vals,
     };
-    let v2 = |n: &str| vals.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    let v2 = |n: &str| vals.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
 
     // M3c2b: the plant settle
     let (Some(dig_wh), Some(benef_wh), Some(water_wh), Some(refinery_rate), Some(isru_plant_rate),
@@ -502,7 +507,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         evaluator::Next2::Recurse(r) => return recurse(Args::settle(&r), t),
         evaluator::Next2::Continue(vals3, _) => vals3,
     };
-    let v3 = |n: &str| vals3.iter().find(|(k, _)| *k == n).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    let v3 = |n: &str| vals3.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
 
     // M3d: the delivered value and the mission shape
     let mix = if beneficiate && p.has_phases {
@@ -531,14 +536,18 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         reliability: p.relt, repair_depth: a.repair_depth,
         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
     };
-    let sh = match evaluator::shape(&x4) {
+    let mut sh = match evaluator::shape(&x4) {
         evaluator::Next3::Refuse => return Ok(Ok(None)),
         evaluator::Next3::HandBack(why) => return Ok(Err(why)),
         evaluator::Next3::Recurse(r) => return recurse(Args::settle(&r), t),
         evaluator::Next3::Continue(sh) => sh,
     };
-    let sf = |n: &str| sh.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
-    let sb = |n: &str| sh.b.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
+    // M7: moved into the ladder's input below rather than cloned; nothing
+    // else reads them off `sh`
+    let sale_terms = std::mem::take(&mut sh.sale_terms);
+    let payload_mix = std::mem::take(&mut sh.payload_mix);
+    let sf = |n: &str| sh.f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v);
+    let sb = |n: &str| sh.b.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v);
 
     // M3e: the cost prologue, the programme choice and the key
     let Some(rig) = sh.rig_trips else { return Ok(Err("rig_trips")) };
@@ -593,8 +602,8 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         model_body_resource_budget: p.budget, body_kg: p.body_kg,
         feed_kg, isru_feed_kg: v2("isru_feed_kg"), resize_load: a.resize_load,
         capacity_applies, saturation_applies, gross_base, m_payload,
-        sale_terms: sh.sale_terms.clone(), payload_mix: sh.payload_mix.clone(),
-        phases: p.phases5.iter().map(|(n, _f, pr, _m, _k)| (n.clone(), *pr)).collect(),
+        sale_terms, payload_mix,
+        phases: p.phases2.clone(),
         beneficiate, price_engineered_hold: p.price_engineered_hold,
         prune_dominated_rungs: p.prune_dominated_rungs, on_profit,
         mission_duration_yr, cadence_yr, p_launch, p_cruise, p_first, rel_alpha, p_mature,

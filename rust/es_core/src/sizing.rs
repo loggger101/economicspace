@@ -187,6 +187,11 @@ pub(crate) struct Native {
     phases: Vec<(String, f64, f64)>,
     refinery: Option<(Vec<(String, f64)>, f64)>,
     recovery: f64,
+    /// `svc::by_price`'s permutation of `phases`, sorted once (M7): the
+    /// same stable sort on the same prices, so the same order
+    order: Vec<usize>,
+    /// each phase's refinery rate, as `hold`'s lookup finds it by name (M7)
+    rates: Vec<f64>,
 }
 
 fn read_native(v: &Bound<'_, PyAny>) -> Option<Native> {
@@ -233,7 +238,17 @@ fn read_native(v: &Bound<'_, PyAny>) -> Option<Native> {
         }
     }
     let recovery = t.get_item(2).ok()?.downcast_exact::<PyFloat>().ok()?.value();
-    Some(Native { phases, refinery, recovery })
+    // M7: the order `svc::by_price` gives, as indices (a stable sort on the
+    // same key); the prices are not NaN (refused above), so it cannot panic
+    let mut order: Vec<usize> = (0..phases.len()).collect();
+    order.sort_by(|&a, &b| (-phases[a].2).partial_cmp(&(-phases[b].2)).unwrap());
+    // M7: the rate `hold`'s scan would find for each phase: the first key
+    // equal to its name, else 0.0
+    let rates = phases.iter().map(|(name, _, _)| match &refinery {
+        Some((m, _)) => m.iter().find(|(k, _)| k == name).map(|(_, v)| *v).unwrap_or(0.0),
+        None => 0.0,
+    }).collect();
+    Some(Native { phases, refinery, recovery, order, rates })
 }
 
 /// The ordered phase table (`_PHASE_ORDER_CACHE`'s list), built once a run.
@@ -244,16 +259,26 @@ struct NativeView<'a> {
 
 impl<'a> NativeView<'a> {
     fn new(n: &'a Native) -> Self {
-        let ph: Vec<svc::Phase<'a>> = n.phases.iter()
-            .map(|(name, f, p)| svc::Phase { name: name.as_str(), frac: *f, price: *p }).collect();
-        NativeView { n, ordered: svc::by_price(&ph) }
+        // M7: the handle's order, not a sort per call (`svc::by_price`'s)
+        let ordered = n.order.iter().map(|&i| {
+            let (name, f, p) = &n.phases[i];
+            svc::Phase { name: name.as_str(), frac: *f, price: *p }
+        }).collect();
+        NativeView { n, ordered }
     }
     /// `_hold_refining(refinery, phases, p, f, beneficiate, recovery)`.
     fn hold(&self, p: f64, f: f64, beneficiate: bool) -> Step<(f64, Option<f64>)> {
         let r = match &self.n.refinery {
             None => svc::hold_refining(None, &self.ordered, p, f, beneficiate, self.n.recovery),
             Some((m, raw)) => {
+                // M7: a phase's name is the handle's own string, so its address
+                // finds its rate; any other name scans as before
                 let per = |name: &str| -> f64 {
+                    for (i, (k, _, _)) in self.n.phases.iter().enumerate() {
+                        if k.as_ptr() == name.as_ptr() && k.len() == name.len() {
+                            return self.n.rates[i];
+                        }
+                    }
                     m.iter().find(|(k, _)| k == name).map(|(_, v)| *v).unwrap_or(0.0)
                 };
                 svc::hold_refining(Some((&per, *raw)), &self.ordered, p, f, beneficiate, self.n.recovery)
@@ -1227,12 +1252,12 @@ pub(crate) fn in_from_parts(
             let mut x = In { f: [0.0; F_NAMES.len()], b: [false; B_NAMES.len()], payload_cap: cap };
             let mut ok = true;
             for ((k, v), (mk, i)) in fs[0].iter().chain(fs[1]).zip(fm) {
-                if k != mk { ok = false; break; }
+                if !crate::same(k, mk) { ok = false; break; }
                 x.f[*i] = *v;
             }
             if ok {
                 for ((k, v), (mk, i)) in bs[0].iter().chain(bs[1]).zip(bm) {
-                    if k != mk { ok = false; break; }
+                    if !crate::same(k, mk) { ok = false; break; }
                     x.b[*i] = *v;
                 }
             }
