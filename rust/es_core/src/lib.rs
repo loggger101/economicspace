@@ -23,6 +23,7 @@
 mod cost;
 mod evaluator;
 mod frame;
+mod prefilter;
 mod helpers;
 mod ladder;
 mod sizing;
@@ -497,6 +498,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_sec_m3e")
         || cfg!(feature = "planted_sec_m3f")
         || cfg!(feature = "planted_search_defect")
+        || cfg!(feature = "planted_prefilter_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")
@@ -1434,6 +1436,7 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(m3e_programme, m)?)?;
     m.add_function(wrap_pyfunction!(m3f_key, m)?)?;
     m.add_class::<frame::M3fHandle>()?;
+    m.add_class::<prefilter::Prefilter>()?;
     // the kinds of `m3f_key`'s check 8 events; calc refuses a build without them
     m.add("M3F_EVENTS", ("solve", "ladder"))?;
     // calc's `_LOAD_RESIZE_TRIES`, which the native body-budget resize repeats
