@@ -1374,6 +1374,238 @@ def m3e(argv):
     return 0 if ok else 1
 
 
+def s1_dict(a):
+    """What M3c's and M3d's sections read besides the loop's inputs, from a
+    frame's own arguments (the replay of M3d builds the same)."""
+    import pandas as pd
+    cfg = a["config"]
+    row = a["asteroid_row"]
+    d = row.get("density_gcm3")
+    vc = a["vehicle"].get(calc._VEHICLE_CONSTS_KEY) or calc._vehicle_consts(a["vehicle"])
+    ops_c = calc._ops_cost_constants(a["ops_df"])
+    markets, phases = a["markets"], a["phases"] or []
+    pd_ = a["ctx"].phase_density_kg_per_L or {}
+    return dict(
+        density_gcm3=None if d is None or pd.isna(d) else float(d),
+        fairing_m3=vc[0],
+        model_isru_feed_budget=bool(cfg.model_isru_feed_budget),
+        reclose_volume_capped_hold=bool(cfg.reclose_volume_capped_hold),
+        density_kg_per_L=float(a["propellant"].get("density_kg_per_L") or 0.0),
+        launch_capacity_rtol=float(getattr(cfg, "launch_capacity_rtol", 0.0)),
+        repair_settled_overshoot=bool(getattr(cfg, "repair_settled_overshoot", False)),
+        model_launch_liquid_volume=bool(cfg.model_launch_liquid_volume),
+        bulk_value_per_kg=float(a["bulk_value_per_kg"]),
+        model_cargo_volume=bool(cfg.model_cargo_volume),
+        phase_density=[(str(k), float(v)) for k, v in pd_.items()],
+        max_mission_duration_yr=float(cfg.max_mission_duration_yr),
+        model_launch_windows=bool(cfg.model_launch_windows),
+        synodic_yr=float(a["ctx"].synodic_yr),
+        model_rig_service_life=bool(cfg.model_rig_service_life),
+        life_yr=float(ops_c[1]), max_trips_raw=float(ops_c[3]),
+        model_rig_calendar_cadence=bool(cfg.model_rig_calendar_cadence),
+        model_rig_trip_limit=bool(cfg.model_rig_trip_limit),
+        market_mode=a["market_mode"] or calc._market_mode(cfg),
+        has_markets=markets is not None,
+        sell_surplus_at_discount=bool(cfg.sell_surplus_at_discount),
+        surplus_price_fraction=float(cfg.surplus_price_fraction),
+        phases=[(n, float(f), float(p), float(calc.phase_market_kg(markets, n)),
+                 str(calc.phase_market_key(markets, n))) for n, f, p in phases],
+        model_reliability=bool(cfg.model_reliability),
+        reliability=(tuple(float(v) for v in calc._ops_reliability_constants(a["ops_df"]))
+                     if cfg.model_reliability else (1.0, 0.0, 1.0, 1.0, 1.0)))
+
+
+def s2_dict(a):
+    """The cost prologue's fixed keywords (its per-frame ones are set by Rust)
+    and the programme choice's dials."""
+    sys.path.insert(0, HERE)
+    import verify_prologue
+    cfg, ctx = a["config"], a["ctx"]
+    mc0 = dict.fromkeys(("m_launch", "m_outbound_prop", "m_return_prop", "refinery_kg",
+                         "isru_plant_kg", "m_dry_return", "m_tank_return", "m_tank_outbound",
+                         "m_tps", "m_at_asteroid"), 0.0)
+    s2 = verify_prologue.prologue_inputs(mc0, a["vehicle"], a["propellant"], a["ops_df"], cfg,
+                                         0.0, rig_trips=(1, 1, None))
+    body_kg = None
+    if cfg.model_body_resource_budget:
+        try:
+            body_kg = float(a["asteroid_row"].get("estimated_mass_kg"))
+        except (TypeError, ValueError):
+            body_kg = None
+    s2.update(
+        on_profit=bool(calc._selects_on_profit(cfg.selection_objective)),
+        model_rated_array_cost=bool(cfg.model_rated_array_cost),
+        array_oversize_factor=float(ctx.array_oversize_factor),
+        optimise_programme_scale=bool(cfg.optimise_programme_scale),
+        max_fleet_ships=int(cfg.max_fleet_ships),
+        programme_search_steps=int(cfg.programme_search_steps),
+        model_body_resource_budget=bool(cfg.model_body_resource_budget), body_kg=body_kg,
+        price_engineered_hold=bool(cfg.price_engineered_hold),
+        prune_dominated_rungs=bool(getattr(cfg, "prune_dominated_rungs", True)),
+        model_reliability_growth=bool(cfg.model_reliability_growth),
+        model_market_wave_clock=bool(cfg.model_market_wave_clock),
+        bound_rel=float(calc._BOUND_REL))
+    return s2
+
+
+def extra_dict(a):
+    """The loop's passthrough keywords, the knapsack's `cargo`, and both
+    pairs of knapsack callbacks (they close over `beneficiate`)."""
+    cfg, ctx = a["config"], a["ctx"]
+    refinery, phases, row = a["refinery"], a["phases"], a["asteroid_row"]
+    rec = cfg.beneficiation_recovery
+    e = dict(passthrough(a))
+    e.update(
+        cargo=(refinery, phases, rec),
+        relax_oscillating_sizing=bool(cfg.relax_oscillating_sizing))
+    for tag, ben in (("ben", True), ("raw", False)):
+        e["hold_refining_" + tag] = (lambda p, f, b=ben: calc._hold_refining(
+            refinery, phases, p, f, b, rec))
+        e["cargo_water_" + tag] = (lambda p, f, b=ben: calc._cargo_water_kg(
+            row, phases, p, f, b, cfg, ctx.cargo_ice_frac))
+    return e
+
+
+KEY_FLOATS = ("profit_usd", "gross_value_usd", "total_cost_usd", "max_payload_kg")
+KEY_INTS = ("settle_repairs", "sizing_damped")
+
+
+def m3f(argv):
+    """`--m3f OUT_DIR ROWS [--expect-defect] [--set F=V ...] [flags...]`: every
+    frame of `_evaluate_combo_at_ratio`, evaluated natively from its own
+    arguments to the key (`es_core.m3f_key`, every repair recursing in Rust),
+    against what the frame returned: None for None; for a key or a full row,
+    the six fields every chooser reads, bit for bit (and a key's candidate).
+    A hand-back is counted by its reason.
+
+    calc 1.49.4: the handles are calc's own (`calc._m3f_handles`, what the
+    search evaluates its candidates from), and each frame's are also held to
+    the ones built here independently (`HANDLES` counts any that differ; the
+    knapsack callbacks are compared by what they answer, not by identity)."""
+    expect = "--expect-defect" in argv
+    argv = [x for x in argv if x != "--expect-defect"]
+    if es_core.planted_defect() != expect:
+        raise SystemExit("build mismatch: planted_defect()=%s, --expect-defect=%s"
+                         % (es_core.planted_defect(), expect))
+    out_dir, rows, rest = argv[0], argv[1], argv[2:]
+    while rest and rest[0] == "--set":
+        field, _, value = rest[1].partition("=")
+        setattr(calc.CONFIG, field, ast.literal_eval(value))
+        print("SET     %s = %r" % (field, getattr(calc.CONFIG, field)))
+        rest = rest[2:]
+    n = dict(frames=0, keys=0, rows=0, none=0, match=0, differ=0, rs_frames=0,
+             handles=0, handles_differ=0)
+    back, shown, stack = {}, [], []
+    mon = sys.monitoring
+    tool = mon.PROFILER_ID
+    mon.use_tool_id(tool, "verify_sections_m3f")
+    CB = ("hold_refining_ben", "hold_refining_raw", "cargo_water_ben", "cargo_water_raw")
+
+    def same(x, y):
+        """Equal value for value, floats by their bits."""
+        if isinstance(x, dict) and isinstance(y, dict):
+            return x.keys() == y.keys() and all(same(x[k], y[k]) for k in x)
+        if isinstance(x, (tuple, list)) and isinstance(y, (tuple, list)):
+            return type(x) is type(y) and len(x) == len(y) and all(map(same, x, y))
+        if isinstance(x, float) or isinstance(y, float):
+            return type(x) is type(y) and not bitsame.diffs(x, y)
+        return type(x) is type(y) and x == y
+
+    def on_start(code, offset):
+        a = {k: v for k, v in sys._getframe(1).f_locals.items() if k in ARGS}
+        run, body, combo, cand = handles(a)
+        h = calc._m3f_handles(a["asteroid_row"], a["vehicle"], a["propellant"],
+                              a["bulk_value_per_kg"], a["ops_df"], a["config"], a["phases"],
+                              a["markets"], a["isru"], a["ctx"], a["market_mode"], a["refinery"])
+        mine = (run, body, combo, extra_dict(a), s1_dict(a), s2_dict(a))
+        ex_c, ex_m = dict(h[3]), dict(mine[3])
+        ex_m["payload_cap_kg"] = None   # calc's is the top frame's; Rust sets each frame's
+        ok = all(same(x, y) for x, y in zip(h[:3] + h[4:], mine[:3] + mine[4:]))
+        probe = (500.0, 1000.0)
+        for k in CB:
+            ok &= same(ex_c.pop(k)(*probe), ex_m.pop(k)(*probe))
+        ok &= same(ex_c, ex_m)
+        n["handles"] += 1
+        if not ok:
+            n["handles_differ"] += 1
+            if len(shown) < 4:
+                shown.append("calc._m3f_handles differs from the replay's")
+        res = es_core.m3f_key(h[0], h[1], h[2], cand, h[3], h[4], h[5],
+                              a["payload_cap_kg"], a["_repair_depth"], a["_damped_steps"],
+                              a["_relax"], a["_resize_load"])
+        stack.append(res)
+
+    def judge(res, ret):
+        n["frames"] += 1
+        n["rs_frames"] += res[-1]
+        if res[0] == "handback":
+            back[res[1]] = back.get(res[1], 0) + 1
+            return
+        ok = True
+        if res[0] == "none":
+            n["none"] += 1
+            ok = ret is None
+            if not ok and len(shown) < 4:
+                shown.append("rust None, python %s" % type(ret).__name__)
+        elif not isinstance(ret, dict):
+            ok = False
+            if len(shown) < 4:
+                shown.append("rust keyed, python returned %s" % type(ret).__name__)
+        else:
+            k = res[1]
+            n["keys" if "_target_ratio" in ret else "rows"] += 1
+            for f in KEY_FLOATS + (("_target_ratio",) if "_target_ratio" in ret else ()):
+                if bitsame.diffs(float(ret.get(f)), k[f]):
+                    ok = False
+                    if len(shown) < 4:
+                        shown.append("differ %s: python %r, rust %r" % (f, ret.get(f), k[f]))
+            for f in KEY_INTS + (("_beneficiate",) if "_target_ratio" in ret else ()):
+                if ret.get(f) != k[f]:
+                    ok = False
+                    if len(shown) < 4:
+                        shown.append("differ %s: python %r, rust %r" % (f, ret.get(f), k[f]))
+        n["match" if ok else "differ"] += 1
+
+    def on_return(code, offset, retval):
+        judge(stack.pop(), retval)
+
+    def on_unwind(code, offset, exc):
+        if code is CODE and stack:
+            stack.pop()
+
+    mon.register_callback(tool, mon.events.PY_START, on_start)
+    mon.register_callback(tool, mon.events.PY_RETURN, on_return)
+    mon.register_callback(tool, mon.events.PY_UNWIND, on_unwind)
+    mon.set_local_events(tool, CODE, mon.events.PY_START | mon.events.PY_RETURN)
+    mon.set_events(tool, mon.events.PY_UNWIND)
+    import run_pipeline
+    sys.argv = ["run_pipeline.py", "--stages", "4", "--rows", rows,
+                "--workers", "1", "--output", out_dir] + rest
+    try:
+        run_pipeline.main()
+    except SystemExit:
+        pass
+    mon.set_local_events(tool, CODE, 0)
+    mon.set_events(tool, 0)
+    mon.free_tool_id(tool)
+    print()
+    print("M3F     %(frames)d frames evaluated natively from their arguments (%(rs_frames)d "
+          "Rust frames, recursions included): %(keys)d keys and %(rows)d full rows compared, "
+          "%(none)d None; %(match)d as Python did, %(differ)d not" % n)
+    print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
+    print("HANDLES %(handles)d frames' calc._m3f_handles held to the replay's: "
+          "%(handles_differ)d differ" % n)
+    for s_ in shown:
+        print("   ", s_)
+    if expect:
+        print("PLANT", "CAUGHT" if n["differ"] else "MISSED")
+        return 0 if n["differ"] else 1
+    ok = (n["frames"] > 0 and n["differ"] == 0 and n["keys"] + n["rows"] > 0
+          and n["handles_differ"] == 0)
+    print("VERDICT", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     mode, rest = sys.argv[1], sys.argv[2:]
-    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz, "--m3b": m3b, "--m3c1": m3c1, "--m3c2a": m3c2a, "--m3c2b": m3c2b, "--m3d": m3d, "--m3e": m3e}[mode](rest))
+    sys.exit({"--m3a": m3a, "--m3a-fuzz": m3a_fuzz, "--m3b": m3b, "--m3c1": m3c1, "--m3c2a": m3c2a, "--m3c2b": m3c2b, "--m3d": m3d, "--m3e": m3e, "--m3f": m3f}[mode](rest))

@@ -1378,6 +1378,8 @@ impl Ran {
     /// M3c2b: the loop's `dv_ret_eff`, and its electric stage's thrust and time
     pub(crate) fn dv_ret_eff(&self) -> f64 { self.st.dv_ret_eff }
     pub(crate) fn ep_thrust_n_yr(&self) -> (f64, f64) { (self.st.ep_thrust_n, self.st.ep_thrust_yr) }
+    /// M3f: the loop's last `ep_power_watts`, which the cost prologue reads.
+    pub(crate) fn ep_power_watts(&self) -> f64 { self.st.ep_power_watts }
 }
 
 /// M3d: `optimal_payload_mix(m_payload, feed_kg, phases, recovery)` on the

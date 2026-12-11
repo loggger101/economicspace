@@ -22,6 +22,7 @@
 
 mod cost;
 mod evaluator;
+mod frame;
 mod helpers;
 mod ladder;
 mod sizing;
@@ -494,6 +495,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_hook_defect")
         || cfg!(feature = "planted_helper_defect")
         || cfg!(feature = "planted_sec_m3e")
+        || cfg!(feature = "planted_sec_m3f")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")
@@ -667,8 +669,14 @@ fn read_handles<'py>(
     run: &Bound<'py, PyDict>, body: &Bound<'py, PyDict>,
     combo: &Bound<'py, PyDict>, cand: &Bound<'py, PyDict>,
 ) -> PyResult<Option<(evaluator::Run, evaluator::Body, evaluator::Combo, evaluator::Cand)>> {
+    let Some((r, bd, c)) = read_rbc(run, body, combo)? else { return Ok(None) };
+    let Some(x) = read_cand(cand)? else { return Ok(None) };
+    Ok(Some((r, bd, c, x)))
+}
+
+/// The candidate's own arguments, each of the type Python's arithmetic sees.
+fn read_cand<'py>(cand: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Cand>> {
     use pyo3::exceptions::PyTypeError;
-    let (run, body, combo, cand) = (run.clone(), body.clone(), combo.clone(), cand.clone());
     let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
         d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
     };
@@ -678,6 +686,30 @@ fn read_handles<'py>(
     macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
     macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
     macro_rules! bo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match bx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
+    Ok(Some(evaluator::Cand {
+        dv_out_m_s: f!(cand, "dv_out_m_s"), dv_ret_m_s: f!(cand, "dv_ret_m_s"),
+        aero: bo!(cand, "aero"), tps_frac: fo!(cand, "tps_frac"), isru: b!(cand, "isru"),
+        power_rtg: b!(cand, "power_rtg"), target_ratio: f!(cand, "target_ratio"),
+        beneficiate: bo!(cand, "beneficiate"), dv_capture_m_s: f!(cand, "dv_capture_m_s"),
+        relax: b!(cand, "relax"),
+    }))
+}
+
+/// The per-run, per-body and per-combo handles, each value of the type
+/// Python's arithmetic sees.
+fn read_rbc<'py>(
+    run: &Bound<'py, PyDict>, body: &Bound<'py, PyDict>, combo: &Bound<'py, PyDict>,
+) -> PyResult<Option<(evaluator::Run, evaluator::Body, evaluator::Combo)>> {
+    use pyo3::exceptions::PyTypeError;
+    let (run, body, combo) = (run.clone(), body.clone(), combo.clone());
+    let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
+        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+    };
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
+    macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
+    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
+    macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
     let ops_t = item(&body, "ops")?;
     let Ok(ops_t) = ops_t.downcast_exact::<PyTuple>() else { return Ok(None) };
     if ops_t.len() != 12 { return Ok(None); }
@@ -717,14 +749,7 @@ fn read_handles<'py>(
         isru_water_per_kg_prop: f!(&combo, "isru_water_per_kg_prop"),
         isru_processing_wh: fo!(&combo, "isru_processing_wh"),
     };
-    let x = evaluator::Cand {
-        dv_out_m_s: f!(&cand, "dv_out_m_s"), dv_ret_m_s: f!(&cand, "dv_ret_m_s"),
-        aero: bo!(&cand, "aero"), tps_frac: fo!(&cand, "tps_frac"), isru: b!(&cand, "isru"),
-        power_rtg: b!(&cand, "power_rtg"), target_ratio: f!(&cand, "target_ratio"),
-        beneficiate: bo!(&cand, "beneficiate"), dv_capture_m_s: f!(&cand, "dv_capture_m_s"),
-        relax: b!(&cand, "relax"),
-    };
-    Ok(Some((r, bd, c, x)))
+    Ok(Some((r, bd, c)))
 }
 
 #[pyfunction]
@@ -756,31 +781,37 @@ fn m3a_loop_inputs<'py>(
     }
 }
 
-/// M3b of RATIO_SEARCH.md, for the replay only: M3a's loop inputs, the loop
-/// called natively (`sizing::run_native`), and the exits after it.  `extra`
-/// holds the loop's passthrough keywords (config and context reads), the
-/// knapsack's `cargo` and its two callbacks, and what the exits read.
-/// Answers `(kind, state, refit_args, next)`, `next` being `("refuse",
-/// why)`, `("recurse", [(cap, depth, damped, relax, resize), ...])`,
-/// `("continue", hardware_total_kg)` or `("handback", why)`; or
-/// `("pre", m3a_answer)` when M3a did not reach the loop.
+/// How `m3b_core` ends before the loop's answer is read: Python returns
+/// None, or the input is not one Rust reproduces (the reason, counted).
+pub(crate) enum Pre {
+    Refuse,
+    HandBack(&'static str),
+}
+
+/// The replay entries' rendering of a `Pre`: ("pre", ("refuse",)) or
+/// ("pre", ("handback", why)).
+fn pre_tuple<'py>(py: Python<'py>, p: Pre) -> PyResult<Bound<'py, PyAny>> {
+    let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
+    let inner = match p {
+        Pre::Refuse => PyTuple::new(py, [s("refuse")?])?,
+        Pre::HandBack(why) => PyTuple::new(py, [s("handback")?, s(why)?])?,
+    };
+    Ok(PyTuple::new(py, [s("pre")?, inner.into_any()])?.into_any())
+}
+
 /// M3a and M3b from the handles: the loop's answer and the exits' inputs,
-/// or `Err(answer)` when M3a did not reach the loop (`("pre", ...)`).
+/// or how it ended before them (`Pre`) when M3a did not reach the loop.
 #[allow(clippy::type_complexity)]
 fn m3b_core<'py>(
     py: Python<'py>, run: &Bound<'py, PyDict>, body: &Bound<'py, PyDict>,
     combo: &Bound<'py, PyDict>, cand: &Bound<'py, PyDict>, extra: &Bound<'py, PyDict>,
-) -> PyResult<Result<(sizing::Ran, evaluator::After, evaluator::LoopIn), Bound<'py, PyAny>>> {
+) -> PyResult<Result<(sizing::Ran, evaluator::After, evaluator::LoopIn), Pre>> {
     use pyo3::exceptions::PyTypeError;
-    let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
-    let pre = |a: Bound<'py, PyAny>| -> PyResult<Bound<'py, PyAny>> { Ok(PyTuple::new(py, [s("pre")?, a])?.into_any()) };
-    let back = |why: &str| -> PyResult<Bound<'py, PyAny>> {
-        pre(PyTuple::new(py, [s("handback")?, s(why)?])?.into_any())
-    };
-    let Some((r, bd, c, x)) = read_handles(run, body, combo, cand)? else { return Ok(Err(back("not_exact")?)) };
+    let _ = py;
+    let Some((r, bd, c, x)) = read_handles(run, body, combo, cand)? else { return Ok(Err(Pre::HandBack("not_exact"))) };
     let li = match evaluator::to_loop(&r, &bd, &c, &x) {
-        evaluator::Exit::Refuse => return Ok(Err(pre(PyTuple::new(py, ["refuse"])?.into_any())?)),
-        evaluator::Exit::HandBack(why) => return Ok(Err(back(why)?)),
+        evaluator::Exit::Refuse => return Ok(Err(Pre::Refuse)),
+        evaluator::Exit::HandBack(why) => return Ok(Err(Pre::HandBack(why))),
         evaluator::Exit::Loop(li) => li,
     };
     let item = |n: &str| -> PyResult<Bound<'py, PyAny>> {
@@ -796,25 +827,25 @@ fn m3b_core<'py>(
     let mut f = li.f.clone();
     for n in ["ep_target_thrust_yr", "rtg_max_power_w", "mining_hardware_kg", "return_vehicle_dry_kg",
               "station_keeping_floor_yr", "mine_rate_kg_per_day", "ice_frac"] {
-        match num(&item(n)?) { Some(v) => f.push((n, v)), None => return Ok(Err(back("not_exact")?)) }
+        match num(&item(n)?) { Some(v) => f.push((n, v)), None => return Ok(Err(Pre::HandBack("not_exact"))) }
     }
     let mut b = li.b.clone();
     for n in ["carry_ep_home", "model_isru_feed_budget", "size_ep_on_flown_load",
               "model_raw_excavation_power", "model_water_liberation", "model_volatile_containment",
               "refit_rtg_ceiling", "has_refinery", "has_phases"] {
-        match bx(&item(n)?) { Some(v) => b.push((n, v)), None => return Ok(Err(back("not_exact")?)) }
+        match bx(&item(n)?) { Some(v) => b.push((n, v)), None => return Ok(Err(Pre::HandBack("not_exact"))) }
     }
     let capv = item("payload_cap_kg")?;
-    let cap = if capv.is_none() { None } else { match capv.downcast_exact::<PyFloat>() { Ok(v) => Some(v.value()), Err(_) => return Ok(Err(back("not_exact")?)) } };
-    let Some(input) = sizing::in_from_names(&f, &b, cap) else { return Ok(Err(back("loop_inputs")?)) };
+    let cap = if capv.is_none() { None } else { match capv.downcast_exact::<PyFloat>() { Ok(v) => Some(v.value()), Err(_) => return Ok(Err(Pre::HandBack("not_exact"))) } };
+    let Some(input) = sizing::in_from_names(&f, &b, cap) else { return Ok(Err(Pre::HandBack("loop_inputs"))) };
     let native = sizing::native_from(&item("cargo")?);
     let ran = sizing::run_native(r.g0, &input, native.as_ref(), &item("hold_refining")?, &item("cargo_water")?)?;
     let get_f = |name: &str| f.iter().find(|(k, _)| *k == name).map(|(_, v)| *v).unwrap_or(f64::NAN);
     let relaxv = item("relax_arg")?;
-    let relax = if relaxv.is_none() { None } else { match bx(&relaxv) { Some(v) => Some(v), None => return Ok(Err(back("not_exact")?)) } };
+    let relax = if relaxv.is_none() { None } else { match bx(&relaxv) { Some(v) => Some(v), None => return Ok(Err(Pre::HandBack("not_exact"))) } };
     let ints = |n: &str| -> PyResult<Option<i64>> { Ok(item(n)?.downcast_exact::<PyInt>().ok().and_then(|i| i.extract().ok())) };
-    let (Some(depth), Some(damped)) = (ints("repair_depth")?, ints("damped_steps")?) else { return Ok(Err(back("not_exact")?)) };
-    let (Some(resize), Some(relax_osc)) = (bx(&item("resize_load")?), bx(&item("relax_oscillating_sizing")?)) else { return Ok(Err(back("not_exact")?)) };
+    let (Some(depth), Some(damped)) = (ints("repair_depth")?, ints("damped_steps")?) else { return Ok(Err(Pre::HandBack("not_exact"))) };
+    let (Some(resize), Some(relax_osc)) = (bx(&item("resize_load")?), bx(&item("relax_oscillating_sizing")?)) else { return Ok(Err(Pre::HandBack("not_exact"))) };
     let a = evaluator::After {
         relax_oscillating_sizing: relax_osc, repair_depth: depth, damped_steps: damped, relax,
         resize_load: resize, payload_cap: cap, mining_hardware_kg: get_f("mining_hardware_kg"),
@@ -825,6 +856,14 @@ fn m3b_core<'py>(
     Ok(Ok((ran, a, li)))
 }
 
+/// M3b of RATIO_SEARCH.md, for the replay only: M3a's loop inputs, the loop
+/// called natively (`sizing::run_native`), and the exits after it.  `extra`
+/// holds the loop's passthrough keywords (config and context reads), the
+/// knapsack's `cargo` and its two callbacks, and what the exits read.
+/// Answers `(kind, state, refit_args, next)`, `next` being `("refuse",
+/// why)`, `("recurse", [(cap, depth, damped, relax, resize), ...])`,
+/// `("continue", hardware_total_kg)` or `("handback", why)`; or
+/// `("pre", m3a_answer)` when M3a did not reach the loop.
 #[pyfunction]
 fn m3b_after_loop<'py>(
     py: Python<'py>, run: Bound<'py, PyDict>, body: Bound<'py, PyDict>,
@@ -836,7 +875,7 @@ fn m3b_after_loop<'py>(
     };
     let (ran, a, _li) = match m3b_core(py, &run, &body, &combo, &cand, &extra)? {
         Ok(v) => v,
-        Err(pre) => return Ok(pre),
+        Err(p) => return pre_tuple(py, p),
     };
     let next = match evaluator::after_loop(&ran, &a) {
         evaluator::Next::Refuse(why) => PyTuple::new(py, [s("refuse")?, s(why)?])?.into_any(),
@@ -884,7 +923,7 @@ fn m3c1_settle<'py>(
     let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
     let (ran, a, _li) = match m3b_core(py, &run, &body, &combo, &cand, &extra)? {
         Ok(v) => v,
-        Err(pre) => return Ok(pre),
+        Err(p) => return pre_tuple(py, p),
     };
     let after = evaluator::after_loop(&ran, &a);
     let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
@@ -976,7 +1015,7 @@ fn m3c2a_settle<'py>(
     let back = |why: &str| -> PyResult<Bound<'py, PyAny>> { Ok(PyTuple::new(py, [s("handback")?, s(why)?])?.into_any()) };
     let (ran, a, li) = match m3b_core(py, &run, &body, &combo, &cand, &extra)? {
         Ok(v) => v,
-        Err(pre) => return Ok(pre),
+        Err(p) => return pre_tuple(py, p),
     };
     if !matches!(evaluator::after_loop(&ran, &a), evaluator::Next::Continue { .. }) {
         return Ok(PyTuple::new(py, [s("not_m3c2")?])?.into_any());
@@ -1228,6 +1267,21 @@ fn m3c2a_settle<'py>(
     })
 }
 
+/// M3f's replay entry: one candidate's key, natively, from the handles to
+/// the key, every repair recursing natively (`frame::eval_frame`).  Answers
+/// ("key", {...}, frames), ("none", frames) or ("handback", why, frames).
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+#[pyo3(signature = (run, body, combo, cand, extra, s1, s2, cap, depth, damped, relax, resize, trace=false))]
+fn m3f_key<'py>(
+    py: Python<'py>, run: Bound<'py, PyDict>, body: Bound<'py, PyDict>, combo: Bound<'py, PyDict>,
+    cand: Bound<'py, PyDict>, extra: Bound<'py, PyDict>, s1: Bound<'py, PyDict>, s2: Bound<'py, PyDict>,
+    cap: Option<f64>, depth: i64, damped: i64, relax: Option<bool>, resize: bool, trace: bool,
+) -> PyResult<Bound<'py, PyAny>> {
+    let h = frame::M3fHandle::from_dicts(&frame::Handles { run, body, combo, extra, s1, s2 })?;
+    h.answer(py, &cand, frame::Args { cap, depth, damped, relax, resize }, trace)
+}
+
 /// M3e's replay entry: from Python's locals at the cost prologue's first line
 /// to the candidate key, natively.  `pro_kw` is `mission_cost_prologue`'s
 /// keywords (its two rated-array factors are replaced by the ones computed
@@ -1292,9 +1346,11 @@ fn m3e_programme<'py>(py: Python<'py>, pro_kw: Bound<'py, PyDict>, d: Bound<'py,
         model_market_wave_clock: b!("model_market_wave_clock"),
         surplus_frac: f!("surplus_frac"), bound_rel: f!("bound_rel"),
     };
-    Ok(match ladder::key_native(&x, &pro) {
+    Ok(match ladder::key_native(&x, &pro, None) {
         ladder::KeyNext::Refuse => PyTuple::new(py, [s("refuse")?])?.into_any(),
         ladder::KeyNext::HandBack(why) => back(why)?,
+        // M3e's replay stops at the resize; M3f recurses on it
+        ladder::KeyNext::Resize(_) => back("body_resize")?,
         ladder::KeyNext::Key(total, gross, n, fl, w, priced) => {
             let k = PyDict::new(py);
             k.set_item("profit_usd", gross - total)?;
@@ -1375,6 +1431,12 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(m3c1_settle, m)?)?;
     m.add_function(wrap_pyfunction!(m3c2a_settle, m)?)?;
     m.add_function(wrap_pyfunction!(m3e_programme, m)?)?;
+    m.add_function(wrap_pyfunction!(m3f_key, m)?)?;
+    m.add_class::<frame::M3fHandle>()?;
+    // the kinds of `m3f_key`'s check 8 events; calc refuses a build without them
+    m.add("M3F_EVENTS", ("solve", "ladder"))?;
+    // calc's `_LOAD_RESIZE_TRIES`, which the native body-budget resize repeats
+    m.add("LOAD_RESIZE_TRIES", frame::LOAD_RESIZE_TRIES)?;
     m.add_function(wrap_pyfunction!(helper_learning_curve, m)?)?;
     m.add_function(wrap_pyfunction!(helper_calendar, m)?)?;
     m.add_function(wrap_pyfunction!(helper_mining_reliability, m)?)?;
