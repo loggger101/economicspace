@@ -350,13 +350,12 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         evaluator::Exit::HandBack(why) => return Ok(Err(why)),
         evaluator::Exit::Loop(li) => li,
     };
-    let mut f = li.f.clone();
-    f.extend_from_slice(&p.pass_f);
-    let mut b = li.b.clone();
-    b.extend_from_slice(&p.pass_b);
-    let Some(input) = sizing::in_from_names(&f, &b, args.cap) else { return Ok(Err("loop_inputs")) };
+    let Some(input) = sizing::in_from_parts([&li.f, &p.pass_f], [&li.b, &p.pass_b], args.cap)
+        else { return Ok(Err("loop_inputs")) };
     let ran = sizing::run_native(p.r.g0, &input, p.native.as_ref(), hold_cb, water_cb)?;
-    let get_f = |name: &str| f.iter().find(|(k, _)| *k == name).map(|(_, v)| *v).unwrap_or(f64::NAN);
+    // the first match in `to_loop`'s list, then the passthrough's
+    let get_f = |name: &str| li.f.iter().chain(p.pass_f.iter()).find(|(k, _)| *k == name)
+        .map(|(_, v)| *v).unwrap_or(f64::NAN);
     let a = evaluator::After {
         relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, damped_steps: args.damped,
         relax: args.relax, resize_load: args.resize, payload_cap: args.cap,
@@ -400,11 +399,14 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         evaluator::Next::Continue { .. } => {}
     }
 
-    let lf = |n: &str| li.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
-    let lb = |n: &str| li.b.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
+    let lf_scan = |n: &str| li.f.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
+    let lb_scan = |n: &str| li.b.iter().find(|(k, _)| *k == n).map(|(_, v)| *v);
+    // `to_loop`'s lists are fixed: read at the name's place when it is there
+    let lf = |i: usize, n: &str| match li.f.get(i) { Some((k, v)) if *k == n => Some(*v), _ => lf_scan(n) };
+    let lb = |i: usize, n: &str| match li.b.get(i) { Some((k, v)) if *k == n => Some(*v), _ => lb_scan(n) };
     // M3c1
     let (Some(isru), Some(beneficiate), Some(models_boiloff), Some(target_ratio)) =
-        (lb("isru"), lb("beneficiate"), lb("models_boiloff"), lf("target_ratio")) else { return Ok(Err("m3a")) };
+        (lb(3, "isru"), lb(4, "beneficiate"), lb(1, "models_boiloff"), lf(25, "target_ratio")) else { return Ok(Err("m3a")) };
     let x1 = evaluator::Settle1 {
         density_gcm3: p.density_gcm3, fairing_m3: p.fairing_m3, throughput_cap_kg: a.throughput_cap_kg,
         mineable_kg: a.mineable_kg, isru, beneficiate, target_ratio, models_boiloff, payload_cap: a.payload_cap,
@@ -435,15 +437,15 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     let feed_kg = df("feed_kg");
 
     // M3c2a: the containment settle
-    let Some(containment_per_kg) = lf("containment_per_kg") else { return Ok(Err("m3a")) };
+    let Some(containment_per_kg) = lf(28, "containment_per_kg") else { return Ok(Err("m3a")) };
     let need = p.water_lib || (p.contain && containment_per_kg > 0.0);
     let Some((refine_wh, hold_water, cargo_water)) = sizing::hold_and_water(
         p.native.as_ref(), hold_cb, water_cb, p.has_refinery, p.has_phases,
         beneficiate, need, p.ice_frac, m_payload, feed_kg)? else { return Ok(Err("knapsack")) };
     let (k_ret, k_out) = ran.k_ret_out();
     let (Some(tps_frac), Some(tank_frac), Some(structure_frac), Some(fpp), Some(wpp), Some(separate_ep)) = (
-        lf("tps_frac"), lf("tank_frac"), lf("structure_frac"), lf("isru_feed_per_kg_prop"),
-        lf("isru_water_per_kg_prop"), lb("separate_ep")) else { return Ok(Err("m3a")) };
+        lf(5, "tps_frac"), lf(6, "tank_frac"), lf(7, "structure_frac"), lf(20, "isru_feed_per_kg_prop"),
+        lf(21, "isru_water_per_kg_prop"), lb(0, "separate_ep")) else { return Ok(Err("m3a")) };
     let x2 = evaluator::Settle2a {
         m_payload, feed_kg, r_ret: df("r_ret"), k_ret, k_out, refine_wh, hold_water,
         cargo_water_kg: cargo_water, model_volatile_containment: p.contain, containment_per_kg,
@@ -467,10 +469,10 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     // M3c2b: the plant settle
     let (Some(dig_wh), Some(benef_wh), Some(water_wh), Some(refinery_rate), Some(isru_plant_rate),
          Some(iproc), Some(plant_w), Some(isp), Some(dv_out), Some(leo_cap)) = (
-        lf("dig_wh"), lf("benef_wh"), lf("water_wh"), lf("refinery_rate"), lf("isru_plant_rate"),
-        lf("isru_process_wh_per_kg"), lf("plant_w_per_kg"), lf("isp_s_val"), lf("dv_out_m_s"),
-        lf("leo_cap")) else { return Ok(Err("m3a")) };
-    let (Some(rtg), Some(is_electric)) = (lb("power_is_rtg"), lb("is_electric")) else { return Ok(Err("m3a")) };
+        lf(26, "dig_wh"), lf(27, "benef_wh"), lf(29, "water_wh"), lf(24, "refinery_rate"), lf(23, "isru_plant_rate"),
+        lf(22, "isru_process_wh_per_kg"), lf(30, "plant_w_per_kg"), lf(1, "isp_s_val"), lf(2, "dv_out_m_s"),
+        lf(0, "leo_cap")) else { return Ok(Err("m3a")) };
+    let (Some(rtg), Some(is_electric)) = (lb(5, "power_is_rtg"), lb(2, "is_electric")) else { return Ok(Err("m3a")) };
     let x3 = evaluator::Settle2b {
         m_payload, feed_kg, fairing_m3: p.fairing_m3, r_ret: df("r_ret"), r_out: df("r_out"),
         cargo_water_kg: v2("cargo_water_kg"), refine_wh: v2("refine_wh"),
@@ -511,21 +513,21 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     } else {
         Some(None)
     };
-    let (Some(dv_out2), Some(is_el)) = (lf("dv_out_m_s"), lb("is_electric")) else { return Ok(Err("m3a")) };
+    let (Some(dv_out2), Some(is_el)) = (lf(2, "dv_out_m_s"), lb(2, "is_electric")) else { return Ok(Err("m3a")) };
     let x4 = evaluator::Shape {
         m_payload, feed_kg, beneficiate, has_phases: p.has_phases, mix,
         bulk_value_per_kg: p.bulk_value, bulk_density_kg_per_l: df("bulk_density_kg_per_L"),
         usable_return_m3: df("usable_return_m3"), return_volume_m3: df("return_volume_m3"),
-        model_cargo_volume: p.cargo_vol, phase_density: p.dens5.clone(),
+        model_cargo_volume: p.cargo_vol, phase_density: &p.dens5,
         mining_yr: v3("mining_yr"), window_wait_yr: a.window_wait_yr,
         dv_out_m_s: dv_out2, dv_ret_m_s: li.dv_ret_m_s, is_electric: is_el,
         ep_thrust_yr: v3("ep_thrust_yr"), max_mission_duration_yr: p.max_dur,
         model_launch_windows: p.windows, synodic_yr: p.synodic,
         model_rig_service_life: p.svc_life, life_yr: p.life_yr, max_trips_raw: p.max_trips,
         model_rig_calendar_cadence: p.cal_cad, model_rig_trip_limit: p.trip_lim,
-        market_mode: p.market_mode.clone(), has_markets: p.has_markets,
+        market_mode: &p.market_mode, has_markets: p.has_markets,
         sell_surplus_at_discount: p.sell, surplus_price_fraction: p.spf,
-        phases: p.phases5.clone(), model_reliability: p.rel,
+        phases: &p.phases5, model_reliability: p.rel,
         reliability: p.relt, repair_depth: a.repair_depth,
         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
     };

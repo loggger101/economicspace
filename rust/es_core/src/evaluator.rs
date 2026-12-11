@@ -798,7 +798,7 @@ fn py_int(x: f64) -> Option<i64> {
     Some(t as i64)
 }
 
-pub struct Shape {
+pub struct Shape<'a> {
     pub m_payload: f64,
     pub feed_kg: f64,
     pub beneficiate: bool,
@@ -810,7 +810,7 @@ pub struct Shape {
     pub usable_return_m3: f64,
     pub return_volume_m3: f64,
     pub model_cargo_volume: bool,
-    pub phase_density: Vec<(String, f64)>,
+    pub phase_density: &'a [(String, f64)],
     pub mining_yr: f64,
     pub window_wait_yr: f64,
     pub dv_out_m_s: f64,
@@ -825,12 +825,12 @@ pub struct Shape {
     pub max_trips_raw: f64,
     pub model_rig_calendar_cadence: bool,
     pub model_rig_trip_limit: bool,
-    pub market_mode: String,
+    pub market_mode: &'a str,
     pub has_markets: bool,
     pub sell_surplus_at_discount: bool,
     pub surplus_price_fraction: f64,
     /// (name, frac, price, market kg, market key), in the phase table's order
-    pub phases: Vec<(String, f64, f64, f64, String)>,
+    pub phases: &'a [(String, f64, f64, f64, String)],
     pub model_reliability: bool,
     /// `_ops_reliability_constants(ops_df)`: p_launch, mtbf_yr, p_first, alpha, p_mature
     pub reliability: (f64, f64, f64, f64, f64),
@@ -856,7 +856,7 @@ pub enum Next3 {
     HandBack(&'static str),
 }
 
-pub fn shape(x: &Shape) -> Next3 {
+pub fn shape(x: &Shape<'_>) -> Next3 {
     use crate::{py_div, py_exp, py_min};
     let (delivered, gross, payload_mix, dominant_phase, dominant_frac) = if x.beneficiate && x.has_phases {
         match &x.mix {
@@ -939,7 +939,7 @@ pub fn shape(x: &Shape) -> Next3 {
             if frac_sum > 0.0 {
                 // a dict comprehension: a repeated name keeps its first place, last value
                 let mut v: Vec<(String, f64)> = Vec::new();
-                for p in &x.phases {
+                for p in x.phases {
                     let kg = x.m_payload * p.1 / frac_sum;
                     match v.iter_mut().find(|(n, _)| *n == p.0) {
                         Some(e) => e.1 = kg,
@@ -980,6 +980,6 @@ pub fn shape(x: &Shape) -> Next3 {
         ],
         b: vec![("market_ready", market_ready), ("saturation_applies", saturation_applies),
                 ("capacity_applies", capacity_applies)],
-        payload_mix, dominant_phase, rig_trips, sale_terms, market_mode: x.market_mode.clone(),
+        payload_mix, dominant_phase, rig_trips, sale_terms, market_mode: x.market_mode.to_string(),
     }))
 }

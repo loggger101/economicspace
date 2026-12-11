@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0).** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1).** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,18 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M6 (beyond the plan), master v1.99.1 (2026-12-11)
+
+A native profile of `M3fHandle.search` after M5: about 35% heap allocation,
+10% SipHash on the ladder's integer-keyed maps, 10% string compares
+matching the loop's input names against `sizing::slot`, and the model's own
+arithmetic the minority. Changed, with no arithmetic touched: an Fx hash
+for the ladder's maps (none is iterated), `evaluator::Shape` borrows the
+phase tables instead of cloning them per frame, the loop's inputs go through
+a slot map computed once (checked name by name, `in_from_names` on any
+difference), and the frame reads `to_loop`'s fixed lists at their places.
+Pre-sizing the maps was measured and dropped (no gain past the noise).
 
 ### M5 (beyond the plan), master v1.99.0 / calc v1.49.6 (2026-12-11)
 

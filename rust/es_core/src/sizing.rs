@@ -1193,6 +1193,59 @@ pub(crate) fn in_from_names(f: &[(&str, f64)], b: &[(&str, bool)], cap: Option<f
     if seen_f.iter().all(|s| *s) && seen_b.iter().all(|s| *s) { Some(x) } else { None }
 }
 
+/// `in_from_names` over the frame's two lists of each kind (`to_loop`'s and
+/// the passthrough), through a slot map computed once: the names come from
+/// fixed lists, and matching each against `slot`'s table on every frame was
+/// a tenth of a native search.  Each name is still checked against the map,
+/// and any difference takes `in_from_names` itself.
+pub(crate) fn in_from_parts(
+    fs: [&[(&'static str, f64)]; 2], bs: [&[(&'static str, bool)]; 2], cap: Option<f64>,
+) -> Option<In> {
+    type Map = Option<(Vec<(&'static str, usize)>, Vec<(&'static str, usize)>)>;
+    static IN_MAP: std::sync::OnceLock<Map> = std::sync::OnceLock::new();
+    let map = IN_MAP.get_or_init(|| {
+        let mut fm = Vec::new();
+        let mut seen_f = [false; F_NAMES.len()];
+        for (k, _) in fs[0].iter().chain(fs[1]) {
+            match slot(k)? {
+                Slot::F(i, _) => { fm.push((*k, i)); seen_f[i] = true; }
+                _ => return None,
+            }
+        }
+        let mut bm = Vec::new();
+        let mut seen_b = [false; B_NAMES.len()];
+        for (k, _) in bs[0].iter().chain(bs[1]) {
+            match slot(k)? {
+                Slot::B(i) => { bm.push((*k, i)); seen_b[i] = true; }
+                _ => return None,
+            }
+        }
+        if seen_f.iter().all(|s| *s) && seen_b.iter().all(|s| *s) { Some((fm, bm)) } else { None }
+    });
+    if let Some((fm, bm)) = map {
+        if fm.len() == fs[0].len() + fs[1].len() && bm.len() == bs[0].len() + bs[1].len() {
+            let mut x = In { f: [0.0; F_NAMES.len()], b: [false; B_NAMES.len()], payload_cap: cap };
+            let mut ok = true;
+            for ((k, v), (mk, i)) in fs[0].iter().chain(fs[1]).zip(fm) {
+                if k != mk { ok = false; break; }
+                x.f[*i] = *v;
+            }
+            if ok {
+                for ((k, v), (mk, i)) in bs[0].iter().chain(bs[1]).zip(bm) {
+                    if k != mk { ok = false; break; }
+                    x.b[*i] = *v;
+                }
+            }
+            if ok {
+                return Some(x);
+            }
+        }
+    }
+    let f: Vec<(&str, f64)> = fs.concat();
+    let b: Vec<(&str, bool)> = bs.concat();
+    in_from_names(&f, &b, cap)
+}
+
 pub(crate) fn native_from(v: &Bound<'_, PyAny>) -> Option<Native> {
     read_native(v)
 }
