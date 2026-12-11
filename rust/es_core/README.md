@@ -406,7 +406,9 @@ goes now"); measure one per call before starting it.
 ## Build
 
 You need rustup (stable, `x86_64-pc-windows-msvc`), the MSVC Build Tools
-with the Windows SDK, and `pip install maturin==1.9.6`. Build outside
+with the Windows SDK, and `pip install maturin==1.9.6`. Since master
+v1.99.3 the build also compiles C (`libmimalloc-sys`, es_core's
+allocator): the Build Tools provide it on Windows, `cc` elsewhere. Build outside
 OneDrive: inside the synced folder, build scripts fail with "output path is
 not a writable directory", and the folder would sync gigabytes.
 
