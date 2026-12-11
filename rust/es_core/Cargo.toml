@@ -11,6 +11,12 @@ name = "es_core"
 crate-type = ["cdylib"]
 
 [dependencies]
+# M9: the extension's global allocator (lib.rs).  Changes no arithmetic: it
+# only answers allocations, which on Windows the process heap answered
+# slowly (about a quarter of the native search's time at master v1.99.2).
+# Builds C (the MSVC Build Tools on Windows, cc elsewhere), which the
+# toolchain this crate already needs provides.
+mimalloc = { version = "=0.1.52", default-features = false }
 pyo3 = { version = "=0.26.0", features = ["extension-module"] }
 # spacevalue's knapsack, linked directly so the sizing loop never crosses into
 # Python for it.  Pinned to the tag requirements.txt pins spacevalue to;

@@ -65,6 +65,13 @@ pub(crate) enum Outcome {
     },
 }
 
+/// M9: every Rust allocation in this module (es_core's and the linked
+/// spacevalue knapsack's) goes to mimalloc, not the process heap.  Python
+/// objects still come from Python's allocator; nothing allocated here is
+/// freed anywhere else.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// `a == b` for names: equal lengths, then the same address (the hot path's
 /// names are one set of `'static` literals, so most matches stop here), then
 /// the first byte, then the bytes. Answers exactly as `a == b` does.
