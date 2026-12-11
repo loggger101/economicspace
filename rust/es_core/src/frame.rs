@@ -207,7 +207,7 @@ impl Parsed {
     /// TypeError naming a missing key (a handle built by another calc.py).
     pub(crate) fn from_dicts<'py>(h: &Handles<'py>) -> PyResult<Result<Parsed, &'static str>> {
         let get = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
-            d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3f: missing {n:?}")))
+            d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3f: missing {n:?}")))
         };
         let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
         let num = |v: &Bound<'py, PyAny>| -> Option<f64> {
@@ -857,7 +857,7 @@ pub(crate) struct Search {
 impl Search {
     fn from_dict<'py>(s2: &Bound<'py, PyDict>) -> PyResult<Option<Search>> {
         let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-            s2.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m4: missing {n:?}")))
+            s2.get_item(crate::pykey(s2.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m4: missing {n:?}")))
         };
         let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
         let (Some(recovery), Some(max_ratio)) = (fx(&get("beneficiation_recovery")?), fx(&get("max_concentration_ratio")?))
