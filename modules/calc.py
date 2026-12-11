@@ -5049,7 +5049,8 @@ def _load_rust():
             or not hasattr(es_core, "M3fHandle")
             or not hasattr(es_core.M3fHandle, "with_combo")
             or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES
-            or not hasattr(es_core, "Prefilter")):
+            or not hasattr(es_core, "Prefilter")
+            or not hasattr(es_core, "LoopGrid")):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -10396,6 +10397,152 @@ def _format_payload_mix(payload_mix: Dict[str, float]) -> str:
     )
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# calc 1.49.8: the combo loop in Rust (L2 of rust/es_core/COMBO_LOOP.md)
+# ─────────────────────────────────────────────────────────────────────────────
+# `evaluate_asteroid`'s loop over (vehicle x propellant x Delta-v option x ISRU
+# x power source) runs as one `es_core.LoopGrid.run` per body, in the same
+# order with the same caches and comparisons.  Whatever Rust cannot answer
+# exactly it asks of the callbacks below, each of which runs what the loop
+# runs for that combo, so counts, answers and exceptions are the loop's.  It
+# runs only where every name the loop calls is still this module's own and
+# nothing is traced or audited (`_native_loop_applies`): a harness that
+# rebinds any of them, check 8 among them, gets the Python loop it wraps.
+# A measurement switch, read per body, never a fallback.
+_NATIVE_LOOP = True
+# The run's grid (`_native_loop_grid`): the combos it was built from and every
+# object it read, held so that no id is reused while it is cached.
+_LOOP_GRID: Dict[str, Any] = {}
+
+
+def _native_loop_grid(combos, config):
+    """`es_core.LoopGrid` for this run's `combos`, and its propellants in the
+    order the grid indexes them; rebuilt whenever anything it read changed."""
+    s1 = (G0_M_S2, bool(config.model_tank_mass),
+          bool(config.model_propellant_boiloff),
+          float(config.station_keeping_floor_yr),
+          max(0.0, float(config.return_structure_frac_of_payload)),
+          float(config.return_vehicle_dry_kg), float(config.mining_hardware_kg))
+    g = _LOOP_GRID
+    if (g.get("combos") is combos and g["s1"] == s1
+            and all(q.get(_PREFILTER_CONSTS_KEY) is a
+                    and q.get(_SIZING_CONSTS_KEY) is b
+                    for q, a, b in g["pconsts"])
+            and all(v.get(_VEHICLE_CONSTS_KEY) is c for v, c in g["vconsts"])):
+        return g["grid"], g["props"]
+    props: List[Dict[str, Any]] = []
+    index: Dict[int, int] = {}
+    vseen: Dict[int, Any] = {}
+    spec = []
+    for vehicle, propellant in combos:
+        pi = index.get(id(propellant))
+        if pi is None:
+            # as the loop does on a propellant's first appearance
+            if _PREFILTER_CONSTS_KEY not in propellant:
+                propellant[_PREFILTER_CONSTS_KEY] = _prefilter_propellant_consts(
+                    propellant, config)
+            pi = index[id(propellant)] = len(props)
+            props.append(propellant)
+        vconsts = vehicle.get(_VEHICLE_CONSTS_KEY)
+        if vconsts is None:
+            vconsts = vehicle[_VEHICLE_CONSTS_KEY] = _vehicle_consts(vehicle)
+        vseen.setdefault(id(vehicle), (vehicle, vconsts))
+        spec.append((pi, vconsts[1], bool(vconsts[2])))
+    pconsts = [(q, q.get(_PREFILTER_CONSTS_KEY), q.get(_SIZING_CONSTS_KEY))
+               for q in props]
+    grid = _ES_CORE.LoopGrid(spec, [(a, b) for _q, a, b in pconsts], s1)
+    g.clear()
+    g.update(combos=combos, s1=s1, pconsts=pconsts,
+             vconsts=list(vseen.values()), grid=grid, props=props)
+    return grid, props
+
+
+def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
+                 bound_on, window_wait_yr, prefilter2, ctx, isru_allowed,
+                 bulk_value, ops_df, phases, markets, market_mode, refinery,
+                 best_phase_value):
+    """`evaluate_asteroid`'s combo loop through `es_core.LoopGrid.run`:
+    `(best_key, best, won)` as the loop leaves them."""
+    grid, props = _native_loop_grid(combos, config)
+    # the loop's `isru_modes`, per propellant in first-appearance order
+    isru_modes = []
+    for propellant in props:
+        modes = [False]
+        if config.use_isru_return_propellant and isru_feed_kg_per_kg_propellant(
+                asteroid_row, propellant, config) is not None:
+            modes = [False, True] if isru_allowed else [True]
+        isru_modes.append(modes)
+
+    def handle(ci, isru):
+        vehicle, propellant = combos[ci]
+        return _m3f_handle(asteroid_row, vehicle, propellant, bulk_value,
+                           ops_df, config, phases, markets, isru, ctx,
+                           market_mode, refinery)
+
+    def stage1(ci, di, isru):
+        vehicle, propellant = combos[ci]
+        _i, dv_out, dv_ret, dv_tps, _a, _ap, _c = dv_resolved[di]
+        terms = _combo_close_terms(
+            propellant.get(_PREFILTER_CONSTS_KEY), dv_out, dv_ret, dv_tps,
+            isru, window_wait_yr, config)
+        return terms is not None and _closes_with(
+            vehicle[_VEHICLE_CONSTS_KEY][1], terms)
+
+    def stage2(ci, di, isru):
+        vehicle, propellant = combos[ci]
+        _i, dv_out, dv_ret, dv_tps, _a, _ap, _c = dv_resolved[di]
+        return _closes_stage2(
+            prefilter2, vehicle[_VEHICLE_CONSTS_KEY][1],
+            propellant.get(_SIZING_CONSTS_KEY), ctx.ops, ctx.solar_w_per_kg,
+            ctx.structure_frac, window_wait_yr, dv_out, dv_ret, dv_tps,
+            isru, config)
+
+    def bound(ci, di, isru):
+        vehicle, propellant = combos[ci]
+        _i, dv_out, dv_ret, dv_tps, dv_aero, _ap, dv_capture = dv_resolved[di]
+        return _bound_key(
+            asteroid_row, vehicle, propellant, bulk_value, dv_out, dv_ret,
+            ops_df, config, phases, dv_aero, isru, ctx, market_mode, dv_tps,
+            markets, refinery, dv_capture)
+
+    def combo(ci, di, isru, pm):
+        vehicle, propellant = combos[ci]
+        _i, dv_out, dv_ret, dv_tps, dv_aero, dv_apsis, dv_capture = dv_resolved[di]
+        result = evaluate_combo(
+            asteroid_row, vehicle, propellant,
+            bulk_value, dv_out, dv_ret,
+            ops_df, config,
+            best_phase_value_per_kg=best_phase_value,
+            phases=phases, markets=markets,
+            market_mode=market_mode,
+            aero=dv_aero, isru=isru,
+            rendezvous_apsis=dv_apsis,
+            power_mode=power_modes[pm], ctx=ctx,
+            refinery=refinery, dv_capture_m_s=dv_capture,
+            tps_frac=dv_tps, key_only=True,
+        )
+        if result is None:
+            return None
+        return (result, selection_key(result, config))
+
+    best_key, best, won_i, counts = grid.run(
+        isru_modes, dv_resolved, [m == "rtg" for m in power_modes], bound_on,
+        window_wait_yr, prefilter2, ctx.ops, ctx.solar_w_per_kg,
+        ctx.structure_frac, handle, stage1, stage2, bound, combo)
+    _PREFILTER_COUNTS[0] += counts[0]
+    _BOUND_COUNTS[0] += counts[1]
+    _FRAME_COUNTS[0] += counts[2]
+    _FRAME_COUNTS[2] += counts[3]
+    won = None
+    if won_i is not None:
+        ci, di, isru, pm = won_i
+        vehicle, propellant = combos[ci]
+        _i, dv_out, dv_ret, dv_tps, dv_aero, dv_apsis, dv_capture = dv_resolved[di]
+        won = (vehicle, propellant, dv_out, dv_ret, dv_aero,
+               isru, dv_apsis, power_modes[pm], dv_capture, dv_tps)
+    return best_key, best, won
+
+
 def evaluate_asteroid(
     asteroid_row: Row,
     catalogs:     Dict[str, pd.DataFrame],
@@ -10576,7 +10723,17 @@ def evaluate_asteroid(
     # winner is evaluated in full once, below.  `won` is what it needs.
     key_only = _KEY_ONLY_SEARCH
     won      = None
-    for vehicle, propellant in combos:
+    # calc 1.49.8: the loop below in Rust where it applies (`_native_loop`);
+    # then the loop iterates nothing.
+    loop_out = None
+    if (_NATIVE_LOOP and key_only and prefilter and prefilter2 is not None
+            and _native_loop_applies()):
+        loop_out = _native_loop(
+            asteroid_row, combos, config, dv_resolved, power_modes, bound_on,
+            window_wait_yr, prefilter2, ctx, isru_allowed, bulk_value, ops_df,
+            phases, markets, market_mode, refinery, best_phase_value)
+        best_key, best, won = loop_out
+    for vehicle, propellant in (combos if loop_out is None else ()):
         pkey  = id(propellant)
         pinfo = prop_cache.get(pkey)
         if pinfo is None:
@@ -10761,6 +10918,26 @@ def evaluate_asteroid(
         best["spin_lift_period_h"] = lift_period_h
 
     return best
+
+
+
+# calc 1.49.8: the names the combo loop calls, as this module defines them;
+# `_native_loop` runs only while each is still its own (a harness that
+# rebinds one gets the Python loop that calls it).
+_LOOP_NAMES = ("evaluate_combo", "_bound_key", "_closes_stage2", "_m3f_handle",
+               "_combo_close_terms", "_closes_with", "selection_key",
+               "isru_feed_kg_per_kg_propellant")
+_LOOP_ORIGINALS = tuple(globals()[n] for n in _LOOP_NAMES)
+
+
+def _native_loop_applies() -> bool:
+    """Whether the combo loop may run in Rust for this body."""
+    if (_ES_CORE is None or _KEY_ONLY_AUDIT or _ES_FRAME_HOOK is not None
+            or not (_NATIVE_FRAME and _NATIVE_SEARCH and _NATIVE_BOUND
+                    and _NATIVE_PREFILTER)):
+        return False
+    g = globals()
+    return all(g[n] is o for n, o in zip(_LOOP_NAMES, _LOOP_ORIGINALS))
 
 
 # ─────────────────────────────────────────────────────────────────────────────

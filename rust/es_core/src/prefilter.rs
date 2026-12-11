@@ -152,7 +152,7 @@ pub(crate) fn ep_stage_floor(
 
 impl Prefilter {
     #[allow(clippy::too_many_arguments)]
-    fn closes_native(
+    pub(crate) fn closes_native(
         &self, leo: f64, sc: Sc, ops: &[f64; 12],
         solar_w_per_kg: f64, structure_frac: f64, window_wait_yr: f64,
         dv_out_m_s: f64, dv_ret_m_s: f64, tps_frac: f64, isru: bool,
