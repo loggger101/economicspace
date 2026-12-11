@@ -20,11 +20,14 @@ heap calls and 16% in `memcmp`, most of it M6's slot map checking each
 loop input's name every frame. Names are now compared by address first
 (`es_core::same`, exactly `==`), the handle sorts its phases and resolves
 their refinery rates once, and the ladder's phase table is shared and
-the frame's sale terms and mix moved rather than cloned. About 15% off
-the search (131 to 111 us a combo, builds alternating), every answer
-bit-identical. Left: the mix's phase names are still owned `String`s per
-frame (the knapsack's answer, `evaluator::Shaped`), and the ladder's maps
-grow from empty on every call.
+the frame's sale terms and mix moved rather than cloned; the native key's
+ladder maps come from a small thread-local pool, cleared rather than grown
+from empty each call. About 21% off the
+search (133 to 105 us a combo, builds alternating), every answer
+bit-identical. Left: the mix's phase names
+are still owned `String`s per frame (the knapsack's answer,
+`evaluator::Shaped`), and spacevalue's `hold_refining` allocates its mix on
+every call (a spacevalue release, out of scope here).
 
 ### After M6: where the next round must look (2026-12-11)
 

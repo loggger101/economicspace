@@ -267,7 +267,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
-| [master v1.99.2](#master-v1992) | 2026-12-11 | **es_core internals again: the native search about 15% faster** (names compared by address first, the phase order and refinery rates fixed once a handle, fewer copies into the ladder); no calc stamp and no number moves |
+| [master v1.99.2](#master-v1992) | 2026-12-11 | **es_core internals again: the native search about 21% faster** (names compared by address first, the phase order and refinery rates fixed once a handle, fewer copies into the ladder, the ladder's maps reused); no calc stamp and no number moves |
 | [master v1.99.1](#master-v1991) | 2026-12-11 | **es_core internals: the native search 20-28% faster** (a faster hash, fewer allocations, the loop's inputs mapped once); no calc stamp and no number moves |
 | [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496) | 2026-12-11 | **The pre-filter's second stage and the combo bound in Rust**: every answer and key identical to calc's; per asteroid -13% (benef) and -31% (raw) for the pre-filter, -8% and -14% for the bound; every row byte-identical |
 | [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495) | 2026-12-10 | **M4: the ratio search in Rust, one crossing per combo**: every combo of the samples identical, search time a further -12.7% benef and -11.8% raw; every row byte-identical |
@@ -402,6 +402,10 @@ loop input's name, every frame.
 - The ladder's phase table is built once a handle and shared (`Arc`); the
   frame moves its sale terms and payload mix into the ladder's input
   instead of cloning them.
+- The native key's ladder maps (its three memos and the capped-sale map)
+  come from a thread-local pool of at most four sets and are cleared, not
+  built and grown from empty on every call. A cleared map answers every
+  lookup as a new one does, and none of these maps is iterated.
 - An earlier build of this release put the new helper between `py_max`'s
   doc comment and its `#[inline(always)]`, which moved the attribute onto
   the helper; the compiler's "unused attribute" warning named it, and the
@@ -413,10 +417,10 @@ OneDrive:
 
 | check | result |
 |---|---|
-| `M3fHandle.search` replayed on the 4,971 combos of 60 benef/search rows, three runs per build, the builds alternating | master v1.99.1 131.6 / 128.7 / 130.8 us a combo (median of 10 passes), this release 110.6 / 113.8 / 108.7 us; every one of the 4,971 answers identical across all six runs, floats compared by bits |
-| `verify_sections.py --m3f` benef/search 12 rows / raw/search 300 rows | 23,446 / 51,839 frames as Python did, none handed back; calc's handles held to the replay's, 0 differ |
-| `e2e_rust.py` benef/search 150 rows / raw/search 1,000 rows | byte-identical / byte-identical |
-| `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH; check 2 MATCH on every cell; check 8 0 violations, every count and every hash as at master v1.99.1 |
+| `M3fHandle.search` replayed on the 4,971 combos of 60 benef/search rows, three runs per build, the builds alternating, nothing else running | master v1.99.1 136.2 / 131.0 / 131.4 us a combo (median of 10 passes), this release 104.0 / 101.5 / 108.8 us: about 21% off. Every one of the 4,971 answers identical across all six runs, floats compared by bits. Of that, the names, phase order and copies gave about 15% (131 to 111 us) and the map pool about 7% more, measured while a gate shared the machine |
+| `verify_sections.py --m3f` benef/search 12 rows / raw/search 300 rows, before the map pool (the gate re-runs both on the whole release) | 23,446 / 51,839 frames as Python did, none handed back; calc's handles held to the replay's, 0 differ |
+| `e2e_rust.py` benef/search 150 rows / raw/search 1,000 rows, before the map pool | byte-identical / byte-identical |
+%M7VERIFY%
 %M7GATE%
 
 ## master v1.99.1
