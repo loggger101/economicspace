@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1).** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2).** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,19 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M7 (beyond the plan), master v1.99.2 (2026-12-11)
+
+A native profile at master v1.99.1 still put about 29% of the search in
+heap calls and 16% in `memcmp`, most of it M6's slot map checking each
+loop input's name every frame. Names are now compared by address first
+(`es_core::same`, exactly `==`), the handle sorts its phases and resolves
+their refinery rates once, and the ladder's phase table is shared and
+the frame's sale terms and mix moved rather than cloned. About 15% off
+the search (131 to 111 us a combo, builds alternating), every answer
+bit-identical. Left: the mix's phase names are still owned `String`s per
+frame (the knapsack's answer, `evaluator::Shaped`), and the ladder's maps
+grow from empty on every call.
 
 ### After M6: where the next round must look (2026-12-11)
 
