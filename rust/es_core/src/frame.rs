@@ -334,6 +334,10 @@ pub(crate) fn eval_frame(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args:
     Ok(ans)
 }
 
+/// The names `After` reads off the loop's inputs, in `get_f`'s order (M10).
+const AFTER_F: [&str; 7] = ["mining_hardware_kg", "rtg_max_power_w", "station_keeping_floor_yr",
+                            "throughput_cap_kg", "mineable_kg", "window_wait_yr", "isru_plant_rate"];
+
 fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args, t: &mut Tally) -> PyResult<Ans> {
     t.frames += 1;
     if t.frames > MAX_FRAMES {
@@ -359,15 +363,37 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         else { return Ok(Err("loop_inputs")) };
     let ran = sizing::run_native(p.r.g0, &input, p.native.as_ref(), hold_cb, water_cb)?;
     // the first match in `to_loop`'s list, then the passthrough's
-    let get_f = |name: &str| li.f.iter().chain(p.pass_f.iter()).find(|(k, _)| crate::same(k, name))
+    let scan_f = |name: &str| li.f.iter().chain(p.pass_f.iter()).find(|(k, _)| crate::same(k, name))
         .map(|(_, v)| *v).unwrap_or(f64::NAN);
+    // M10: `to_loop`'s list is one literal and the passthrough one array, so
+    // each name's first place in the two is the same on every frame: found
+    // once (`AFTER_AT`), checked by name on every read, scanned for otherwise
+    static AFTER_AT: std::sync::OnceLock<[usize; AFTER_F.len()]> = std::sync::OnceLock::new();
+    let at = AFTER_AT.get_or_init(|| {
+        let mut at = [usize::MAX; AFTER_F.len()];
+        for (j, n) in AFTER_F.iter().enumerate() {
+            if let Some(i) = li.f.iter().chain(p.pass_f.iter()).position(|(k, _)| crate::same(k, n)) {
+                at[j] = i;
+            }
+        }
+        at
+    });
+    let get_f = |j: usize| {
+        let name = AFTER_F[j];
+        let i = at[j];
+        let e = if i < li.f.len() { li.f.get(i) } else { p.pass_f.get(i.wrapping_sub(li.f.len())) };
+        match e {
+            Some((k, v)) if crate::same(k, name) => *v,
+            _ => scan_f(name),
+        }
+    };
     let a = evaluator::After {
         relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, damped_steps: args.damped,
         relax: args.relax, resize_load: args.resize, payload_cap: args.cap,
-        mining_hardware_kg: get_f("mining_hardware_kg"), rtg_max_power_w: get_f("rtg_max_power_w"),
-        station_keeping_floor_yr: get_f("station_keeping_floor_yr"),
-        throughput_cap_kg: get_f("throughput_cap_kg"), mineable_kg: get_f("mineable_kg"),
-        window_wait_yr: get_f("window_wait_yr"), isru_plant_rate: get_f("isru_plant_rate"),
+        mining_hardware_kg: get_f(0), rtg_max_power_w: get_f(1),
+        station_keeping_floor_yr: get_f(2),
+        throughput_cap_kg: get_f(3), mineable_kg: get_f(4),
+        window_wait_yr: get_f(5), isru_plant_rate: get_f(6),
     };
     let on_profit = p.on_profit;
 
@@ -519,7 +545,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         Some(None)
     };
     let (Some(dv_out2), Some(is_el)) = (lf(2, "dv_out_m_s"), lb(2, "is_electric")) else { return Ok(Err("m3a")) };
-    let x4 = evaluator::Shape {
+    let mut x4 = evaluator::Shape {
         m_payload, feed_kg, beneficiate, has_phases: p.has_phases, mix,
         bulk_value_per_kg: p.bulk_value, bulk_density_kg_per_l: df("bulk_density_kg_per_L"),
         usable_return_m3: df("usable_return_m3"), return_volume_m3: df("return_volume_m3"),
@@ -536,7 +562,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         reliability: p.relt, repair_depth: a.repair_depth,
         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
     };
-    let mut sh = match evaluator::shape(&x4) {
+    let mut sh = match evaluator::shape(&mut x4) {
         evaluator::Next3::Refuse => return Ok(Ok(None)),
         evaluator::Next3::HandBack(why) => return Ok(Err(why)),
         evaluator::Next3::Recurse(r) => return recurse(Args::settle(&r), t),
