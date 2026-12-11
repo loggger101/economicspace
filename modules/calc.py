@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.4"
+    pipeline_version: str = "1.49.5"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -6791,13 +6791,20 @@ _ES_SALE_HOOK = None
 # held to its key (`_check_winner`).  Read at call time: a measurement switch
 # for the A/B harness and the gate, never a fallback.
 _NATIVE_FRAME = True
+# calc 1.49.5, M4 of RATIO_SEARCH.md: the whole ratio search of a key-only
+# `evaluate_combo` in Rust (`M3fHandle.search`), one crossing per combo; a
+# combo any candidate of which Rust cannot reproduce is handed back whole to
+# the loop below, whose candidates are then tried one at a time.  The same
+# kind of switch as `_NATIVE_FRAME`, which it needs.
+_NATIVE_SEARCH = True
 # verify.py check 8's window into a candidate Rust evaluated whole: called with
 # its events (every frame's answer; every ladder's ceiling, rung totals and
 # capped sales), which check 8's wrappers of the Python cannot see.  None,
 # the default, collects nothing.
 _ES_FRAME_HOOK = None
-# [candidates answered in Rust, handed back to Python], this process
-_FRAME_COUNTS = [0, 0]
+# [candidates answered in Rust, handed back to Python, combos searched in
+# Rust, handed back], this process
+_FRAME_COUNTS = [0, 0, 0, 0]
 
 
 # What each Rust object answered and what it handed back to Python, in this
@@ -6808,7 +6815,7 @@ _RUST_COUNTER_NAMES = (
     "solver_rust", "solver_python", "loop_rust", "loop_python",
     "loop_knapsack_rust", "loop_knapsack_python", "ladder_rust",
     "ladder_python", "ladder_selfcheck_mismatch", "cargo_rust", "cargo_python",
-    "frame_rust", "frame_python",
+    "frame_rust", "frame_python", "search_rust", "search_python",
 )
 
 
@@ -6853,7 +6860,8 @@ def _report_rust_counters(totals: Tuple[int, ...]) -> None:
             ("loop knapsack", "loop_knapsack_rust", "loop_knapsack_python"),
             ("ladder       ", "ladder_rust", "ladder_python"),
             ("cargo calls  ", "cargo_rust", "cargo_python"),
-            ("candidates   ", "frame_rust", "frame_python")):
+            ("candidates   ", "frame_rust", "frame_python"),
+            ("ratio search ", "search_rust", "search_python")):
         print(f"    {label}  {share(fast, slow)}")
         if c[fast] == 0 and c[slow] > 0:
             print(f"     WARN   every {label.strip()} call fell back to Python")
@@ -9668,7 +9676,13 @@ def _m3f_body_dicts(asteroid_row: Row, bulk_value_per_kg: float,
         prune_dominated_rungs=bool(getattr(config, "prune_dominated_rungs", True)),
         model_reliability_growth=bool(config.model_reliability_growth),
         model_market_wave_clock=bool(config.model_market_wave_clock),
-        bound_rel=float(_BOUND_REL))
+        bound_rel=float(_BOUND_REL),
+        # M4: `evaluate_combo`'s own dials (its ratio search)
+        beneficiation_recovery=float(config.beneficiation_recovery),
+        max_concentration_ratio=float(config.max_concentration_ratio),
+        concentration_search_steps=int(config.concentration_search_steps),
+        search_concentration_past_purity=bool(config.search_concentration_past_purity),
+        config_market_mode=_market_mode(config))
     return run, body, extra, s1, s2
 
 
@@ -9836,6 +9850,23 @@ def evaluate_combo(
         native = _m3f_handle(asteroid_row, vehicle, propellant, bulk_value_per_kg,
                              ops_df, config, phases, markets, isru, ctx,
                              market_mode, refinery)
+
+    if native is not None and _NATIVE_SEARCH:
+        hook = _ES_FRAME_HOOK
+        res = native.search(dict(
+            dv_out_m_s=dv_out_m_s, dv_ret_m_s=dv_ret_m_s, aero=aero,
+            tps_frac=tps_frac, isru=bool(isru), power_rtg=power_mode == "rtg",
+            target_ratio=1.0, beneficiate=None, dv_capture_m_s=dv_capture_m_s,
+            relax=False), trace=hook is not None)
+        if res[0] in ("key", "none"):
+            _FRAME_COUNTS[0] += res[2] if res[0] == "key" else res[1]
+            _FRAME_COUNTS[2] += 1
+            if hook is not None:
+                hook(res[-1])
+            return res[1] if res[0] == "key" else None
+        if res[0] != "handback":
+            raise RuntimeError("es_core.M3fHandle.search answered %r" % (res[0],))
+        _FRAME_COUNTS[3] += 1
 
     def solve(r, b=True):
         """One candidate: Rust's key where it answers, else the Python."""

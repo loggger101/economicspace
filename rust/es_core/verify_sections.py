@@ -1444,7 +1444,12 @@ def s2_dict(a):
         prune_dominated_rungs=bool(getattr(cfg, "prune_dominated_rungs", True)),
         model_reliability_growth=bool(cfg.model_reliability_growth),
         model_market_wave_clock=bool(cfg.model_market_wave_clock),
-        bound_rel=float(calc._BOUND_REL))
+        bound_rel=float(calc._BOUND_REL),
+        beneficiation_recovery=float(cfg.beneficiation_recovery),
+        max_concentration_ratio=float(cfg.max_concentration_ratio),
+        concentration_search_steps=int(cfg.concentration_search_steps),
+        search_concentration_past_purity=bool(cfg.search_concentration_past_purity),
+        config_market_mode=calc._market_mode(cfg))
     return s2
 
 
