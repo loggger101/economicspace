@@ -45,6 +45,50 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// The ladder's maps are keyed by small integers and float bit patterns, and
+/// no code iterates them, so the default SipHash (a defence against hostile
+/// keys, about a tenth of a native search in a profile) is replaced by the
+/// multiply-rotate hash rustc uses.  A hash decides where a key lives, never
+/// what it maps to: no number can move.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Fx(u64);
+
+impl Fx {
+    #[inline(always)]
+    fn add(&mut self, w: u64) {
+        self.0 = (self.0.rotate_left(5) ^ w).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+impl Hasher for Fx {
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut b = [0u8; 8];
+            b[..chunk.len()].copy_from_slice(chunk);
+            self.add(u64::from_le_bytes(b));
+        }
+    }
+    #[inline(always)]
+    fn write_u64(&mut self, i: u64) {
+        self.add(i);
+    }
+    #[inline(always)]
+    fn write_i64(&mut self, i: i64) {
+        self.add(i as u64);
+    }
+    #[inline(always)]
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+}
+
+pub(crate) type FxMap<K, V> = HashMap<K, V, BuildHasherDefault<Fx>>;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::Mutex;
 
@@ -66,9 +110,9 @@ use std::sync::Mutex;
 /// evicts.
 #[derive(Default)]
 struct SharedMemo {
-    lc: HashMap<(i64, u64), f64>,
-    cal: HashMap<(i64, u64, u64), (f64, f64)>,
-    pm: HashMap<(i64, i64, u64, u64, u64, u64), f64>,
+    lc: FxMap<(i64, u64), f64>,
+    cal: FxMap<(i64, u64, u64), (f64, f64)>,
+    pm: FxMap<(i64, i64, u64, u64, u64, u64), f64>,
     hits: u64,
 }
 
@@ -248,9 +292,9 @@ struct Cbs<'a, 'py> {
     learning: Option<&'a Bound<'py, PyAny>>,
     mining_rel: Option<&'a Bound<'py, PyAny>>,
     price: Option<&'a Bound<'py, PyAny>>,
-    cal_memo: HashMap<i64, (f64, f64)>,
-    lc_memo: HashMap<i64, f64>,
-    pm_memo: HashMap<(i64, i64), f64>,
+    cal_memo: FxMap<i64, (f64, f64)>,
+    lc_memo: FxMap<i64, f64>,
+    pm_memo: FxMap<(i64, i64), f64>,
     /// The cross-call memo, when it could be taken, and this ladder's keys
     /// into it: (rate), (cadence, wacc), (p_first, alpha, p_mature).
     shared: Option<std::sync::MutexGuard<'a, SharedMemo>>,
@@ -647,7 +691,7 @@ struct Rung {
 fn price_rung(
     x: &In, terms: Option<&[core::SaleTerm<'_>]>, p: &Pro, n: i64, fleet: i64, w: Option<i64>,
     incumbent: Option<(f64, f64)>,
-    cb: &mut Cbs, caps: &mut HashMap<(i64, i64), Cap>, stats: &mut [u64; 7],
+    cb: &mut Cbs, caps: &mut FxMap<(i64, i64), Cap>, stats: &mut [u64; 7],
 ) -> Step<Option<Rung>> {
     let total = tryc!(tail_total(p, n, w, fleet, cb));
     let mut ps = 1.0f64;
@@ -851,7 +895,7 @@ impl<'py> Got<'py> {
 fn run_ladder(
     x: &In, p: &Pro, cb: &mut Cbs, refine: Option<&Bound<'_, PyAny>>, stats: &mut [u64; 7],
 ) -> Step<(i64, i64, Option<i64>, i64, f64, f64, Option<(f64, f64, f64)>)> {
-    let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
+    let mut caps: FxMap<(i64, i64), Cap> = FxMap::default();
     // borrowed once per ladder from the owned terms in `x`
     let owned_terms: Option<Vec<core::SaleTerm<'_>>> = x.native_sale.as_ref().map(|(t, _)| {
         t.iter().map(|(kg, price, mkt, key)| core::SaleTerm { kg: *kg, price: *price, mkt: *mkt, key: key.as_str() }).collect()
@@ -1105,9 +1149,9 @@ impl ProgrammeLadder {
             learning: Some(&got["learning"]),
             mining_rel: Some(&got["mining_rel"]),
             price: Some(&got["price"]),
-            cal_memo: HashMap::new(),
-            lc_memo: HashMap::new(),
-            pm_memo: HashMap::new(),
+            cal_memo: FxMap::default(),
+            lc_memo: FxMap::default(),
+            pm_memo: FxMap::default(),
             // try_lock: a re-entrant call (a callback reaching another ladder)
             // simply runs without the shared memo.
             shared: if self.use_memo { self.memo.try_lock().ok() } else { None },
@@ -1373,7 +1417,7 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
     };
     let mut cb = Cbs {
         calendar: None, learning: None, mining_rel: None, price: None,
-        cal_memo: HashMap::new(), lc_memo: HashMap::new(), pm_memo: HashMap::new(),
+        cal_memo: FxMap::default(), lc_memo: FxMap::default(), pm_memo: FxMap::default(),
         shared: None, lc_key: None, cal_key: None, pm_key: None,
         lc_rate: pro.lc_rate, cal_args: pro.wacc.map(|w| (pro.cadence, w)),
         pm_args: Some((x.p_first, x.rel_alpha, x.p_mature)),
@@ -1384,7 +1428,7 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
     let why = if engineered && x.capacity_applies { "engineered" } else { "ladder" };
     let res = if single {
         let (n, f, w) = programmes[0];
-        let mut caps: HashMap<(i64, i64), Cap> = HashMap::new();
+        let mut caps: FxMap<(i64, i64), Cap> = FxMap::default();
         let terms: Option<Vec<core::SaleTerm<'_>>> = li.native_sale.as_ref().map(|(t, _)| {
             t.iter().map(|(kg, price, mkt, key)| core::SaleTerm { kg: *kg, price: *price, mkt: *mkt, key: key.as_str() }).collect()
         });
