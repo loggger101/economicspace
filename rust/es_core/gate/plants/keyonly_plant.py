@@ -140,6 +140,12 @@ calc._evaluate_combo_at_ratio = planted_eval
 if ORIG_HANDLE is not None:
     calc._m3f_handle = planted_handle
 calc.evaluate_asteroid = wrap_asteroid
+if mode == "--loser" and hasattr(calc, "_NATIVE_SEARCH"):
+    # calc 1.49.5: a native search (M4) answers a combo whole, so a plant on
+    # its answer only moves the combo's winner, never a losing candidate
+    # inside it, and this plant is about candidates.  The candidates stay
+    # native (`key`, planted); the search's own shadow is `frame_ab.py --m4`.
+    calc._NATIVE_SEARCH = False
 if mode in ("--loser", "--audit-plant"):
     # counted, not raised: a planted tail also makes the winning key differ
     # from the winner's full evaluation (a second catch), and raising there

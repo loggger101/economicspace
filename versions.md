@@ -406,8 +406,8 @@ OneDrive:
 | `frame_ab.py --m4` raw/search 300 rows | 24,616 combos, 0 differing; **-11.83% +/- 0.14%** (0.9 s -> 0.6 s) |
 | `planted_search_defect` | CAUGHT on 18 of 876 combos (benef/search 12 rows) |
 | `e2e_rust.py` (Rust mode with M4 against Python, whole Stage 4, one worker), benef/search 150 rows | byte-identical; 1.86x on the whole run (1.81x at master v1.97.0) |
-%M4VERIFY%
-%M4GATE%
+| `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH, prune and serial/parallel MATCH; check 8 0 violations, its counts equal to master v1.97.0's with every solve reaching it from a native search (benef+search 168,701 solves) |
+| `gate/gate_all.sh`, with the M4 steps and plant (`m4_shadow_benef`, `m4_shadow_raw`, `plant_m4`) | 85 steps, 84 OK. `plant_keyonly_loser` showed nothing: it plants every key a handle answers, and a native search answers a combo whole, so the plant moved only combo winners (the self-check fired on 20 asteroids) and never a losing candidate. `keyonly_plant.py --loser` now runs with `_NATIVE_SEARCH` off, its candidates still native and planted; re-run alone, 20 of 40 rows differed with the self-check silent, as designed |
 
 Not done: the engineered hold's capped rungs and the elasticity market
 (both off by default; their candidates still hand back).
