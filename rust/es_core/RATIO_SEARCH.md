@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2; M9, mimalloc, master v1.99.3).** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2; M9, mimalloc, master v1.99.3; M10, master v1.99.4).** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,17 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M10 (beyond the plan), master v1.99.4 (2026-12-11)
+
+After mimalloc, `After`'s seven named reads and the hold's rate lookup
+were the largest lookups left, and the knapsack's answer was still cloned
+into the shape and again into the sold load. The reads now go to their
+known places (checked by name, scanning on a miss), the rate lookup walks
+on from its last find, and the mix, its names and the ladder's sale terms
+are moved or borrowed. About 4.5% off the search (79 to 76 us a combo),
+every answer bit-identical. What a profile ranks next is arithmetic: the
+rocket solver, the sizing loop and rung pricing, each 7-10%.
 
 ### M9 (beyond the plan), master v1.99.3 (2026-12-11)
 
