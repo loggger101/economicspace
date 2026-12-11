@@ -420,7 +420,7 @@ OneDrive:
 | `M3fHandle.search` replayed on the 4,971 combos of 60 benef/search rows, three runs per build, the builds alternating, nothing else running | master v1.99.1 136.2 / 131.0 / 131.4 us a combo (median of 10 passes), this release 104.0 / 101.5 / 108.8 us: about 21% off. Every one of the 4,971 answers identical across all six runs, floats compared by bits. Of that, the names, phase order and copies gave about 15% (131 to 111 us) and the map pool about 7% more, measured while a gate shared the machine |
 | `verify_sections.py --m3f` benef/search 12 rows / raw/search 300 rows, before the map pool (the gate re-runs both on the whole release) | 23,446 / 51,839 frames as Python did, none handed back; calc's handles held to the replay's, 0 differ |
 | `e2e_rust.py` benef/search 150 rows / raw/search 1,000 rows, before the map pool | byte-identical / byte-identical |
-%M7VERIFY%
+| `verify.py check` (Rust mode, baseline calc 1.49.0), the whole release | ALL CHECKS PASSED: the four cells MATCH; check 2 MATCH on every cell; check 8 0 violations, every count and every hash as at master v1.99.1 |
 %M7GATE%
 
 ## master v1.99.1
