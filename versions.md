@@ -405,7 +405,7 @@ OneDrive:
 | `frame_ab.py --m4` benef/search 60 rows (the shadow, and paired timing against calc's loop over native candidates) | 4,971 combos, 0 differing; search **-12.68% +/- 0.32%** (combo time 1.4 s -> 1.1 s) |
 | `frame_ab.py --m4` raw/search 300 rows | 24,616 combos, 0 differing; **-11.83% +/- 0.14%** (0.9 s -> 0.6 s) |
 | `planted_search_defect` | CAUGHT on 18 of 876 combos (benef/search 12 rows) |
-%M4E2E%
+| `e2e_rust.py` (Rust mode with M4 against Python, whole Stage 4, one worker), benef/search 150 rows | byte-identical; 1.86x on the whole run (1.81x at master v1.97.0) |
 %M4VERIFY%
 %M4GATE%
 
