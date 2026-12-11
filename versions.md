@@ -410,7 +410,7 @@ OneDrive, while a gate and a `verify.py` run shared the machine:
 | `verify_sections.py --m3f` benef/search 12 rows | 23,446 frames as Python did, none handed back; calc's handles held to the replay's, 0 differ |
 | `e2e_rust.py` benef/search 150 rows / raw/search 1,000 rows | byte-identical / byte-identical |
 | `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH; check 2 MATCH on every cell; check 8 0 violations, every count equal to master v1.99.0's, and every hash as at master v1.99.0 (only wall clocks differ) |
-%M6GATE%
+| `gate/gate_all.sh` (no new steps: M6 adds no feature and no plant) | 91 steps, 0 bad; every plant still hits (key-only winner 70 keys, loser 10,925, the audit's tail 226,414) |
 
 ## master v1.99.0 / calc v1.49.6
 
