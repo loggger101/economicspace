@@ -120,6 +120,7 @@ fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
 /// type checks and the cargo table were most of a frame's cost.  A value that
 /// is not of the type Python's arithmetic would see makes the whole handle
 /// inexact, and every candidate on it hands back.
+#[derive(Clone)]
 pub(crate) struct Parsed {
     r: evaluator::Run,
     bd: evaluator::Body,
@@ -128,11 +129,12 @@ pub(crate) struct Parsed {
     pass_f: [(&'static str, f64); 7],
     pass_b: [(&'static str, bool); 9],
     relax_osc: bool,
-    native: Option<sizing::Native>,
-    hold_ben: Py<PyAny>,
-    hold_raw: Py<PyAny>,
-    water_ben: Py<PyAny>,
-    water_raw: Py<PyAny>,
+    // L1: what a combo shares with its body's other combos is held once
+    native: Option<std::sync::Arc<sizing::Native>>,
+    hold_ben: std::sync::Arc<Py<PyAny>>,
+    hold_raw: std::sync::Arc<Py<PyAny>>,
+    water_ben: std::sync::Arc<Py<PyAny>>,
+    water_raw: std::sync::Arc<Py<PyAny>>,
     // M3c1
     density_gcm3: Option<f64>,
     fairing_m3: f64,
@@ -175,8 +177,8 @@ pub(crate) struct Parsed {
     sell: bool,
     rel: bool,
     market_mode: String,
-    dens5: Vec<(String, f64)>,
-    phases5: Vec<(String, f64, f64, f64, String)>,
+    dens5: std::sync::Arc<Vec<(String, f64)>>,
+    phases5: std::sync::Arc<Vec<(String, f64, f64, f64, String)>>,
     /// `phases5` as the ladder reads it, (name, price), built once a handle (M7)
     phases2: std::sync::Arc<Vec<(String, f64)>>,
     relt: (f64, f64, f64, f64, f64),
@@ -237,17 +239,17 @@ impl Parsed {
         let pf = |n: &str| pass_f.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(f64::NAN);
         let pb = |n: &str| pass_b.iter().find(|(k, _)| crate::same(k, n)).map(|(_, v)| *v).unwrap_or(false);
         let relax_osc = nx!(bx(&e("relax_oscillating_sizing")?));
-        let native = sizing::native_from(&e("cargo")?);
+        let native = sizing::native_from(&e("cargo")?).map(std::sync::Arc::new);
         let g1 = |n: &str| get(&h.s1, n);
         let dens = g1("density_gcm3")?;
         let density_gcm3 = if dens.is_none() { None } else { Some(nx!(fx(&dens))) };
         let g2 = |n: &str| get(&h.s2, n);
         let bk = g2("body_kg")?;
         let p = Parsed {
-            hold_ben: e("hold_refining_ben")?.unbind(),
-            hold_raw: e("hold_refining_raw")?.unbind(),
-            water_ben: e("cargo_water_ben")?.unbind(),
-            water_raw: e("cargo_water_raw")?.unbind(),
+            hold_ben: std::sync::Arc::new(e("hold_refining_ben")?.unbind()),
+            hold_raw: std::sync::Arc::new(e("hold_refining_raw")?.unbind()),
+            water_ben: std::sync::Arc::new(e("cargo_water_ben")?.unbind()),
+            water_raw: std::sync::Arc::new(e("cargo_water_raw")?.unbind()),
             density_gcm3,
             fairing_m3: nx!(fx(&g1("fairing_m3")?)),
             feed_budget: nx!(bx(&g1("model_isru_feed_budget")?)),
@@ -280,8 +282,8 @@ impl Parsed {
             sell: nx!(bx(&g1("sell_surplus_at_discount")?)),
             rel: nx!(bx(&g1("model_reliability")?)),
             market_mode: g1("market_mode")?.extract()?,
-            dens5: g1("phase_density")?.extract()?,
-            phases5: g1("phases")?.extract()?,
+            dens5: std::sync::Arc::new(g1("phase_density")?.extract()?),
+            phases5: std::sync::Arc::new(g1("phases")?.extract()?),
             phases2: Default::default(),
             relt: g1("reliability")?.extract()?,
             cin: crate::cost_in(&h.s2)?,
@@ -319,6 +321,33 @@ impl Parsed {
         };
         let mut p = p;
         p.phases2 = std::sync::Arc::new(p.phases5.iter().map(|(n, _f, pr, _m, _k)| (n.clone(), *pr)).collect());
+        Ok(Ok(p))
+    }
+
+    /// L1 of COMBO_LOOP.md: this body's handle for another (vehicle,
+    /// propellant, ISRU) combo, as `from_dicts` would parse it from the same
+    /// `run`, `body` and `extra` and the combo's `combo`, `s1` and `s2`.
+    /// Those differ from this handle's in what `_m3f_combo_dicts` adds and in
+    /// nothing else, so only that is parsed again: the combo (`read_combo`),
+    /// `s1`'s fairing and propellant density, and `s2`'s cost inputs
+    /// (`cost_in`, which reads the combo's four).  Everything else is this
+    /// handle's, shared.
+    pub(crate) fn with_combo<'py>(&self, combo: &Bound<'py, PyDict>, s1: &Bound<'py, PyDict>,
+                                  s2: &Bound<'py, PyDict>) -> PyResult<Result<Parsed, &'static str>> {
+        let get = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
+            d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3f: missing {n:?}")))
+        };
+        let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+        macro_rules! nx { ($v:expr) => { match $v { Some(v) => v, None => return Ok(Err("not_exact")) } } }
+        let Some(c) = crate::read_combo(combo)? else { return Ok(Err("not_exact")) };
+        let fairing_m3 = nx!(fx(&get(s1, "fairing_m3")?));
+        let rho = nx!(fx(&get(s1, "density_kg_per_L")?));
+        let cin = crate::cost_in(s2)?;
+        let mut p = self.clone();
+        p.c = c;
+        p.fairing_m3 = fairing_m3;
+        p.rho = rho;
+        p.cin = cin;
         Ok(Ok(p))
     }
 }
@@ -361,7 +390,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     };
     let Some(input) = sizing::in_from_parts([&li.f, &p.pass_f], [&li.b, &p.pass_b], args.cap)
         else { return Ok(Err("loop_inputs")) };
-    let ran = sizing::run_native(p.r.g0, &input, p.native.as_ref(), hold_cb, water_cb)?;
+    let ran = sizing::run_native(p.r.g0, &input, p.native.as_deref(), hold_cb, water_cb)?;
     // the first match in `to_loop`'s list, then the passthrough's
     let scan_f = |name: &str| li.f.iter().chain(p.pass_f.iter()).find(|(k, _)| crate::same(k, name))
         .map(|(_, v)| *v).unwrap_or(f64::NAN);
@@ -471,7 +500,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     let Some(containment_per_kg) = lf(28, "containment_per_kg") else { return Ok(Err("m3a")) };
     let need = p.water_lib || (p.contain && containment_per_kg > 0.0);
     let Some((refine_wh, hold_water, cargo_water)) = sizing::hold_and_water(
-        p.native.as_ref(), hold_cb, water_cb, p.has_refinery, p.has_phases,
+        p.native.as_deref(), hold_cb, water_cb, p.has_refinery, p.has_phases,
         beneficiate, need, p.ice_frac, m_payload, feed_kg)? else { return Ok(Err("knapsack")) };
     let (k_ret, k_out) = ran.k_ret_out();
     let (Some(tps_frac), Some(tank_frac), Some(structure_frac), Some(fpp), Some(wpp), Some(separate_ep)) = (
@@ -537,7 +566,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
 
     // M3d: the delivered value and the mission shape
     let mix = if beneficiate && p.has_phases {
-        match p.native.as_ref() {
+        match p.native.as_deref() {
             Some(nv) => sizing::full_mix(nv, m_payload, feed_kg),
             None => return Ok(Err("cargo")),
         }
@@ -835,6 +864,22 @@ impl M3fHandle {
         Ok(p.bound(&x))
     }
 
+    /// L1: whether this handle parsed (calc derives a body's other combos
+    /// only from one that did).
+    #[getter]
+    fn parsed(&self) -> bool {
+        self.p.is_ok()
+    }
+
+    /// L1: this body's handle for another combo (`Parsed::with_combo`); a
+    /// handle that could not be parsed gives one that cannot either.
+    fn with_combo(&self, combo: Bound<'_, PyDict>, s1: Bound<'_, PyDict>, s2: Bound<'_, PyDict>) -> PyResult<M3fHandle> {
+        Ok(M3fHandle { p: match &self.p {
+            Err(why) => Err(*why),
+            Ok(p) => p.with_combo(&combo, &s1, &s2)?,
+        } })
+    }
+
     /// M4: the combo's whole ratio search; answers as `key` does, with the
     /// count of candidates evaluated where `key` gives frames.
     #[pyo3(signature = (cand, trace=false))]
@@ -846,6 +891,7 @@ impl M3fHandle {
 // ── M4 of RATIO_SEARCH.md: the ratio search, one crossing per combo ─────────
 
 /// `evaluate_combo`'s own dials, parsed with the handle (calc 1.49.4).
+#[derive(Clone)]
 pub(crate) struct Search {
     recovery: f64,
     max_ratio: f64,
@@ -1167,7 +1213,7 @@ impl Parsed {
             gross_ub = payload_ub * per_kg;
             if r.use_beneficiation && !p.phases5.is_empty() && payload_ub > 0.0 {
                 let feed_ub = crate::py_max(payload_ub, crate::py_min(bd.throughput_cap_kg, bd.mineable_kg));
-                let (value, ..) = sizing::full_mix(p.native.as_ref()?, payload_ub, feed_ub)??;
+                let (value, ..) = sizing::full_mix(p.native.as_deref()?, payload_ub, feed_ub)??;
                 gross_ub = crate::py_max(gross_ub, value);
             }
         }

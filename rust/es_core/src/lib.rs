@@ -597,7 +597,7 @@ fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict
 
 /// `cost::In` from `mission_cost_prologue`'s keywords; None where an input is
 /// not exactly the type Rust reads (the caller then asks Python).
-fn cost_in<'py>(kw: &Bound<'py, PyDict>) -> PyResult<Option<cost::In>> {
+pub(crate) fn cost_in<'py>(kw: &Bound<'py, PyDict>) -> PyResult<Option<cost::In>> {
     use pyo3::exceptions::PyTypeError;
     let none = || Ok(None);
     let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
@@ -755,7 +755,6 @@ fn read_rbc<'py>(
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
     macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
-    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
     macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
     let ops_t = item(&body, "ops")?;
     let Ok(ops_t) = ops_t.downcast_exact::<PyTuple>() else { return Ok(None) };
@@ -787,16 +786,28 @@ fn read_rbc<'py>(
         plant_w_per_kg_solar: f!(&body, "plant_w_per_kg_solar"),
         has_refinery: b!(&body, "has_refinery"),
     };
-    let c = evaluator::Combo {
-        leo_cap: f!(&combo, "leo_cap"), dv_penalty: f!(&combo, "dv_penalty"),
-        thruster_eff_row: fo!(&combo, "thruster_eff_row"),
-        thruster_kg_per_n_row: fo!(&combo, "thruster_kg_per_n_row"),
-        tank_frac: f!(&combo, "tank_frac"), isp_s_val: f!(&combo, "isp_s_val"),
-        boiloff_pct: f!(&combo, "boiloff_pct"), isru_ratio: fo!(&combo, "isru_ratio"),
-        isru_water_per_kg_prop: f!(&combo, "isru_water_per_kg_prop"),
-        isru_processing_wh: fo!(&combo, "isru_processing_wh"),
-    };
+    let Some(c) = read_combo(&combo)? else { return Ok(None) };
     Ok(Some((r, bd, c)))
+}
+
+/// `read_rbc`'s combo (L1: also what `Parsed::with_combo` parses again).
+pub(crate) fn read_combo<'py>(combo: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Combo>> {
+    use pyo3::exceptions::PyTypeError;
+    let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
+        d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+    };
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
+    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
+    Ok(Some(evaluator::Combo {
+        leo_cap: f!(combo, "leo_cap"), dv_penalty: f!(combo, "dv_penalty"),
+        thruster_eff_row: fo!(combo, "thruster_eff_row"),
+        thruster_kg_per_n_row: fo!(combo, "thruster_kg_per_n_row"),
+        tank_frac: f!(combo, "tank_frac"), isp_s_val: f!(combo, "isp_s_val"),
+        boiloff_pct: f!(combo, "boiloff_pct"), isru_ratio: fo!(combo, "isru_ratio"),
+        isru_water_per_kg_prop: f!(combo, "isru_water_per_kg_prop"),
+        isru_processing_wh: fo!(combo, "isru_processing_wh"),
+    }))
 }
 
 #[pyfunction]

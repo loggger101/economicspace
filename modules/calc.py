@@ -5047,6 +5047,7 @@ def _load_rust():
             != _ES_LADDER_INPUTS
             or tuple(getattr(es_core, "M3F_EVENTS", ())) != _ES_FRAME_EVENTS
             or not hasattr(es_core, "M3fHandle")
+            or not hasattr(es_core.M3fHandle, "with_combo")
             or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES
             or not hasattr(es_core, "Prefilter")):
         return unavailable(
@@ -9790,7 +9791,10 @@ def _m3f_handles(asteroid_row: Row, vehicle: Row, propellant: Row,
 # One body's handles, for the search (`_m3f_handle`): its key (what they were
 # built from, held by reference so no id is reused), its dicts, and a parsed
 # `es_core.M3fHandle` per (vehicle, propellant, ISRU).  Cleared by every
-# `evaluate_asteroid`, inside which the config cannot change.
+# `evaluate_asteroid`, inside which the config cannot change.  calc 1.49.7:
+# the body's first handle is parsed whole and every other is derived from it
+# (`with_combo`), which parses again only what `_m3f_combo_dicts` adds; the
+# others' `run`, `body` and `extra` are the first's own dicts, from here.
 _M3F_BODY: Dict[str, Any] = {}
 
 
@@ -9817,7 +9821,13 @@ def _m3f_handle(asteroid_row: Row, vehicle: Row, propellant: Row,
     run, body, extra, s1, s2 = c["dicts"]
     combo, s1, s2 = _m3f_combo_dicts(asteroid_row, vehicle, propellant, config,
                                      isru, s1, s2)
-    h = _ES_CORE.M3fHandle(run, body, combo, extra, s1, s2)
+    base = c.get("base")
+    if base is not None:
+        h = base.with_combo(combo, s1, s2)
+    else:
+        h = _ES_CORE.M3fHandle(run, body, combo, extra, s1, s2)
+        if h.parsed:                # a handle that did not parse derives nothing
+            c["base"] = h
     c["combos"][ck] = (vehicle, propellant, h)
     return h
 

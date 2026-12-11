@@ -14,6 +14,7 @@
 use crate::{py_exp, py_max};
 
 /// Per run: the config fields these sections read and three ops-table rows.
+#[derive(Clone)]
 pub struct Run {
     pub model_tank_mass: bool,
     pub uses_tps: bool,
@@ -35,6 +36,7 @@ pub struct Run {
 }
 
 /// Per asteroid: `AsteroidContext` fields and two facts about the body's cargo.
+#[derive(Clone)]
 pub struct Body {
     pub mineable_kg: f64,
     pub throughput_cap_kg: f64,
@@ -48,6 +50,7 @@ pub struct Body {
 }
 
 /// Per (vehicle, propellant), and the ISRU answers that are per (body, propellant).
+#[derive(Clone)]
 pub struct Combo {
     pub leo_cap: f64,
     pub dv_penalty: f64,
