@@ -2,9 +2,21 @@
 
 | | |
 |---|---|
-| status | **L0 measured (master v1.99.4 + M11); nothing built.** The plan, as written before any code |
+| status | **L0 measured; L1 built and wired (calc 1.49.7, master v1.99.5).** See "Progress" below; the rest of this file is the plan as written before any code |
 | goal | `evaluate_asteroid`'s loop over (vehicle x propellant x Delta-v option x ISRU x power source) in one native call per body, bit-identical |
 | follows | [RATIO_SEARCH.md](RATIO_SEARCH.md), which put each combo's ratio search, its bound and the pre-filter's second stage in Rust (M0-M11) |
+
+## Progress (newest first)
+
+### L1, master v1.99.5 / calc v1.49.7 (2026-12-11)
+
+`M3fHandle.with_combo(combo, s1, s2)` derives a combo's handle from the
+body's first that parsed, parsing again only the combo, `s1`'s fairing and
+density and `s2`'s cost inputs; `Parsed` is `Clone`, its cargo tables and
+callbacks shared (`Arc`). With M11's interned keys, per asteroid about
+-8.5% (benef/search) and -21% (raw/search) against master v1.99.4, every
+answer identical. A planted `with_combo` that kept its base's cost inputs
+failed the first body (`_check_winner`). Next: L2, the loop itself.
 
 ## Why
 
