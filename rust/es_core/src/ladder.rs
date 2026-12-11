@@ -679,7 +679,7 @@ fn key_nan(a: (f64, f64)) -> bool {
     a.0.is_nan() || a.1.is_nan()
 }
 
-struct In {
+struct In<'a> {
     gross_base: f64,
     rung_gross_ub: f64,
     max_n: f64,
@@ -704,8 +704,9 @@ struct In {
     /// M1: `sale_terms` (kg, price, annual market kg, market key) and the
     /// clamped surplus fraction, when a capped rung may be sold natively:
     /// given, exact, no NaN price, and the hold not engineered.  None: call
-    /// back for every capped rung, as before.
-    native_sale: Option<(Vec<(f64, f64, f64, String)>, f64)>,
+    /// back for every capped rung, as before.  M10: borrowed from the
+    /// key's input when it has them, owned when read off Python.
+    native_sale: Option<(std::borrow::Cow<'a, [(f64, f64, f64, String)]>, f64)>,
 }
 
 enum Cap {
@@ -1146,7 +1147,7 @@ impl ProgrammeLadder {
             audit: self.audit,
             market_pool,
             programmes,
-            native_sale,
+            native_sale: native_sale.map(|(v, s)| (std::borrow::Cow::Owned(v), s)),
         };
         // The keys `calc.py`'s three lambdas pass besides the rung: prologue
         // fields 10 (lc rate), 36 (cadence) and 31 (wacc), and the reliability
@@ -1451,7 +1452,7 @@ pub(crate) fn key_native(x: &ProgIn, pro: &Pro, tr: Option<&mut LadderTrace>) ->
         }
     }
     let native_sale = if !engineered && !x.sale_terms.iter().any(|t| t.1.is_nan()) {
-        Some((x.sale_terms.clone(), x.surplus_frac))
+        Some((std::borrow::Cow::Borrowed(&x.sale_terms[..]), x.surplus_frac))
     } else {
         None
     };

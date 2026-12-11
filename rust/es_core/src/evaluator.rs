@@ -856,13 +856,14 @@ pub enum Next3 {
     HandBack(&'static str),
 }
 
-pub fn shape(x: &Shape<'_>) -> Next3 {
+pub fn shape(x: &mut Shape<'_>) -> Next3 {
     use crate::{py_div, py_exp, py_min};
     let (delivered, gross, payload_mix, dominant_phase, dominant_frac) = if x.beneficiate && x.has_phases {
-        match &x.mix {
+        // M10: the knapsack's answer is moved out of `x`, not cloned
+        match x.mix.take() {
             None => return Next3::HandBack("knapsack"),
             Some(None) => (0.0, 0.0, Vec::new(), None, 0.0),
-            Some(Some((v, per, mix, dom, frac))) => (*per, *v, mix.clone(), Some(dom.clone()), *frac),
+            Some(Some((v, per, mix, dom, frac))) => (per, v, mix, Some(dom), frac),
         }
     } else {
         (x.bulk_value_per_kg, x.m_payload * x.bulk_value_per_kg, Vec::new(), None, 0.0)
@@ -931,19 +932,20 @@ pub fn shape(x: &Shape<'_>) -> Next3 {
     };
     let mut sale_terms = Vec::new();
     if saturation_applies || capacity_applies {
-        let sold: Vec<(String, f64)> = if x.beneficiate && !payload_mix.is_empty() {
-            payload_mix.clone()
+        // M10: the names are borrowed (the mix's or the phase table's), not copied
+        let sold: Vec<(&str, f64)> = if x.beneficiate && !payload_mix.is_empty() {
+            payload_mix.iter().map(|(n, kg)| (n.as_str(), *kg)).collect()
         } else {
             let fracs: Vec<f64> = x.phases.iter().map(|p| p.1).collect();
             let frac_sum = py_sum(&fracs);
             if frac_sum > 0.0 {
                 // a dict comprehension: a repeated name keeps its first place, last value
-                let mut v: Vec<(String, f64)> = Vec::new();
+                let mut v: Vec<(&str, f64)> = Vec::new();
                 for p in x.phases {
                     let kg = x.m_payload * p.1 / frac_sum;
                     match v.iter_mut().find(|(n, _)| *n == p.0) {
                         Some(e) => e.1 = kg,
-                        None => v.push((p.0.clone(), kg)),
+                        None => v.push((p.0.as_str(), kg)),
                     }
                 }
                 v

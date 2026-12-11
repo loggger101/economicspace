@@ -1201,7 +1201,7 @@ fn m3c2a_settle<'py>(
                         Some(None)
                     };
                     let (Some(dv_out2), Some(is_el)) = (lf("dv_out_m_s"), lb("is_electric")) else { return back("m3a") };
-                    let x4 = evaluator::Shape {
+                    let mut x4 = evaluator::Shape {
                         m_payload, feed_kg, beneficiate, has_phases, mix,
                         bulk_value_per_kg: bulk_value, bulk_density_kg_per_l: df("bulk_density_kg_per_L"),
                         usable_return_m3: df("usable_return_m3"), return_volume_m3: df("return_volume_m3"),
@@ -1217,7 +1217,7 @@ fn m3c2a_settle<'py>(
                         reliability: relt, repair_depth: a.repair_depth,
                         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
                     };
-                    match evaluator::shape(&x4) {
+                    match evaluator::shape(&mut x4) {
                         evaluator::Next3::Refuse => PyTuple::new(py, [s("refuse")?, s(tag)?])?.into_any(),
                         evaluator::Next3::HandBack(why) => back(why)?,
                         evaluator::Next3::Recurse((cap, d, dm, _rl, rz)) => {

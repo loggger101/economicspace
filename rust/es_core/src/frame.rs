@@ -545,7 +545,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         Some(None)
     };
     let (Some(dv_out2), Some(is_el)) = (lf(2, "dv_out_m_s"), lb(2, "is_electric")) else { return Ok(Err("m3a")) };
-    let x4 = evaluator::Shape {
+    let mut x4 = evaluator::Shape {
         m_payload, feed_kg, beneficiate, has_phases: p.has_phases, mix,
         bulk_value_per_kg: p.bulk_value, bulk_density_kg_per_l: df("bulk_density_kg_per_L"),
         usable_return_m3: df("usable_return_m3"), return_volume_m3: df("return_volume_m3"),
@@ -562,7 +562,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         reliability: p.relt, repair_depth: a.repair_depth,
         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
     };
-    let mut sh = match evaluator::shape(&x4) {
+    let mut sh = match evaluator::shape(&mut x4) {
         evaluator::Next3::Refuse => return Ok(Ok(None)),
         evaluator::Next3::HandBack(why) => return Ok(Err(why)),
         evaluator::Next3::Recurse(r) => return recurse(Args::settle(&r), t),
