@@ -192,6 +192,8 @@ pub(crate) struct Native {
     order: Vec<usize>,
     /// each phase's refinery rate, as `hold`'s lookup finds it by name (M7)
     rates: Vec<f64>,
+    /// `rates` in `order`'s order: `rates_o[j]` is `rates[order[j]]` (M10)
+    rates_o: Vec<f64>,
 }
 
 fn read_native(v: &Bound<'_, PyAny>) -> Option<Native> {
@@ -244,11 +246,12 @@ fn read_native(v: &Bound<'_, PyAny>) -> Option<Native> {
     order.sort_by(|&a, &b| (-phases[a].2).partial_cmp(&(-phases[b].2)).unwrap());
     // M7: the rate `hold`'s scan would find for each phase: the first key
     // equal to its name, else 0.0
-    let rates = phases.iter().map(|(name, _, _)| match &refinery {
+    let rates: Vec<f64> = phases.iter().map(|(name, _, _)| match &refinery {
         Some((m, _)) => m.iter().find(|(k, _)| k == name).map(|(_, v)| *v).unwrap_or(0.0),
         None => 0.0,
     }).collect();
-    Some(Native { phases, refinery, recovery, order, rates })
+    let rates_o = order.iter().map(|&i| rates[i]).collect();
+    Some(Native { phases, refinery, recovery, order, rates, rates_o })
 }
 
 /// The ordered phase table (`_PHASE_ORDER_CACHE`'s list), built once a run.
@@ -273,7 +276,22 @@ impl<'a> NativeView<'a> {
             Some((m, raw)) => {
                 // M7: a phase's name is the handle's own string, so its address
                 // finds its rate; any other name scans as before
+                // M10: the knapsack asks for its mix's phases in the order it
+                // walked them, which is `ordered`'s, so each ask looks on from
+                // where the last one was found. `ordered[j]` is the handle's own
+                // string for phase `order[j]`, so an address match there is
+                // exactly the match the scan below finds, at `rates[order[j]]`
+                let cur = std::cell::Cell::new(0usize);
                 let per = |name: &str| -> f64 {
+                    let mut j = cur.get();
+                    while j < self.ordered.len() {
+                        let o = self.ordered[j].name;
+                        if o.as_ptr() == name.as_ptr() && o.len() == name.len() {
+                            cur.set(j + 1);
+                            return self.n.rates_o[j];
+                        }
+                        j += 1;
+                    }
                     for (i, (k, _, _)) in self.n.phases.iter().enumerate() {
                         if k.as_ptr() == name.as_ptr() && k.len() == name.len() {
                             return self.n.rates[i];
