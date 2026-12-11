@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
 """Paired timing of the key-only search (calc 1.49.1), one process.
 
-    python rust/es_core/keyonly_ab.py OUT_DIR ROWS [run_pipeline flags...]
+    python rust/es_core/keyonly_ab.py [--switch NAME] OUT_DIR ROWS [run_pipeline flags...]
+
+`--switch NAME` (calc 1.49.6) pairs on another of calc's boolean switches
+instead (`_NATIVE_BOUND`, `_NATIVE_PREFILTER`, `_NATIVE_SEARCH`, ...): off
+is the "full" arm, on the "key" arm.
 
 Runs Stage 4 in-process (one worker; OUT_DIR must hold Stage 1-3 outputs and
 is written to).  Every `evaluate_asteroid` call is made twice on the same row,
@@ -31,13 +35,19 @@ os.chdir(REPO)
 import modules.calc as calc   # noqa: E402
 import bitsame                # noqa: E402  (this script's folder)
 
+SWITCH = "_KEY_ONLY_SEARCH"
+if sys.argv[1:2] == ["--switch"]:
+    SWITCH = sys.argv[2]
+    del sys.argv[1:3]
+    assert isinstance(getattr(calc, SWITCH), bool), SWITCH
+
 ORIG = calc.evaluate_asteroid
 diffs = []                     # (t_full, t_key) per asteroid
 n = {"rows": 0, "differ": 0, "none": 0}
 
 
 def timed(key_only, *a, **kw):
-    calc._KEY_ONLY_SEARCH = key_only
+    setattr(calc, SWITCH, key_only)
     t0 = time.perf_counter()
     r = ORIG(*a, **kw)
     return r, time.perf_counter() - t0
@@ -50,7 +60,7 @@ def ab(*a, **kw):
     else:
         rk, tk = timed(True, *a, **kw)
         rf, tf = timed(False, *a, **kw)
-    calc._KEY_ONLY_SEARCH = True
+    setattr(calc, SWITCH, True)
     n["rows"] += 1
     n["none"] += rf is None
     d = bitsame.diffs(rf, rk)
@@ -80,8 +90,8 @@ mean = sum(dd) / max(1, k)
 sd = math.sqrt(sum((x - mean) ** 2 for x in dd) / max(1, k - 1))
 se = sd * math.sqrt(k) / max(tf, 1e-12)
 print()
-print("KEYONLY_AB  mode=%s  %d asteroids (%d with no viable mission), %d differing"
-      % (os.environ.get("ECONOMICSPACE_RUST"), n["rows"], n["none"], n["differ"]))
+print("KEYONLY_AB  switch %s  mode=%s  %d asteroids (%d with no viable mission), %d differing"
+      % (SWITCH, os.environ.get("ECONOMICSPACE_RUST"), n["rows"], n["none"], n["differ"]))
 print("            full search %.1f s, key-only %.1f s: saving %.2f%% +/- %.2f%% "
       "of the full search (%.3fx)"
       % (tf, tk, 100 * (tf - tk) / max(tf, 1e-12), 100 * se, tf / max(tk, 1e-12)))

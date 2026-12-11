@@ -1449,7 +1449,8 @@ def s2_dict(a):
         max_concentration_ratio=float(cfg.max_concentration_ratio),
         concentration_search_steps=int(cfg.concentration_search_steps),
         search_concentration_past_purity=bool(cfg.search_concentration_past_purity),
-        config_market_mode=calc._market_mode(cfg))
+        config_market_mode=calc._market_mode(cfg),
+        combo_bound_applies=bool(calc._combo_bound_applies(cfg, a["market_mode"])))
     return s2
 
 

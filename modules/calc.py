@@ -6859,7 +6859,7 @@ _RUST_COUNTER_NAMES = (
     "loop_knapsack_rust", "loop_knapsack_python", "ladder_rust",
     "ladder_python", "ladder_selfcheck_mismatch", "cargo_rust", "cargo_python",
     "frame_rust", "frame_python", "search_rust", "search_python",
-    "prefilter_rust", "prefilter_python",
+    "prefilter_rust", "prefilter_python", "bound_rust", "bound_python",
 )
 
 
@@ -6872,7 +6872,7 @@ def _rust_counters() -> Optional[Tuple[int, ...]]:
     return (_ES_SOLVER.counts() + _ES_LOOP.counts() + _ES_LOOP.knapsack_counts()
             + (st["fast"], st["fallback"], st["selfcheck_mismatch"])
             + tuple(_sv_cargo_rs.counts()) + tuple(_FRAME_COUNTS)
-            + tuple(_PREFILTER_COUNTS))
+            + tuple(_PREFILTER_COUNTS) + tuple(_BOUND_COUNTS))
 
 
 def _counter_delta(after: Tuple[int, ...], before: Tuple[int, ...]) -> Tuple[int, ...]:
@@ -6907,7 +6907,8 @@ def _report_rust_counters(totals: Tuple[int, ...]) -> None:
             ("cargo calls  ", "cargo_rust", "cargo_python"),
             ("candidates   ", "frame_rust", "frame_python"),
             ("ratio search ", "search_rust", "search_python"),
-            ("pre-filter 2 ", "prefilter_rust", "prefilter_python")):
+            ("pre-filter 2 ", "prefilter_rust", "prefilter_python"),
+            ("combo bound  ", "bound_rust", "bound_python")):
         print(f"    {label}  {share(fast, slow)}")
         if c[fast] == 0 and c[slow] > 0:
             print(f"     WARN   every {label.strip()} call fell back to Python")
@@ -9728,7 +9729,9 @@ def _m3f_body_dicts(asteroid_row: Row, bulk_value_per_kg: float,
         max_concentration_ratio=float(config.max_concentration_ratio),
         concentration_search_steps=int(config.concentration_search_steps),
         search_concentration_past_purity=bool(config.search_concentration_past_purity),
-        config_market_mode=_market_mode(config))
+        config_market_mode=_market_mode(config),
+        # calc 1.49.6: the combo bound's regime test
+        combo_bound_applies=bool(_combo_bound_applies(config, market_mode)))
     return run, body, extra, s1, s2
 
 
@@ -9820,6 +9823,37 @@ def _m3f_handle(asteroid_row: Row, vehicle: Row, propellant: Row,
 
 
 _HANDED_BACK = object()
+
+# calc 1.49.6: the combo bound's key from Rust (`M3fHandle.bound`, the
+# handle the combo's candidates are evaluated on); a combo Rust cannot bound
+# exactly is bounded by `_combo_key_bound`.  A measurement switch.
+_NATIVE_BOUND = True
+# [bounded in Rust, by Python], this process
+_BOUND_COUNTS = [0, 0]
+
+
+def _bound_key(asteroid_row, vehicle, propellant, bulk_value_per_kg,
+               dv_out_m_s, dv_ret_m_s, ops_df, config, phases, aero, isru,
+               ctx, market_mode, tps_frac, markets, refinery, dv_capture_m_s):
+    """`_combo_key_bound(...)[0]`, from Rust where it answers."""
+    if (_NATIVE_BOUND and _NATIVE_FRAME and _ES_CORE is not None
+            and ctx is not None):
+        h = _m3f_handle(asteroid_row, vehicle, propellant, bulk_value_per_kg,
+                        ops_df, config, phases, markets, isru, ctx, market_mode,
+                        refinery)
+        key = h.bound(dict(
+            dv_out_m_s=dv_out_m_s, dv_ret_m_s=dv_ret_m_s, aero=aero,
+            tps_frac=tps_frac, isru=bool(isru), power_rtg=False,
+            target_ratio=1.0, beneficiate=None, dv_capture_m_s=dv_capture_m_s,
+            relax=False))
+        if key is not None:
+            _BOUND_COUNTS[0] += 1
+            return key
+        _BOUND_COUNTS[1] += 1
+    return _combo_key_bound(
+        asteroid_row, vehicle, propellant, bulk_value_per_kg, dv_out_m_s,
+        dv_ret_m_s, ops_df, config, phases, aero, isru, ctx, market_mode,
+        tps_frac=tps_frac)[0]
 
 
 def _m3f_solve(h, cand: Dict[str, Any]):
@@ -10622,10 +10656,11 @@ def evaluate_asteroid(
                 for power_mode in power_modes:
                     if bound_on:
                         if bound is None:
-                            bound = _combo_key_bound(
+                            bound = _bound_key(
                                 asteroid_row, vehicle, propellant, bulk_value,
                                 dv_out, dv_ret, ops_df, config, phases, dv_aero,
-                                isru, ctx, market_mode, tps_frac=dv_tps)[0]
+                                isru, ctx, market_mode, dv_tps, markets,
+                                refinery, dv_capture)
                         if bound <= best_key:
                             continue
                     result = evaluate_combo(

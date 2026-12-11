@@ -59,6 +59,7 @@ planted_sec_m3e = []
 planted_sec_m3f = []
 planted_search_defect = []
 planted_prefilter_defect = []
+planted_bound_defect = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and
