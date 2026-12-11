@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2).** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2; M9, mimalloc, master v1.99.3).** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,18 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M9 (beyond the plan), master v1.99.3 (2026-12-11)
+
+A native profile at master v1.99.2 put 28% of the search in the Windows
+heap. The largest caller was spacevalue's `hold_refining`, which allocates
+its mix on every call and is out of scope here. es_core's global allocator
+is now mimalloc. That moves every allocation in the module, the knapsack's
+included, off the process heap and touches no arithmetic. About 23% off
+the search (103 to 79 us a combo, builds alternating), and every answer is
+bit-identical. Left: the owned mix names (`evaluator::Shaped`) and the
+`Vec`s that `to_loop` and `shape` build per frame are now cheaper to
+allocate, so remove them only if a profile still ranks them.
 
 ### M7 (beyond the plan), master v1.99.2 (2026-12-11)
 
