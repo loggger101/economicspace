@@ -89,6 +89,12 @@ def counts(rust: str, plant: str) -> dict:
                     return res
                 return res[:-1] + (thin(res[-1]),)
 
+            def search(self, cand, **k):
+                res = self.h.search(cand, **k)
+                if not k.get("trace") or res[0] == "handback":
+                    return res
+                return res[:-1] + (thin(res[-1]),)
+
         class Core:
             """The real es_core, its candidate handles' events thinned."""
             M3fHandle = Handle

@@ -496,6 +496,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_helper_defect")
         || cfg!(feature = "planted_sec_m3e")
         || cfg!(feature = "planted_sec_m3f")
+        || cfg!(feature = "planted_search_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")

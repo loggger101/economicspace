@@ -193,6 +193,8 @@ pub(crate) struct Parsed {
     growth: bool,
     wave_clock: bool,
     bound_rel: f64,
+    // M4: `evaluate_combo`'s own dials (None: not exact, `search` hands back)
+    search: Option<Search>,
 }
 
 impl Parsed {
@@ -297,6 +299,7 @@ impl Parsed {
             growth: nx!(bx(&g2("model_reliability_growth")?)),
             wave_clock: nx!(bx(&g2("model_market_wave_clock")?)),
             bound_rel: nx!(fx(&g2("bound_rel")?)),
+            search: Search::from_dict(&h.s2)?,
             r, bd, c, pass_f, pass_b, relax_osc, native,
         };
         Ok(Ok(p))
@@ -676,59 +679,82 @@ impl M3fHandle {
     /// The candidate `cand` (its own arguments, as `read_cand` reads them)
     /// with the frame arguments given, as a Python answer.
     pub(crate) fn answer<'py>(&self, py: Python<'py>, cand: &Bound<'py, PyDict>, args: Args, trace: bool) -> PyResult<Bound<'py, PyAny>> {
-        let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
         let mut t = Tally { frames: 0, trace: if trace { Some(Vec::new()) } else { None } };
         let ans: Ans = match (&self.p, crate::read_cand(cand)?) {
             (Err(why), _) => { t.frames = 1; Err(why) }
             (Ok(_), None) => { t.frames = 1; Err("not_exact") }
-            (Ok(p), Some(x)) => {
-                eval_frame(py, p, &x, args, &mut t)?
-            }
+            (Ok(p), Some(x)) => eval_frame(py, p, &x, args, &mut t)?,
         };
-        let nf = t.frames.into_pyobject(py)?.into_any();
-        // with `trace`, a "key" or "none" answer carries check 8's events last:
-        // ("solve", payload, gross) or ("ladder", ceiling or None, [rung totals],
-        // [capped sale values]), in the order the frames finished.  A hand-back
-        // carries none: Python evaluates that candidate again, wrappers and all.
-        let ev = match (t.trace.take(), &ans) {
-            (Some(tr), Ok(_)) => {
-                let l = PyList::empty(py);
-                for e in tr {
-                    match e {
-                        Ev::Solve(pl, g) => l.append((s("solve")?, pl, g))?,
-                        Ev::Ladder(lt) => l.append((s("ladder")?, lt.ceiling,
-                                                    PyList::new(py, lt.rungs)?, PyList::new(py, lt.sales)?))?,
-                    }
-                }
-                Some(l.into_any())
-            }
-            _ => None,
-        };
-        Ok(match ans {
-            Err(why) => PyTuple::new(py, [s("handback")?, s(why)?, nf])?.into_any(),
-            Ok(None) => match ev {
-                Some(e) => PyTuple::new(py, [s("none")?, nf, e])?.into_any(),
-                None => PyTuple::new(py, [s("none")?, nf])?.into_any(),
-            },
-            Ok(Some(k)) => {
-                let d = PyDict::new(py);
-                #[cfg(feature = "planted_sec_m3f")]
-                let k = Key { payload: f64::from_bits(k.payload.to_bits() ^ 1), ..k };
-                d.set_item("profit_usd", k.profit)?;
-                d.set_item("gross_value_usd", k.gross)?;
-                d.set_item("total_cost_usd", k.total)?;
-                d.set_item("settle_repairs", k.settle_repairs)?;
-                d.set_item("sizing_damped", k.sizing_damped)?;
-                d.set_item("max_payload_kg", k.payload)?;
-                d.set_item("_target_ratio", k.target_ratio)?;
-                d.set_item("_beneficiate", k.beneficiate)?;
-                match ev {
-                    Some(e) => PyTuple::new(py, [s("key")?, d.into_any(), nf, e])?.into_any(),
-                    None => PyTuple::new(py, [s("key")?, d.into_any(), nf])?.into_any(),
-                }
-            }
-        })
+        render(py, ans, t.frames, t.trace)
     }
+
+    /// M4: `evaluate_combo(key_only=True)` for the candidate's other
+    /// arguments in `cand` (its ratio and `beneficiate` are the search's).
+    pub(crate) fn search_answer<'py>(&self, py: Python<'py>, cand: &Bound<'py, PyDict>, trace: bool) -> PyResult<Bound<'py, PyAny>> {
+        let t = Tally { frames: 0, trace: if trace { Some(Vec::new()) } else { None } };
+        let (ans, n, tr) = match (&self.p, crate::read_cand(cand)?) {
+            (Err(why), _) => (Err(*why), 0, None),
+            (Ok(_), None) => (Err("not_exact"), 0, None),
+            (Ok(p), Some(x)) => match &p.search {
+                None => (Err("not_exact"), 0, None),
+                Some(sp) => {
+                    let mut sv = Solver { py, p, x, t, candidates: 0 };
+                    let a = search(&mut sv, sp)?;
+                    (a, sv.candidates, sv.t.trace)
+                }
+            },
+        };
+        render(py, ans, n, tr)
+    }
+}
+
+/// An answer as Python reads it: ("key", {...}, n), ("none", n) or
+/// ("handback", why, n), `n` the frames (or, for a search, the candidates)
+/// Rust evaluated.  With a trace, a "key" or "none" answer carries check 8's
+/// events last: ("solve", payload, gross) or ("ladder", ceiling or None,
+/// [rung totals], [capped sale values]), in the order the frames finished.
+/// A hand-back carries none: Python evaluates it again, wrappers and all.
+fn render<'py>(py: Python<'py>, ans: Ans, n: u64, trace: Option<Vec<Ev>>) -> PyResult<Bound<'py, PyAny>> {
+    let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
+    let nf = n.into_pyobject(py)?.into_any();
+    let ev = match (trace, &ans) {
+        (Some(tr), Ok(_)) => {
+            let l = PyList::empty(py);
+            for e in tr {
+                match e {
+                    Ev::Solve(pl, g) => l.append((s("solve")?, pl, g))?,
+                    Ev::Ladder(lt) => l.append((s("ladder")?, lt.ceiling,
+                                                PyList::new(py, lt.rungs)?, PyList::new(py, lt.sales)?))?,
+                }
+            }
+            Some(l.into_any())
+        }
+        _ => None,
+    };
+    Ok(match ans {
+        Err(why) => PyTuple::new(py, [s("handback")?, s(why)?, nf])?.into_any(),
+        Ok(None) => match ev {
+            Some(e) => PyTuple::new(py, [s("none")?, nf, e])?.into_any(),
+            None => PyTuple::new(py, [s("none")?, nf])?.into_any(),
+        },
+        Ok(Some(k)) => {
+            let d = PyDict::new(py);
+            #[cfg(feature = "planted_sec_m3f")]
+            let k = Key { payload: f64::from_bits(k.payload.to_bits() ^ 1), ..k };
+            d.set_item("profit_usd", k.profit)?;
+            d.set_item("gross_value_usd", k.gross)?;
+            d.set_item("total_cost_usd", k.total)?;
+            d.set_item("settle_repairs", k.settle_repairs)?;
+            d.set_item("sizing_damped", k.sizing_damped)?;
+            d.set_item("max_payload_kg", k.payload)?;
+            d.set_item("_target_ratio", k.target_ratio)?;
+            d.set_item("_beneficiate", k.beneficiate)?;
+            match ev {
+                Some(e) => PyTuple::new(py, [s("key")?, d.into_any(), nf, e])?.into_any(),
+                None => PyTuple::new(py, [s("key")?, d.into_any(), nf])?.into_any(),
+            }
+        }
+    })
 }
 
 #[pymethods]
@@ -751,4 +777,230 @@ impl M3fHandle {
                 damped: i64, relax: Option<bool>, resize: bool, trace: bool) -> PyResult<Bound<'py, PyAny>> {
         self.answer(py, &cand, Args { cap, depth, damped, relax, resize }, trace)
     }
+
+    /// M4: the combo's whole ratio search; answers as `key` does, with the
+    /// count of candidates evaluated where `key` gives frames.
+    #[pyo3(signature = (cand, trace=false))]
+    fn search<'py>(&self, py: Python<'py>, cand: Bound<'py, PyDict>, trace: bool) -> PyResult<Bound<'py, PyAny>> {
+        self.search_answer(py, &cand, trace)
+    }
+}
+
+// ── M4 of RATIO_SEARCH.md: the ratio search, one crossing per combo ─────────
+
+/// `evaluate_combo`'s own dials, parsed with the handle (calc 1.49.4).
+pub(crate) struct Search {
+    recovery: f64,
+    max_ratio: f64,
+    steps: i64,
+    past_purity: bool,
+    config_market_mode: String,
+}
+
+impl Search {
+    fn from_dict<'py>(s2: &Bound<'py, PyDict>) -> PyResult<Option<Search>> {
+        let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
+            s2.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m4: missing {n:?}")))
+        };
+        let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+        let (Some(recovery), Some(max_ratio)) = (fx(&get("beneficiation_recovery")?), fx(&get("max_concentration_ratio")?))
+            else { return Ok(None) };
+        let Ok(steps) = get("concentration_search_steps")?.downcast_exact::<PyInt>().map(|i| i.extract::<i64>()) else { return Ok(None) };
+        let Ok(steps) = steps else { return Ok(None) };
+        let Ok(past_purity) = get("search_concentration_past_purity")?.downcast_exact::<PyBool>().map(|b| b.is_true()) else { return Ok(None) };
+        let config_market_mode: String = get("config_market_mode")?.extract()?;
+        Ok(Some(Search { recovery, max_ratio, steps, past_purity, config_market_mode }))
+    }
+}
+
+/// `key > best_key` on two selection keys, or None where a NaN makes the
+/// tuple comparison something this port does not reproduce.
+fn key_gt(a: (f64, f64), b: (f64, f64)) -> Option<bool> {
+    if a.0.is_nan() || a.1.is_nan() || b.0.is_nan() || b.1.is_nan() {
+        return None;
+    }
+    Some(if a.0 != b.0 { a.0 > b.0 } else { a.1 > b.1 })
+}
+
+const NO_KEY: (f64, f64) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+
+/// `pow(step, 0.5)`, never `sqrt` (RATIO_SEARCH.md 5.5).  The plant moves it
+/// one bit: `sqrt` differs from `pow(x, 0.5)` on about 0.05% of arguments
+/// here (measured, 2 M draws), too rarely for a sample to catch, so the plan's
+/// `sqrt` plant would be a check that cannot fail.
+#[inline(never)]
+fn half_power(step: f64) -> Option<f64> {
+    let h = cost::py_pow(step, 0.5)?;
+    #[cfg(feature = "planted_search_defect")]
+    let h = f64::from_bits(h.to_bits() ^ 1);
+    Some(h)
+}
+
+/// `saturation_ratio(phases or [], config.beneficiation_recovery,
+/// config.max_concentration_ratio)`.
+fn saturation_ratio(phases: &[(String, f64, f64, f64, String)], recovery: f64, cap: f64) -> f64 {
+    if phases.is_empty() {
+        return 1.0;
+    }
+    // `max(phases, key=lambda p: p[2])`: the first maximum by price
+    let mut best = &phases[0];
+    for ph in &phases[1..] {
+        if ph.2 > best.2 {
+            best = ph;
+        }
+    }
+    let denom = best.1 * recovery;
+    if denom <= 0.0 {
+        return 1.0;
+    }
+    crate::py_max(1.0, crate::py_min(1.0 / denom, cap))
+}
+
+/// The search's candidates' own arguments, and their running count.
+struct Solver<'a, 'py> {
+    py: Python<'py>,
+    p: &'a Parsed,
+    x: evaluator::Cand,
+    t: Tally,
+    candidates: u64,
+}
+
+impl Solver<'_, '_> {
+    /// `solve(r, b)`: one candidate, as `evaluate_combo`'s lambda calls it.
+    fn solve(&mut self, r: f64, b: bool) -> PyResult<Ans> {
+        let mut x = self.x;
+        x.target_ratio = r;
+        x.beneficiate = Some(b);
+        self.t.frames = 0;
+        self.candidates += 1;
+        eval_frame(self.py, self.p, &x, Args { cap: None, depth: 0, damped: 0, relax: None, resize: true }, &mut self.t)
+    }
+}
+
+macro_rules! ask {
+    ($e:expr) => { match $e? { Ok(v) => v, Err(why) => return Ok(Err(why)) } };
+}
+macro_rules! gt {
+    ($a:expr, $b:expr) => { match key_gt($a, $b) { Some(v) => v, None => return Ok(Err("nan")) } };
+}
+macro_rules! pw {
+    ($e:expr) => { match $e { Some(v) => v, None => return Ok(Err("pow")) } };
+}
+
+/// `evaluate_combo(key_only=True)`'s search, line for line: the unconcentrated
+/// baseline, the geometric grid to the purity bound, one refinement around the
+/// overall, unrepaired and undamped winners, then the ratios past purity.
+fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
+    let on_profit = s.p.on_profit;
+    let sk = |k: &Option<Key>| selection_key(k, on_profit);
+    if !s.p.r.use_beneficiation {
+        return s.solve(1.0, false);
+    }
+    let mut best = ask!(s.solve(1.0, false));
+    let mut best_key = sk(&best);
+    let mut best_r = 1.0f64;
+    let mut old_found = matches!(best, Some(k) if k.settle_repairs == 0 && k.sizing_damped == 0);
+    let mut old_key = if old_found { best_key } else { NO_KEY };
+    let mut old_r = 1.0f64;
+    let mut und_found = matches!(best, Some(k) if k.sizing_damped == 0);
+    let mut und_key = if und_found { best_key } else { NO_KEY };
+    let mut und_r = 1.0f64;
+    let r_max = saturation_ratio(&s.p.phases5, sp.recovery, sp.max_ratio);
+    if r_max.is_nan() {
+        return Ok(Err("nan"));
+    }
+    if r_max > 1.0 {
+        let n = sp.steps.max(2);
+        let nm1 = (n - 1) as f64;
+        let mut candidates = Vec::with_capacity(n as usize);
+        for i in 0..n {
+            candidates.push(pw!(cost::py_pow(r_max, i as f64 / nm1)));
+        }
+        for r in candidates {
+            let res = ask!(s.solve(r, true));
+            let key = sk(&res);
+            if let Some(k) = res {
+                if gt!(key, best_key) {
+                    best_key = key;
+                    best = res;
+                    best_r = r;
+                }
+                if k.settle_repairs == 0 && k.sizing_damped == 0 && gt!(key, old_key) {
+                    old_found = true;
+                    old_key = key;
+                    old_r = r;
+                }
+                if k.sizing_damped == 0 && gt!(key, und_key) {
+                    und_found = true;
+                    und_key = key;
+                    und_r = r;
+                }
+            }
+        }
+        if best.is_some() && n > 2 {
+            let step = pw!(cost::py_pow(r_max, 1.0 / nm1));
+            if !und_found {
+                und_r = best_r;
+            }
+            let mut centres = if old_found && old_r != und_r { vec![old_r, und_r] } else { vec![und_r] };
+            if !centres.contains(&best_r) {
+                centres.push(best_r);
+            }
+            for centre in centres {
+                let h = pw!(half_power(step));
+                for r in [centre / h, centre * h] {
+                    if !(1.0 <= r && r <= r_max) {
+                        continue;
+                    }
+                    let res = ask!(s.solve(r, true));
+                    let key = sk(&res);
+                    if res.is_some() && gt!(key, best_key) {
+                        best_key = key;
+                        best = res;
+                    }
+                }
+            }
+        }
+    }
+    // `_past_purity(best, best_key)`
+    let top = sp.max_ratio;
+    if !sp.past_purity || top <= r_max
+        || !(sp.config_market_mode == "capacity_cap" || sp.config_market_mode == "unbounded") {
+        return Ok(Ok(best));
+    }
+    let lo = crate::py_max(1.0, r_max);
+    let n = sp.steps.max(2);
+    let step = pw!(cost::py_pow(top / lo, 1.0 / (n - 1) as f64));
+    let mut rs = Vec::with_capacity(n as usize);
+    for i in 1..n {
+        rs.push(lo * pw!(cost::py_pow(step, i as f64)));
+    }
+    let mut best_past: Option<f64> = None;
+    let mut past_key = NO_KEY;
+    for r in rs {
+        let res = ask!(s.solve(r, true));
+        let key = sk(&res);
+        if res.is_some() && gt!(key, past_key) {
+            best_past = Some(r);
+            past_key = key;
+        }
+        if res.is_some() && gt!(key, best_key) {
+            best_key = key;
+            best = res;
+        }
+    }
+    if let Some(bp) = best_past {
+        let h = pw!(half_power(step));
+        for r in [bp / h, bp * h] {
+            if lo <= r && r <= top {
+                let res = ask!(s.solve(r, true));
+                let key = sk(&res);
+                if res.is_some() && gt!(key, best_key) {
+                    best_key = key;
+                    best = res;
+                }
+            }
+        }
+    }
+    Ok(Ok(best))
 }

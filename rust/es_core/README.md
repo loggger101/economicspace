@@ -77,7 +77,10 @@ Two rules keep it the default:
    every repair recursing in Rust (`src/frame.rs`); a candidate Rust cannot
    reproduce is handed back by reason and evaluated by the Python from the
    top. The winner is still evaluated in full by the Python and held to its
-   key.
+   key. M4 (master v1.98.0, calc 1.49.5): the whole ratio search of a combo
+   is one `M3fHandle.search(cand)` call (the baseline, the grid, the
+   refinement and the ratios past purity, `src/frame.rs`); a combo any
+   candidate of which Rust cannot reproduce goes back to calc's loop whole.
    In the ladder, `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are computed natively since master
@@ -454,6 +457,7 @@ another host.
 | `verify_prologue.py --capture / --replay / --fuzz` (master v1.92.0) | every captured `_mission_cost_prologue` call, all 43 slots and their types, against the Rust port; hostile fuzz with Python's own function as the oracle; `--expect-defect` catches `planted_prologue_defect` | the captures (`make_workdir.sh` records three) |
 | `capture_sections.py --sections / --capture / --check` (master v1.92.0) | M3's oracle: the evaluator's 25 section boundaries and each section's live-in set from the bytecode; a snapshot of those values at every boundary of every frame; `--check` holds the sizing-loop boundary's snapshot to the loop's own keywords and must catch a one-ulp plant | a scratch output dir |
 | `verify_sections.py --m3f` (master v1.97.0) | M3f against live frames: every `_evaluate_combo_at_ratio` frame, nested repairs included, evaluated natively from its own arguments on calc's own handles (`_m3f_handles`, each frame's also held to the replay's independent builders) must return what the frame returned (None, or the key's six fields and its candidate), bit for bit; hand-backs counted by reason; `--expect-defect` catches `planted_sec_m3f` | a scratch output dir |
+| `frame_ab.py --m4` (master v1.98.0) | M4's audited shadow: every key-only combo searched in Rust and by calc's loop over native candidates, answers compared bit for bit, paired timing; `--expect-defect` catches `planted_search_defect` | a scratch output dir |
 | `frame_ab.py` (master v1.97.0) | paired timing of the native candidate: every key-only `evaluate_combo` run with `_NATIVE_FRAME` off and on, alternating, answers compared bit for bit | a scratch output dir |
 | `verify_helpers.py --grid / --live` (master v1.96.0) | M3e's ported programme helpers (`src/helpers.rs`) against calc's own: a grid of 200,405 calls with the edges where Python raises, and every call a live run made; `--expect-defect` catches `planted_helper_defect` | a scratch output dir (`--live`) |
 | `verify_sections.py --m3e` (master v1.96.0) | M3e against live frames: from Python's locals at the cost prologue's first line, the native prologue, programme choice and key must equal the frame's returned key (or full row's profit, gross, total, programme and rungs priced), bit for bit; hand-backs counted by reason; `--expect-defect` catches `planted_sec_m3e` | a scratch output dir |

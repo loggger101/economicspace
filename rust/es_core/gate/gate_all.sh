@@ -60,14 +60,14 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f; do
+for f in planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f planted_search_defect; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
 cd "$SV/rust/cargo_py"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/spacevalue_cargo"
 python -m maturin build --release -o "$B/svgood" < /dev/null 2>&1 | tail -1
 python -m maturin build --release --features planted_knapsack_defect -o "$B/svplant" < /dev/null 2>&1 | tail -1
-n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 20 ]; rec build_20_wheels 0 $?
+n=$(ls "$B"/*/*.whl | wc -l); [ "$n" = 21 ]; rec build_21_wheels 0 $?
 cd "$REPO"
 inst_es good; inst_sv svgood
 python -c "import es_core, spacevalue_cargo_rs; print('installed good:', es_core.planted_defect(), spacevalue_cargo_rs.planted_defect())" < /dev/null
@@ -145,6 +145,9 @@ $PY $VS --m3f "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; r
 $PY $VS --m3f "$OUT" 300 $RAW < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live_raw 0 ${PIPESTATUS[0]}
 $PY $VS --m3f "$OUT" 8 --set model_reliability=True --set apply_wacc_compounding=True --set model_learning_curve=True $BEN < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live_dials 0 ${PIPESTATUS[0]}
 $PY $VS --m3f "$OUT" 6 --set price_engineered_hold=False $BEN < /dev/null 2>&1 | grep -E "^M3F|^BACK|^VERDICT"; rec m3f_live_engineered 0 ${PIPESTATUS[0]}
+echo "== STEP M4: every combo's native ratio search against the Python loop over native candidates (the audited shadow)"
+$PY rust/es_core/frame_ab.py --m4 "$OUT" 60 $BEN < /dev/null 2>&1 | grep -A3 "^M4_AB"; rec m4_shadow_benef 0 ${PIPESTATUS[0]}
+$PY rust/es_core/frame_ab.py --m4 "$OUT" 300 $RAW < /dev/null 2>&1 | grep -A3 "^M4_AB"; rec m4_shadow_raw 0 ${PIPESTATUS[0]}
 
 echo "== STEP shadow benef/search 40"
 $PY $SH "$OUT" 40 $BEN < /dev/null 2>&1 | tail -14; rec shadow_benef 0 ${PIPESTATUS[0]}
@@ -206,6 +209,9 @@ $PY $VS --m3e "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3E|^PL
 echo "== STEP plant: planted_sec_m3f (one ulp of the native key's payload)"
 inst_es planted_sec_m3f
 $PY $VS --m3f "$OUT" 3 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3F|^PLANT"; rec plant_m3f 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_search_defect (one bit of the ratio refinement's half step)"
+inst_es planted_search_defect
+$PY rust/es_core/frame_ab.py --m4 --expect-defect "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M4_AB|^PLANT"; rec plant_m4 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_hook_defect (check 8 hook, ladder only)"
 inst_es planted_hook_defect
 $PY "$C8" parity "$C8REF" --ladder-only < /dev/null 2>&1 | grep -E "^PARITY|^CHECK8"; rec plant_planted_hook_defect 1 ${PIPESTATUS[0]}

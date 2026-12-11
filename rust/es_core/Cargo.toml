@@ -57,6 +57,7 @@ planted_helper_defect = []
 planted_sec_m3e = []
 # ...and in M3f's end-to-end key (one ulp of the key's payload).
 planted_sec_m3f = []
+planted_search_defect = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and
