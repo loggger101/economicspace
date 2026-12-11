@@ -13,6 +13,22 @@
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
 
+### After M6: where the next round must look (2026-12-11)
+
+Measured at master v1.99.1 on this host, cislunar benef/search, one worker,
+wall clocks accumulated around calc's functions with no profiler attached
+(400 rows; a sample, so read the shares, not the seconds):
+
+- `evaluate_combo` (the native search and its wrapper) is 73% of
+  `evaluate_asteroid`, `_bound_key` 12%. What is left in Python is about
+  15%: porting the rest of the per-asteroid loop nest is worth at most that.
+  The next real gain is inside `M3fHandle.search` itself.
+- **Finding: `_prefilter_probe` is not a target.** A cProfile of 120 rows
+  put it level with `evaluate_asteroid`, but it is the pre-filter's
+  diagnostic over a fixed probe of at most 200 rows, once per run; on a full
+  catalog it is a few seconds. A short sample inflates every fixed cost it
+  contains, the catalog load included (51 of 63 s at 120 rows).
+
 ### M6 (beyond the plan), master v1.99.1 (2026-12-11)
 
 A native profile of `M3fHandle.search` after M5: about 35% heap allocation,
