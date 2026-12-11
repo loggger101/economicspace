@@ -24,7 +24,11 @@ is written to).  MODE is one of:
                  ECONOMICSPACE_RUST=0: in Rust mode the ladder's self-check
                  catches the plant first and fails the run at its end.
 
-The mode (Python or Rust) is whatever ECONOMICSPACE_RUST resolves to.
+The mode (Python or Rust) is whatever ECONOMICSPACE_RUST resolves to.  Since
+calc 1.49.4 a key-only candidate (and since 1.49.5 a combo's whole search) is
+answered by an `es_core.M3fHandle`, which runs none of the Python wrapped
+here, so the plant is also applied to every key a handle answers
+(`_m3f_handle` returns a proxy); without that both plants hit nothing.
 """
 import math
 import os
@@ -51,9 +55,9 @@ n = {"rows": 0, "raised": 0, "differ": 0, "silent_differ": 0,
      "fired": 0, "winners": 0}
 
 
-def planted_eval(*a, **kw):
-    res = ORIG_EVAL(*a, **kw)
-    if not (plant["on"] and kw.get("key_only") and res is not None):
+def plant_key(res):
+    """The plant, applied to one key-only answer (a key dict or None)."""
+    if not plant["on"] or res is None:
         return res
     if mode == "--winner":
         res["profit_usd"] = math.nextafter(res["profit_usd"], math.inf)
@@ -63,6 +67,38 @@ def planted_eval(*a, **kw):
         res["profit_usd"] = res["gross_value_usd"] - res["total_cost_usd"]
         plant["hits"] += 1
     return res
+
+
+def planted_eval(*a, **kw):
+    res = ORIG_EVAL(*a, **kw)
+    if not kw.get("key_only"):
+        return res
+    return plant_key(res)
+
+
+ORIG_HANDLE = getattr(calc, "_m3f_handle", None)
+
+
+class PlantedHandle:
+    """A real `M3fHandle` whose keys carry the plant."""
+
+    def __init__(self, h):
+        self.h = h
+
+    def _planted(self, res):
+        if res[0] == "key":
+            plant_key(res[1])
+        return res
+
+    def key(self, *a, **k):
+        return self._planted(self.h.key(*a, **k))
+
+    def search(self, *a, **k):
+        return self._planted(self.h.search(*a, **k))
+
+
+def planted_handle(*a, **kw):
+    return PlantedHandle(ORIG_HANDLE(*a, **kw))
 
 
 def planted_tail(*a, **kw):
@@ -101,6 +137,8 @@ def wrap_asteroid(*a, **kw):
 
 
 calc._evaluate_combo_at_ratio = planted_eval
+if ORIG_HANDLE is not None:
+    calc._m3f_handle = planted_handle
 calc.evaluate_asteroid = wrap_asteroid
 if mode in ("--loser", "--audit-plant"):
     # counted, not raised: a planted tail also makes the winning key differ

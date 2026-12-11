@@ -428,8 +428,8 @@ copied out of OneDrive:
 | `planted_sec_m3f` (one bit of the key's payload) | CAUGHT on 424 of 424 keyed frames |
 | `e2e_rust.py` (Rust mode against Python, whole Stage 4, one worker) | benef/search 150 rows and raw/search 1,000 rows byte-identical; 1.81x and 1.30x on the whole run (1.68x and 1.22x before the handle was parsed once) |
 | `frame_ab.py`, native candidates against calc 1.49.3's Rust mode, interleaved | benef/search 60 rows: 4,971 combos identical, search **-69.62% +/- 1.10%** (combo time 5.7 s -> 1.4 s); raw/search 1,000 rows: 81,974 combos identical, **-25.39% +/- 0.14%** (7.2 s -> 3.7 s); with the native resize, benef/search 120 rows: 9,601 combos identical, 140,195 candidates and none handed back, **-68.58% +/- 0.87%** (12.1 s -> 3.1 s) |
-%VERIFY%
-%GATE%
+| `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH (153 rows each), prune and serial/parallel MATCH; check 8 0 violations, its counts (combos, solves, rungs, ladders, capped sales) equal to master v1.96.0's, every solve now in a candidate Rust evaluated whole (benef+search 168,701 of 168,701) |
+| `gate/gate_all.sh`, with the M3f steps and plants (`m3f_live` benef, raw, dials and engineered; `plant_m3f`; `plant_check8_halfsolves`) | 82 steps, 80 OK. The two key-only plants (`plant_keyonly_winner`, `plant_keyonly_loser`) hit nothing: they planted in Python's `_evaluate_combo_at_ratio`, which a native candidate never runs. `keyonly_plant.py` now also plants every key an `M3fHandle` answers; re-run alone, the winner plant hit 1,073 keys and the self-check raised on 3 of 3 asteroids, and the loser plant left 20 of 40 rows differing with the self-check silent, both CAUGHT |
 
 Not done: the engineered hold's capped rungs (`price_engineered_hold=False`,
 off by default), elasticity markets, M4 (the ratio loop in Rust).
