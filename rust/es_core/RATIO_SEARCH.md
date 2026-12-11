@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0). M4 not started.** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0).** See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,27 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M4, master v1.98.0 / calc v1.49.5 (2026-12-10)
+
+- **The ratio loop in Rust** (`M3fHandle.search`, `frame::search`): ## 5.5
+  line for line, every `**` through `py_pow`, `pow(step, 0.5)` never
+  `sqrt`, the centres' float equality, `max`'s first maximum; one crossing
+  per combo. A combo with any candidate Rust cannot reproduce is handed back
+  whole to calc's loop, which then tries its candidates one at a time
+  (counters `search_rust` / `search_python`).
+- **The shadow is `frame_ab.py --m4`**: every combo searched both ways,
+  bitwise. The `--m3f` replay remains the per-candidate shadow, losers
+  included.
+- **Finding: the plan's plant could not fail.** `sqrt(x)` and `pow(x, 0.5)`
+  differ on about 0.05% of arguments on this host (2 M draws), and a
+  combo's refinement step takes few distinct values, so a sample of 876
+  combos missed it. `planted_search_defect` flips one bit of the half step
+  instead (caught on 18 of 876).
+- Next: the engineered hold's capped rungs and the elasticity market (the
+  remaining hand-backs, both off by default); then a fresh profile: the
+  per-combo Python (the pre-filter's second stage, the combo bound) is what
+  is left of the search.
 
 ### M3f, master v1.97.0 / calc v1.49.4 (2026-12-10)
 
