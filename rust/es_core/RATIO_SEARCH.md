@@ -13,6 +13,18 @@
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
 
+### M6 (beyond the plan), master v1.99.1 (2026-12-11)
+
+A native profile of `M3fHandle.search` after M5: about 35% heap allocation,
+10% SipHash on the ladder's integer-keyed maps, 10% string compares
+matching the loop's input names against `sizing::slot`, and the model's own
+arithmetic the minority. Changed, with no arithmetic touched: an Fx hash
+for the ladder's maps (none is iterated), `evaluator::Shape` borrows the
+phase tables instead of cloning them per frame, the loop's inputs go through
+a slot map computed once (checked name by name, `in_from_names` on any
+difference), and the frame reads `to_loop`'s fixed lists at their places.
+Pre-sizing the maps was measured and dropped (no gain past the noise).
+
 ### M5 (beyond the plan), master v1.99.0 / calc v1.49.6 (2026-12-11)
 
 - A profile after M4 (120 benef rows): the native search 48% of the
