@@ -417,7 +417,7 @@ OneDrive:
 | `verify_sections.py --m3f` benef/search 6 rows | 11,531 frames as Python did; calc's handles (with `combo_bound_applies`) held to the replay's, 0 differ |
 | `e2e_rust.py` (Rust mode against Python, whole Stage 4, one worker), benef/search 150 rows / raw/search 1,000 rows | byte-identical / byte-identical; 2.02x / 1.34x on the whole run, catalog load included (1.86x / 1.30x at master v1.97.0-1.98.0) |
 | `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH; check 2 (both prunes off against on, the native pre-filter and bound included) MATCH on every cell; check 8 0 violations with counts equal to master v1.98.0's |
-%M5GATE%
+| `gate/gate_all.sh`, with the M5 steps and plants (`prefilter_shadow_*`, `bound_shadow_*`, `plant_prefilter`, `plant_bound`) | 91 steps, 88 OK. The three key-only steps (`keyonly_audit`, `plant_keyonly_winner`, `plant_keyonly_loser`) crashed before planting: the plants' handle proxy had no `.bound`, which M5 calls on every combo. Both proxies (`keyonly_plant.py`, `check8_guard.py`) now forward every other method to the real handle; re-run alone, the audit held 10,729 keys with 0 mismatches, the winner plant raised on 3 of 3 asteroids, and the loser plant left 20 of 40 rows differing with the self-check silent, as designed. The check 8 plants were sound: they ran whole and caught their defects, since check 8 does not reach the native bound |
 
 ## master v1.98.0 / calc v1.49.5
 
