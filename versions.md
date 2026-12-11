@@ -421,7 +421,7 @@ OneDrive:
 | `verify_sections.py --m3f` benef/search 12 rows / raw/search 300 rows, before the map pool (the gate re-runs both on the whole release) | 23,446 / 51,839 frames as Python did, none handed back; calc's handles held to the replay's, 0 differ |
 | `e2e_rust.py` benef/search 150 rows / raw/search 1,000 rows, before the map pool | byte-identical / byte-identical |
 | `verify.py check` (Rust mode, baseline calc 1.49.0), the whole release | ALL CHECKS PASSED: the four cells MATCH; check 2 MATCH on every cell; check 8 0 violations, every count and every hash as at master v1.99.1 |
-%M7GATE%
+| `gate/gate_all.sh` on the whole release (no new steps: M7 adds no feature and no plant), which re-runs the replay and the e2e catalogs above on it | 91 steps, 0 bad: `m3f_live` (benef, raw, dials, engineered) and every `e2e_*` catalog as required; every plant still hits, the same counts as at master v1.99.1 (key-only winner 70 keys, loser 10,925, the audit's tail 226,414) |
 
 ## master v1.99.1
 
