@@ -433,7 +433,7 @@ Measured 2026-12-19 on this host:
 | `csv_ab.py archive` on the four run11 cells (3,185,026 rows, 155 columns) | byte-identical under both pandas versions; pandas 345.1 s and 332.2 s for the four, es_core 28.3 s and 24.1 s, so a cell's write falls from about 85 s to about 6.5 s, Python's share of the object columns included |
 | `csv_ab.py pipeline` on 2,000 cislunar rows, benef/search, raw/search and benef/N = 1 | the frame Stage 4 wrote byte-identical to pandas' in all three |
 | `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH, check 2 MATCH on every cell, check 8 0 violations; every count and every hash as at master v1.99.6 |
-%CSVGATE%
+| `gate/gate_all.sh` on the whole release, with four new steps (`csv_synth`, `csv_pipeline_benef`, `csv_pipeline_raw` and the plant `plant_csv`) | 98 steps, 0 bad: the three CSV steps byte-identical and written by es_core, `planted_csv_defect` caught on 9 of 9 frames; every other plant still hits, the same counts as at master v1.99.6 (key-only winner 70 keys, loser 10,925, the audit's tail 226,414) |
 
 ## master v1.99.7
 
