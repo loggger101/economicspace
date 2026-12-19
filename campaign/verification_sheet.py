@@ -6569,6 +6569,7 @@ def origins_self_test(sheet, quiet=False):
     rows = getattr(sheet, "rows", None) or {}
 
     def first(test):
+        """The first input whose opening location passes `test`."""
         for item in inputs:
             locs = parse_locs(item[2][6])
             if locs and locs[0]["primary"] and test(locs[0]):
@@ -7540,31 +7541,42 @@ def backing_self_test(sheet, html):
         return input_backing(("input", "I0", "x", quantity, 1.0, "-",
                               source))[0]
     title = (retracted() or ("",))[0]
+    # Planted in the form the page prints, `read_from`'s, so the dispatch
+    # under test is the one every real citation goes through.
+    t3 = os.path.join(ROOT, "asteroid_pipeline", "transportation")
+    mv = os.path.join(ROOT, "asteroid_pipeline", "mineral_value_catalog.csv")
+    ops = os.path.join(t3, "operational_costs.csv")
     cases = [
         ("an operator field is not a source", "needs", planted(
-            "<b>launch_vehicles.csv</b>, row <i>V</i>.  operator Blue "
-            "Origin.  <span class='src'>Rounded from the band.</span>")),
+            read_from(os.path.join(t3, "launch_vehicles.csv"), row="V",
+                      column="usd_per_kg_to_leo")
+            + ".  operator Blue Origin.  <span class='src'>Rounded from the "
+              "band.</span>")),
         ("a source in the citation's own words", "source", planted(
-            "<b>modules/calc.py</b>, <i>K</i>: per NASA SP-8007.")),
+            read_from(calc_path(), line=1, constant="K")
+            + ": per NASA SP-8007.")),
         ("a body value not measured", "needs", planted(
-            "<b>asteroid_catalog.csv</b> &middot; row <i>B</i> &middot; "
-            "column <i>density_gcm3</i>.  NOT measured: a class mean.")),
+            read_from(os.path.join(ROOT, "asteroid_pipeline",
+                                   "asteroid_catalog.csv"), row="B",
+                      column="density_gcm3")
+            + ".  NOT measured: a class mean.")),
         ("a mineral with no quote", "needs", planted(
-            "<b>mineral_value_catalog.csv</b>, row <i>m</i>.  <span "
-            "class='src'>No quote: priced as zero.</span>",
+            read_from(mv, row="m", column="terrestrial_price_usd_per_kg",
+                      blank="0")
+            + ".  <span class='src'>No quote: priced as zero.</span>",
             "m terrestrial quote")),
     ]
     if title:
         cases.append(("a live source beside a withdrawn one", "source",
-                      planted("<b>operational_costs.csv</b>, row <i>R</i>. "
-                              " <span class='src'>Anchor: NASA NEXT-C.  "
+                      planted(read_from(ops, row="R", column="value")
+                              + ".  <span class='src'>Anchor: NASA NEXT-C.  "
                               "Once from (%s 2023).</span>" % title)))
     # The catch-all quote label, planted as the label of a made-up table, so
     # the case runs whatever the page's own table carries.
     held = _CATCH_ALL["label"]
     _CATCH_ALL["label"] = "Planted catch-all"
-    quote = ("<b>mineral_value_catalog.csv</b>, row <i>m</i>.  reference "
-             "quote from Planted catch-all on 2026-05-29.  ")
+    quote = (read_from(mv, row="m", column="terrestrial_price_usd_per_kg")
+             + ".  reference quote from Planted catch-all on 2026-05-29.  ")
     try:
         cases += [
             ("a quote labelled only with the catch-all", "needs", planted(
@@ -7574,15 +7586,15 @@ def backing_self_test(sheet, html):
              planted(quote + "<span class='src'>Per USGS MCS 2025.</span>",
                      "m terrestrial quote")),
             ("a quote with a source of its own", "source", planted(
-                "<b>mineral_value_catalog.csv</b>, row <i>m</i>.  live quote "
-                "from yfinance:PL=F on 2026-09-29.", "m terrestrial quote")),
+                read_from(mv, row="m", column="terrestrial_price_usd_per_kg")
+                + ".  live quote from yfinance:PL=F on 2026-09-29.",
+                "m terrestrial quote")),
         ]
     finally:
         _CATCH_ALL["label"] = held
     cases.append(("a term the run did not charge", "off", planted(
-        "<b>calc</b> config, field <i>k</i> (<b>modules/calc.py:1</b>, where "
-        "its whole comment is).  " + OFF_MARK + "<i>k_col</i>), so it is "
-        "exactly 1.0.")))
+        read_from(calc_path(), line=1, field="k") + ".  " + OFF_MARK
+        + "<i>k_col</i>), so it is exactly 1.0.")))
     # The register, held the other way: an entry whose rows no longer sum to
     # its constant is a citation the page has silently stopped giving.
     stale = [n for n in DERIVATION_ROWS
@@ -7598,11 +7610,12 @@ def backing_self_test(sheet, html):
              else "*** STILL CITED TO IT ***"))
     failed += planted_dv is not None
     cases.append(("a standard by its number", "source", planted(
-        "<b>operational_costs.csv</b>, row <i>R</i>.  <span class='src'>"
+        read_from(ops, row="R", column="value") + ".  <span class='src'>"
         "MIL-HDBK-189 puts alpha at 0.3-0.6.</span>")))
     cases.append(("a typed constant that names no source", "needs", planted(
-        "<b>spacecost/delivery.py</b>, <i>TUG_ISP_S</i>.  An upper-stage "
-        "figure typed there, deliberately not the hydrolox row's.")))
+        read_from(spacecost_delivery_path(), line=1, constant="TUG_ISP_S")
+        + ".  An upper-stage figure typed there, deliberately not the "
+          "hydrolox row's.")))
     for what, want, got in cases:
         if got == want:
             print("  self-test  %s: %s, as it should be" % (what, got))
