@@ -631,8 +631,8 @@ def _stage_minutes(key: str) -> float:
     # not README's campaign table, which is `MEASURED_DEST_SECONDS`.  The two
     # agree about this cell only while one campaign measured both; see the
     # block above the constant.  12 workers, over
-    # master.MEASURED_CELL_ROWS (the 1,580,325-row catalog those cells were
-    # measured on; 1,580,321 of them carry positive mass, a 0.0003% difference
+    # master.MEASURED_CELL_ROWS (the 1,596,882-row catalog those cells were
+    # measured on; 1,596,878 of them carry positive mass, a 0.0003% difference
     # that does not matter to an estimate the stage bar replaces within a
     # minute).
     #

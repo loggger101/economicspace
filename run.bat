@@ -147,7 +147,7 @@ echo    [3]  Quick re-run           Stage 4 only, reuses catalogs on disk
 echo    [4]  Standard run           Stage 4 only, 20,000-row sample
 echo    [5]  Full run               THE PIPELINE DEFAULTS - every row,
 echo                                beneficiated, programme search on
-echo                                *** 9.0 h at cislunar, 12.3 h at earth_surface ***
+echo                                *** 0.6 h at cislunar; 12.3 h at earth_surface (calc 1.48.0) ***
 echo.
 echo         2-4 override those defaults so a run finishes in reasonable
 echo         time. Every run prints each setting marked [default], or
@@ -264,8 +264,9 @@ call :ask_destination
 echo.
 echo   THE PIPELINE DEFAULTS: every row of the catalog, beneficiated,
 echo   with the programme search on. This preset overrides nothing -- it is
-echo   what a configure-nothing run does. Measured 2026-12: Stage 4 alone
-echo   is 9.0 h at cislunar and 12.3 h at earth_surface, the config default.
+echo   what a configure-nothing run does. Stage 4 alone is 0.6 h at cislunar
+echo   (measured 2026-12-19, calc 1.49.8) and was 12.3 h at earth_surface, the
+echo   config default, when last measured (calc 1.48.0, before the Rust loop).
 echo   Budget most of a day if Stages 1-3 run too.
 echo.
 echo   Ctrl-C is safe. Each stage writes its CSV before the next one starts.

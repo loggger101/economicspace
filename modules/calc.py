@@ -1285,6 +1285,9 @@ class CalcConfig:
     # second cheapest.  `lunar_surface` takes 0.68-0.80x these figures and the
     # other six 1.18-3.06x.  All thirty-two cells are in MEASURED_DEST_SECONDS
     # below and in README.md; the figures above are that table's cislunar row.
+    # What the CURRENT release costs is `MEASURED_CELL_SECONDS` below: the
+    # cislunar cells were re-measured at calc 1.49.8 (Rust with the native
+    # combo loop), 7-16x faster than these, and no other destination has been.
     #
     # ⚠️  DO NOT BUDGET BY SCALING A SMALL RUN.  Scaling a 20,000-row sample
     # predicted 2.2 h for a raw run that took 42 minutes -- a 3.1x
@@ -1477,10 +1480,11 @@ MEASURED_DEST_SECONDS: Dict[str, Tuple[int, int, int, int]] = {
 #
 # The shape, which is what the two banner ratios print:
 #
-#     ratio                       calc 1.21.2   calc 1.22.0   calc 1.48.0 (Rust)
-#     beneficiation, searched        3.42x         8.11x          7.92x
-#     programme search, raw          3.05x         1.96x          1.03x
-#     both on, against raw N = 1    10.43x        15.89x          8.19x
+#     ratio                       calc 1.21.2   calc 1.22.0   calc 1.48.0   calc 1.49.8
+#                                                               (Rust)        (native loop)
+#     beneficiation, searched        3.42x         8.11x          7.92x         3.79x
+#     programme search, raw          3.05x         1.96x          1.03x         1.10x
+#     both on, against raw N = 1    10.43x        15.89x          8.19x         4.19x
 #
 # ⚠️  THE COLUMNS ARE DIFFERENT RELEASES MEASURED IN DIFFERENT SESSIONS, so
 # the table says what each release cost, not what moved the shape between
@@ -1488,14 +1492,22 @@ MEASURED_DEST_SECONDS: Dict[str, Tuple[int, int, int, int]] = {
 # ratio is worth).  The programme search costing almost nothing on raw ore
 # at 1.48.0 is consistent with the rung bound (calc 1.42.0) and the ladder
 # running in Rust, and was not separately measured.
-MEASURED_CELL_CALC = "1.48.0"          # the release these four were measured at
+#
+# ⚠️  AT 1.49.8 A CELL HAS A FIXED SERIAL COST THAT SHAPES THESE RATIOS: about
+# 47 s loading the catalog before the pool starts and about 130 s after the
+# last chunk (the parent building, sorting and writing the result frame),
+# timed from the run11 logs.  That is about a third of a raw cell and under a
+# tenth of a beneficiated one, so the beneficiation ratio fell mostly because
+# the per-row work fell, and partly because a fixed cost now sits on both
+# sides of it.
+MEASURED_CELL_CALC = "1.49.8"          # the release these four were measured at
 MEASURED_CELL_SECONDS: Dict[Tuple[bool, bool], int] = {
-    (False, False):   3_978,   # ore, one mission
-    (False, True):    4_113,   # ore, searched
-    (True,  False):  30_754,   # concentrate, N = 1
-    (True,  True):   32_574,   # both <- DEFAULT ON
+    (False, False):     531,   # ore, one mission
+    (False, True):      586,   # ore, searched
+    (True,  False):   1_945,   # concentrate, N = 1
+    (True,  True):    2_221,   # both <- DEFAULT ON
 }
-MEASURED_CELL_ROWS = 1_580_325   # catalog the cells above were measured on
+MEASURED_CELL_ROWS = 1_596_882   # catalog the cells above were measured on
 
 
 def measured_cell_provenance(current_version: str = None) -> str:
