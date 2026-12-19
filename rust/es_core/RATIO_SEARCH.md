@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2; M9, mimalloc, master v1.99.3; M10, master v1.99.4).** See "Progress" below; the rest of this file is the plan as finalized |
+| status | **M0 built (calc 1.49.1, master v1.90.0); M1 built (calc 1.49.2, master v1.91.0), but for the engineered hold; M2 built (master v1.92.0), not wired; M3a-M3e built (master v1.93.0-v1.96.0); M3f built and wired (calc 1.49.4, master v1.97.0); M4 built and wired (calc 1.49.5, master v1.98.0); the pre-filter's second stage and the combo bound in Rust (M5, calc 1.49.6, master v1.99.0); es_core's internals made faster with no arithmetic touched (M6, master v1.99.1; M7, master v1.99.2; M9, mimalloc, master v1.99.3; M10, master v1.99.4; M11, master v1.99.5).** The combo loop around the search is planned in [COMBO_LOOP.md](COMBO_LOOP.md). See "Progress" below; the rest of this file is the plan as finalized |
 | who starts it | the user, in chat, and nobody else (## 1). Started 2026-12-09 on the user's word ("begin implementing the new rust implementations") |
 | finalized | 2026-12-03, host `Loggg`, while `_run10_2x2_calc-1.48.0_2026-11-20` ran on DESKTOP-PJS73RO |
 | code it describes | commit `0c3ae36` (master 1.87.1, calc 1.48.0). Every line number is at that commit. Code moves: re-find each location by its NAME before trusting a number |
@@ -12,6 +12,13 @@
 ---
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
+
+### M11 (beyond the plan), master v1.99.5 (2026-12-11)
+
+Every dict read by name built and hashed a new Python string; the keys are
+now interned once per name and thread (`pykey`). A handle builds in about
+11 us instead of 20, and each search call's candidate dict parses faster
+too. Released with L1 of [COMBO_LOOP.md](COMBO_LOOP.md); see there.
 
 ### M10 (beyond the plan), master v1.99.4 (2026-12-11)
 

@@ -72,6 +72,33 @@ pub(crate) enum Outcome {
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// M11: a dict key as a Python string, made (interned) once per name and
+/// thread and kept for the life of the process.  `get_item(&str)` built and
+/// hashed a new string for every lookup, a large share of the cost of
+/// parsing a handle and a candidate.  The key spells the same name, so every
+/// lookup finds exactly what it found before.
+/// Found by the name's address and length (the callers pass literals),
+/// and the bytes compared before a hit is taken, so a different string that
+/// happens to sit at a cached address is simply a miss.
+pub(crate) fn pykey<'py>(py: Python<'py>, n: &str) -> Bound<'py, pyo3::types::PyString> {
+    type Keys = ladder::FxMap<(usize, usize), (Box<str>, std::mem::ManuallyDrop<Py<pyo3::types::PyString>>)>;
+    thread_local! {
+        static KEYS: std::cell::RefCell<Keys> = std::cell::RefCell::new(Keys::default());
+    }
+    let at = (n.as_ptr() as usize, n.len());
+    KEYS.with(|k| {
+        let mut k = k.borrow_mut();
+        if let Some((name, s)) = k.get(&at) {
+            if &**name == n {
+                return s.bind(py).clone();
+            }
+        }
+        let s = pyo3::types::PyString::intern(py, n);
+        k.insert(at, (n.into(), std::mem::ManuallyDrop::new(s.clone().unbind())));
+        s
+    })
+}
+
 /// `a == b` for names: equal lengths, then the same address (the hot path's
 /// names are one set of `'static` literals, so most matches stop here), then
 /// the first byte, then the bytes. Answers exactly as `a == b` does.
@@ -570,11 +597,11 @@ fn mission_cost_prologue<'py>(py: Python<'py>, kwargs: Option<&Bound<'py, PyDict
 
 /// `cost::In` from `mission_cost_prologue`'s keywords; None where an input is
 /// not exactly the type Rust reads (the caller then asks Python).
-fn cost_in<'py>(kw: &Bound<'py, PyDict>) -> PyResult<Option<cost::In>> {
+pub(crate) fn cost_in<'py>(kw: &Bound<'py, PyDict>) -> PyResult<Option<cost::In>> {
     use pyo3::exceptions::PyTypeError;
     let none = || Ok(None);
     let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-        kw.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("mission_cost_prologue: missing {n:?}")))
+        kw.get_item(crate::pykey(kw.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("mission_cost_prologue: missing {n:?}")))
     };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
@@ -698,7 +725,7 @@ fn read_handles<'py>(
 fn read_cand<'py>(cand: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Cand>> {
     use pyo3::exceptions::PyTypeError;
     let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
-        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+        d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
     };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
@@ -723,12 +750,11 @@ fn read_rbc<'py>(
     use pyo3::exceptions::PyTypeError;
     let (run, body, combo) = (run.clone(), body.clone(), combo.clone());
     let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
-        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+        d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
     };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
     macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
-    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
     macro_rules! b { ($d:expr, $n:expr) => { match bx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
     let ops_t = item(&body, "ops")?;
     let Ok(ops_t) = ops_t.downcast_exact::<PyTuple>() else { return Ok(None) };
@@ -760,16 +786,28 @@ fn read_rbc<'py>(
         plant_w_per_kg_solar: f!(&body, "plant_w_per_kg_solar"),
         has_refinery: b!(&body, "has_refinery"),
     };
-    let c = evaluator::Combo {
-        leo_cap: f!(&combo, "leo_cap"), dv_penalty: f!(&combo, "dv_penalty"),
-        thruster_eff_row: fo!(&combo, "thruster_eff_row"),
-        thruster_kg_per_n_row: fo!(&combo, "thruster_kg_per_n_row"),
-        tank_frac: f!(&combo, "tank_frac"), isp_s_val: f!(&combo, "isp_s_val"),
-        boiloff_pct: f!(&combo, "boiloff_pct"), isru_ratio: fo!(&combo, "isru_ratio"),
-        isru_water_per_kg_prop: f!(&combo, "isru_water_per_kg_prop"),
-        isru_processing_wh: fo!(&combo, "isru_processing_wh"),
-    };
+    let Some(c) = read_combo(&combo)? else { return Ok(None) };
     Ok(Some((r, bd, c)))
+}
+
+/// `read_rbc`'s combo (L1: also what `Parsed::with_combo` parses again).
+pub(crate) fn read_combo<'py>(combo: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Combo>> {
+    use pyo3::exceptions::PyTypeError;
+    let item = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
+        d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3a_loop_inputs: missing {n:?}")))
+    };
+    let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
+    macro_rules! f { ($d:expr, $n:expr) => { match fx(&item($d, $n)?) { Some(v) => v, None => return Ok(None) } } }
+    macro_rules! fo { ($d:expr, $n:expr) => { { let v = item($d, $n)?; if v.is_none() { None } else { match fx(&v) { Some(x) => Some(x), None => return Ok(None) } } } } }
+    Ok(Some(evaluator::Combo {
+        leo_cap: f!(combo, "leo_cap"), dv_penalty: f!(combo, "dv_penalty"),
+        thruster_eff_row: fo!(combo, "thruster_eff_row"),
+        thruster_kg_per_n_row: fo!(combo, "thruster_kg_per_n_row"),
+        tank_frac: f!(combo, "tank_frac"), isp_s_val: f!(combo, "isp_s_val"),
+        boiloff_pct: f!(combo, "boiloff_pct"), isru_ratio: fo!(combo, "isru_ratio"),
+        isru_water_per_kg_prop: f!(combo, "isru_water_per_kg_prop"),
+        isru_processing_wh: fo!(combo, "isru_processing_wh"),
+    }))
 }
 
 #[pyfunction]
@@ -835,7 +873,7 @@ fn m3b_core<'py>(
         evaluator::Exit::Loop(li) => li,
     };
     let item = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-        extra.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3b_after_loop: missing {n:?}")))
+        extra.get_item(crate::pykey(extra.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3b_after_loop: missing {n:?}")))
     };
     // a float, or an exact int the loop accepts in that slot (as SizingLoop.run does)
     let num = |v: &Bound<'py, PyAny>| -> Option<f64> {
@@ -891,7 +929,7 @@ fn m3b_after_loop<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
     let item = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-        extra.get_item(n)?.ok_or_else(|| pyo3::exceptions::PyTypeError::new_err(format!("m3b_after_loop: missing {n:?}")))
+        extra.get_item(crate::pykey(extra.py(), n))?.ok_or_else(|| pyo3::exceptions::PyTypeError::new_err(format!("m3b_after_loop: missing {n:?}")))
     };
     let (ran, a, _li) = match m3b_core(py, &run, &body, &combo, &cand, &extra)? {
         Ok(v) => v,
@@ -947,7 +985,7 @@ fn m3c1_settle<'py>(
     };
     let after = evaluator::after_loop(&ran, &a);
     let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-        s1.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3c1_settle: missing {n:?}")))
+        s1.get_item(crate::pykey(s1.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3c1_settle: missing {n:?}")))
     };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
@@ -1041,7 +1079,7 @@ fn m3c2a_settle<'py>(
         return Ok(PyTuple::new(py, [s("not_m3c2")?])?.into_any());
     }
     let get = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Bound<'py, PyAny>> {
-        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3c2a_settle: missing {n:?}")))
+        d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3c2a_settle: missing {n:?}")))
     };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let num = |v: &Bound<'py, PyAny>| -> Option<f64> {
@@ -1313,7 +1351,7 @@ fn m3e_programme<'py>(py: Python<'py>, pro_kw: Bound<'py, PyDict>, d: Bound<'py,
     let s = |v: &str| -> PyResult<Bound<'py, PyAny>> { Ok(v.into_pyobject(py)?.into_any()) };
     let back = |why: &str| -> PyResult<Bound<'py, PyAny>> { Ok(PyTuple::new(py, [s("handback")?, s(why)?])?.into_any()) };
     let get = |n: &str| -> PyResult<Bound<'py, PyAny>> {
-        d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("m3e_programme: missing {n:?}")))
+        d.get_item(crate::pykey(d.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("m3e_programme: missing {n:?}")))
     };
     let fx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyFloat>().ok().map(|f| f.value());
     let bx = |v: &Bound<'py, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());

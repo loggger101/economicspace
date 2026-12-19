@@ -55,6 +55,7 @@ pub(crate) fn cascade(o: &Outcome) -> (bool, f64, f64, f64, f64) {
 }
 
 /// What `_pass1_cascade` and `_ep_stage_floor` read of the config.
+#[derive(Clone)]
 pub(crate) struct P1 {
     pub g0: f64,
     pub model_tank_mass: bool,
@@ -193,7 +194,7 @@ impl Prefilter {
     #[new]
     fn new(cfg: Bound<'_, PyDict>) -> PyResult<Self> {
         let get = |n: &str| -> PyResult<Bound<'_, PyAny>> {
-            cfg.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("Prefilter: missing {n:?}")))
+            cfg.get_item(crate::pykey(cfg.py(), n))?.ok_or_else(|| PyTypeError::new_err(format!("Prefilter: missing {n:?}")))
         };
         let bx = |v: &Bound<'_, PyAny>| v.downcast_exact::<PyBool>().ok().map(|b| b.is_true());
         let c = (|| -> PyResult<Option<Cfg>> {

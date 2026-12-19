@@ -84,7 +84,9 @@ Two rules keep it the default:
    M5 (master v1.99.0, calc 1.49.6): the pre-filter's second stage
    (`es_core.Prefilter`, `src/prefilter.rs`) and the combo bound's key
    (`M3fHandle.bound`) in Rust, each answering Python where it cannot answer
-   exactly.
+   exactly. L1 of [COMBO_LOOP.md](COMBO_LOOP.md) (master v1.99.5, calc
+   1.49.7): a body's handles after its first are derived from it
+   (`M3fHandle.with_combo`), parsing again only what differs by combo.
    In the ladder, `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are computed natively since master
