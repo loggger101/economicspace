@@ -363,6 +363,277 @@ def present(value):
                                   and pd.isna(value)))
 
 
+# ------------------------------------------------------ exact locations
+# 🚨  EVERY INPUT OPENS WITH THE EXACT PLACE ITS VALUE WAS READ FROM, AND A
+# CITATION THAT NAMES A PACKAGE OR A REPOSITORY IS NOT ONE.  "spacecost
+# 0.23.0's operational_costs.csv" named a file nobody can open: spacecost
+# keeps that table as a Python literal, and the CSV a reader can open is the
+# one Stage 3 wrote for this run.  "operational_costs.csv, row X" named no
+# directory, on a page whose run may have read a frozen set, the live set or
+# a cached price release.  So a source is a PATH (from the repository root,
+# or from site-packages for an installed package's code), then the row and
+# the column, or a LINE and the name defined on it; `origins` opens every one
+# of them and finds the value there.
+import sysconfig
+
+_PURELIB = os.path.abspath(sysconfig.get_paths()["purelib"])
+_SITE = "site-packages/"
+# The files this page's derivation read, by the keys of `C["files"]`, and the
+# rows it already holds of files too large to re-read for every page (the
+# Stage 1 catalog, an archived cell).  Set by `build_sheet` for one build.
+_HERE = {"files": {}, "rows": {}}
+
+
+def loc_path(path):
+    """`path` as the page prints it: from the repository root when inside it,
+    from site-packages when it is an installed package's, else whole."""
+    path = os.path.abspath(str(path))
+    for base, prefix in ((ROOT, ""), (_PURELIB, _SITE)):
+        rel = os.path.relpath(path, base)
+        if (os.path.splitdrive(path)[0].lower()
+                == os.path.splitdrive(base)[0].lower()
+                and not rel.startswith("..")):
+            return prefix + rel.replace(os.sep, "/")
+    return path.replace(os.sep, "/")
+
+
+def resolve_loc(text):
+    """The file a printed location names: the inverse of `loc_path`."""
+    text = str(text)
+    if text.startswith(_SITE):
+        return os.path.join(_PURELIB, *text[len(_SITE):].split("/"))
+    if os.path.isabs(text):
+        return text
+    return os.path.join(ROOT, *text.split("/"))
+
+
+def same_file(a, b):
+    """Whether two paths name one file, whatever their separators."""
+    if not a or not b:
+        return False
+    return (os.path.normcase(os.path.abspath(a))
+            == os.path.normcase(os.path.abspath(b)))
+
+
+def page_file(key):
+    """The file the derivation read for `key` (`C["files"]`), absolute."""
+    path = _HERE["files"].get(key)
+    if not path:
+        raise AssertionError("this page has no file for %r" % key)
+    return os.path.abspath(path)
+
+
+def stage3_file(name):
+    """The Stage 3 table `name` from the set this page's derivation read, or,
+    when that set has none, from the current Stage 3 set.
+
+    A frozen set holds only the three tables Stage 4 reads; the delta-v rows
+    the delivery chain prices with are kept in the current set, which is
+    what the installed spacecost the chain is walked with writes.  Every
+    reader holds the row it finds to the value on the page.
+    """
+    path = os.path.join(page_file("transportation_subdir"), name)
+    if os.path.exists(path):
+        return path
+    live = os.path.join(ROOT, "asteroid_pipeline", "transportation", name)
+    return live if os.path.exists(live) else path
+
+
+def read_from(path, row=None, column=None, line=None, field=None,
+              constant=None, entry=None, blank=None):
+    """The opening clause of a citation: the exact place a value was read.
+
+    A table is cited by row and column, code by line and the name defined on
+    it.  `origins` parses this clause back and checks it against the file, so
+    its shape is fixed: one `<code class="loc">` per location.
+    """
+    loc = loc_path(path) + (":%d" % line if line else "")
+    bits = ['<b>Read from</b> <code class="loc">%s</code>' % D.esc(loc)]
+    for label, value in (("row", row), ("column", column), ("field", field),
+                         ("constant", constant), ("entry", entry)):
+        if value is not None and value != "":
+            bits.append("%s <i>%s</i>" % (label, D.esc(value)))
+    if blank is not None:
+        # The cell is empty and the model reads it as a number: said, and
+        # `origins` holds the cell to being empty.
+        bits.append("blank, read as <i>%s</i>" % D.esc(blank))
+    return " &middot; ".join(bits)
+
+
+_LOC = re.compile(r'<code class="loc">([^<]+)</code>'
+                  r'((?:\s*&middot;\s*(?:row|column|field|constant|entry) '
+                  r'<i>[^<]*</i>)*)'
+                  r'(?:\s*&middot;\s*blank, read as <i>([^<]*)</i>)?')
+_LOC_ATTR = re.compile(r"(row|column|field|constant|entry) <i>([^<]*)</i>")
+
+
+def parse_locs(source):
+    """Every location a citation names, in order, as dicts: `path` (as
+    printed), `file` (resolved), `line`, the row / column / field /
+    constant / entry it names, and `blank` when it says the cell is empty.
+    `primary` is true of the first when the citation OPENS with it."""
+    import html as _html
+    out = []
+    text = source or ""
+    opens = re.sub(r"<[^>]+>", "", text).lstrip().startswith("Read from")
+    for n, m in enumerate(_LOC.finditer(text)):
+        printed = _html.unescape(m.group(1))
+        line = None
+        hit = re.match(r"^(.*):(\d+)$", printed)
+        if hit:
+            printed, line = hit.group(1), int(hit.group(2))
+        loc = {"path": printed, "file": resolve_loc(printed), "line": line,
+               "primary": n == 0 and opens}
+        for label, value in _LOC_ATTR.findall(m.group(2) or ""):
+            loc[label] = _html.unescape(value)
+        if m.group(3) is not None:
+            loc["blank"] = _html.unescape(m.group(3))
+        out.append(loc)
+    return out
+
+
+def field_module(path, field):
+    """The config `field` is a dial of, by the file and field a citation
+    names (`calc`, `transportation`, ...), or None."""
+    field_docs()
+    path = os.path.abspath(path)
+    for module, lines in _FIELD_LINES.items():
+        hit = lines.get(field)
+        if hit and os.path.abspath(hit[0]) == path:
+            return module
+    return None
+
+
+_PY_TREES = {}
+
+
+def _py_tree(path):
+    """One Python file's syntax tree and lines, parsed once per process."""
+    path = os.path.abspath(path)
+    if path not in _PY_TREES:
+        import ast
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        _PY_TREES[path] = (ast.parse(text), text.splitlines())
+    return _PY_TREES[path]
+
+
+def py_line(path, name):
+    """The line module-level `name` is assigned on in `path`.  Refused when
+    the file assigns it nowhere or more than once: a citation to a guess."""
+    import ast
+    tree, _lines = _py_tree(path)
+    hits = []
+    for node in tree.body:
+        targets = (node.targets if isinstance(node, ast.Assign)
+                   else [node.target] if isinstance(node, ast.AnnAssign)
+                   else [])
+        for t in targets:
+            names = ([t] if isinstance(t, ast.Name)
+                     else list(t.elts) if isinstance(t, ast.Tuple) else [])
+            if any(isinstance(n, ast.Name) and n.id == name for n in names):
+                hits.append(node.lineno)
+    if len(hits) != 1:
+        raise AssertionError("%s assigns %s on %d lines, not one"
+                             % (loc_path(path), name, len(hits)))
+    return hits[0]
+
+
+def py_dict_line(path, name, key, inner=None):
+    """The line of `name[key]` (and of `name[key][inner]`) in `path`, read off
+    the literal it is written as."""
+    import ast
+    tree, _lines = _py_tree(path)
+    for node in tree.body:
+        targets = (node.targets if isinstance(node, ast.Assign)
+                   else [node.target] if isinstance(node, ast.AnnAssign)
+                   else [])
+        if not any(isinstance(t, ast.Name) and t.id == name for t in targets):
+            continue
+        value = node.value
+        if not isinstance(value, ast.Dict):
+            break
+        for k, v in zip(value.keys, value.values):
+            if isinstance(k, ast.Constant) and k.value == key:
+                if inner is None:
+                    return k.lineno
+                if isinstance(v, ast.Dict):
+                    for k2 in v.keys:
+                        if isinstance(k2, ast.Constant) and k2.value == inner:
+                            return k2.lineno
+    raise AssertionError("%s has no literal %s[%r]%s"
+                         % (loc_path(path), name, key,
+                            "[%r]" % inner if inner else ""))
+
+
+def code_line(path, needle):
+    """The one line of `path` that contains `needle`; refused otherwise."""
+    _tree, lines = _py_tree(path)
+    hits = [n for n, text in enumerate(lines, 1) if needle in text]
+    if len(hits) != 1:
+        raise AssertionError("%r is on %d lines of %s, not one"
+                             % (needle, len(hits), loc_path(path)))
+    return hits[0]
+
+
+def W_dict_line(name, key, inner=None):
+    """The line of calc's literal `name[key][inner]`."""
+    return py_dict_line(calc_path(), name, key, inner)
+
+
+def chain_entry(destination, primary=False):
+    """Where the delivery chain for `destination` is typed: its entry in the
+    installed spacecost's `DELIVERY_CHAINS`, by line."""
+    path = spacecost_delivery_path()
+    where = read_from(path, line=py_dict_line(path, "DELIVERY_CHAINS",
+                                              destination),
+                      entry="DELIVERY_CHAINS['%s']" % destination)
+    return where if primary else (
+        "the chain flies, " + where.replace("<b>Read from</b> ", "typed at "))
+
+
+def page_rows(out):
+    """{path: {key: row}} for the files this page cites that are too large to
+    re-read for every page: the Stage 1 catalog (the body as the derivation
+    read it from there, every installed value) and the archived cell (the
+    run's own row)."""
+    C, rows = out["C"], {}
+    files = C.get("files") or {}
+    cat = files.get("asteroid_catalog_file")
+    if cat:
+        body = dict(C["body"])
+        body.update(C.get("body_from_row") or {})
+        rows[os.path.abspath(cat)] = {str(C["body"].get("designation")): body}
+    arc = files.get("output_filename")
+    if arc:
+        rows[os.path.abspath(arc)] = {
+            str(out["archived"]["designation"]): out["archived"]}
+    return rows
+
+
+def cite_code(path, name, what=""):
+    """A module-level constant, by the line it is assigned on."""
+    where = read_from(path, line=py_line(path, name), constant=name)
+    return "%s.  <span class='src'>%s</span>" % (where, D.esc(what)) if what \
+        else where
+
+
+def calc_path():
+    """modules/calc.py, the file the model's own constants are read from."""
+    return os.path.join(ROOT, "modules", "calc.py")
+
+
+def derivation_path():
+    """campaign/worked_calculation.py, the derivation this page renders."""
+    return os.path.abspath(W.__file__)
+
+
+def spacecost_delivery_path():
+    """The installed spacecost's delivery chains, where the chain is typed."""
+    import spacecost.delivery as sd
+    return os.path.abspath(sd.__file__)
+
+
 # WHICH FROZEN SET THE PAGE IS CITING, set by `build_sheet` for one build.
 # A cell before master v1.59.0 read a hand-frozen Stage 3 set, and that set's
 # notes are what spacecost said then: some have since been found to overstate
@@ -373,27 +644,39 @@ def present(value):
 # quoted for its scope and limits, and part 18 does not credit a frozen value
 # with a source the frozen row never named.
 _FROZEN_SET = {"from": None}
+# The `C["files"]` key of each Stage 3 table a citation names.
+_TABLE_FILE = {"operational_costs.csv": "operational_costs_file",
+               "propellants.csv": "propellants_file",
+               "launch_vehicles.csv": "launch_vehicles_file"}
 _LOADER_OF = {"operational_costs.csv": ("load_operational_costs", "category"),
               "propellants.csv": ("load_propellants", "name"),
               "launch_vehicles.csv": ("load_launch_vehicles", "name")}
 
 
 def since_frozen(table, name):
-    """The installed spacecost row `name`'s note, when the page reads a frozen set."""
+    """The current Stage 3 table's row `name`, when the page reads a frozen set.
+
+    Quoted from the file this repository's Stage 3 last wrote,
+    asteroid_pipeline/transportation/, by path: the frozen row is the value,
+    and this is what the same row says now.
+    """
     if not str(_FROZEN_SET["from"] or "").startswith("campaign/stage3"):
         return ""
-    import spacecost
-    loader, key = _LOADER_OF[table]
-    rows = getattr(spacecost, loader)()
+    live = os.path.join(ROOT, "asteroid_pipeline", "transportation", table)
+    if not os.path.exists(live):
+        return ""
+    key = _LOADER_OF[table][1]
+    rows = stage3_table(live)
     hit = rows[rows[key] == name]
     note = trim(hit.iloc[0].get("notes")) if len(hit) else ""
     if not note:
         return ""
     return ("<span class='now'>Read from a frozen set "
             "(campaign/stage3/PROVENANCE.md records its corrections).  The "
-            "installed spacecost %s's row of the same name now reads: %s  "
-            "Quoted for its scope and limits; the value here is the frozen "
-            "row's.</span>" % (D.esc(spacecost.__version__), note))
+            "current Stage 3 table, <code>%s</code>, row <i>%s</i>, now "
+            "reads: %s  Quoted for its scope and limits; the value here is "
+            "the frozen row's.</span>"
+            % (D.esc(loc_path(live)), D.esc(name), note))
 
 
 # THE FROZEN ROWS WHOSE INSTALLED-SPACECOST COUNTERPART PREDATES THEIR
@@ -425,12 +708,14 @@ def frozen_correction(category):
 
 
 def frozen_hydrolox(C, value):
-    """Where a tug propellant price the installed spacecost no longer
+    """Where a tug propellant price the current Stage 3 table no longer
     carries came from: the run's own frozen propellant table, when its
     hydrolox row IS the price (General_Research rc-626).  The row's note
     names NASA contracts and no contract, so it is described, not quoted,
     and part 18 keeps the flag."""
     import spacecost.delivery as sd
+    if not str(_FROZEN_SET["from"] or "").startswith("campaign/stage3"):
+        return ""
     path = C.get("files", {}).get("propellants_file")
     if not (path and os.path.exists(path)):
         return ""
@@ -440,12 +725,9 @@ def frozen_hydrolox(C, value):
     hit = table[table["name"] == sd._HYDROLOX]
     if not len(hit) or float(hit.iloc[0]["ref_cost_usd_per_kg"]) != float(value):
         return ""
-    return ("  <span class='src'>This run read it from the frozen "
-            "<b>%s</b>, row <i>%s</i>, column <i>ref_cost_usd_per_kg</i>; "
-            "that row's LH2 base and handling overhead name no contract, "
-            "and no blend calculation is given (campaign/stage3/"
-            "PROVENANCE.md).</span>"
-            % (D.esc(repo_path(path)), D.esc(sd._HYDROLOX)))
+    return ("  <span class='src'>That frozen row's LH2 base and handling "
+            "overhead name no contract, and no blend calculation is given "
+            "(campaign/stage3/PROVENANCE.md).</span>")
 
 
 # WHAT AN M-CLASS FALLBACK IS, for a body that was not measured.  Written for
@@ -478,13 +760,13 @@ def class_scope(C, what):
 
 
 def cite_ops(C, category):
-    """Cite one row of Module 3's operational-costs table.
+    """Cite one row of the Stage 3 operational-costs table this run read.
 
     The `notes` field IS the citation: every row in that table carries the
     anchor its figure came from, which is what CITATIONS.md points at.  The
     `range_low` and `range_high` columns are carried too, because a cost
     model reader wants to know whether a figure is a measurement or the
-    middle of a plausible band.
+    middle of a plausible band.  The figure itself is the row's `value`.
     """
     ops = C["ops"]
     hit = ops[ops["category"] == category]
@@ -494,7 +776,8 @@ def cite_ops(C, category):
         raise AssertionError("operational_costs.csv has no row named %r"
                              % category)
     row = hit.iloc[0]
-    bits = ["<b>operational_costs.csv</b>, row <i>%s</i>" % D.esc(category)]
+    bits = [read_from(page_file("operational_costs_file"), row=category,
+                      column="value")]
     unit = trim(row.get("unit"), 60)
     if unit:
         bits.append("in %s" % unit)
@@ -517,10 +800,16 @@ def cite_ops(C, category):
     return join_clauses(bits)
 
 
-def cite_table_row(row, table, name, fields=()):
-    """Cite one row of a Module 3 table by name, with its notes and status."""
-    bits = ["<b>%s</b>, row <i>%s</i>" % (D.esc(table), D.esc(name))]
+def cite_table_row(row, table, name, fields=(), column=None):
+    """Cite one row of a Stage 3 table this run read, by name and column.
+
+    `column` is the cell the value is; `fields` are other cells of the row
+    printed beside it for context (its status, its storage class).
+    """
+    bits = [read_from(page_file(_TABLE_FILE[table]), row=name, column=column)]
     for field in fields:
+        if field == column:
+            continue
         # `raw` ON PURPOSE, AND THIS IS THE ONE PLACE IT IS RIGHT.  Reading
         # `notes` to print a citation is asking what the table says, not
         # spending the figure, and logging it would put a rate on the rate
@@ -551,8 +840,9 @@ def cite_table_row(row, table, name, fields=()):
     return join_clauses(bits)
 
 
-def cite_mineral(C, name, label=None, column=None):
-    """Cite one commodity row of the Module 2 catalog, price source included.
+def cite_mineral(C, name, column, blank=None):
+    """Cite one commodity row of the Stage 2 table this run read, by column,
+    with its price source.
 
     Two dates matter and they are different questions: `ref_price_date` is
     when the reference quote was taken and `live_price_date` is when the
@@ -564,9 +854,8 @@ def cite_mineral(C, name, label=None, column=None):
         raise AssertionError("mineral_value_catalog.csv has no row named %r"
                              % name)
     row = hit.iloc[0]
-    bits = ["<b>mineral_value_catalog.csv</b>, row <i>%s</i>%s"
-            % (D.esc(label or name),
-               ", column <i>%s</i>" % D.esc(column) if column else "")]
+    bits = [read_from(page_file("mineral_catalog_file"), row=name,
+                      column=column, blank=blank)]
     basis = trim(row.get("price_basis"), 60)
     if basis:
         bits.append("basis %s" % basis)
@@ -585,7 +874,7 @@ def cite_mineral(C, name, label=None, column=None):
 
 
 def cite_column(C, name, column, why=""):
-    """Cite one column of a Module 2 row that is not its price.
+    """Cite one column of a Stage 2 row that is not its price.
 
     🚨  A ROW'S NOTES DESCRIBE THE MINERAL, NOT EVERY COLUMN IT CARRIES.
     The refining deduction, the refining energy and the absorption ceiling
@@ -599,8 +888,8 @@ def cite_column(C, name, column, why=""):
     if not len(C["minerals"][C["minerals"]["name"] == name]):
         raise AssertionError("mineral_value_catalog.csv has no row named %r"
                              % name)
-    where = ("<b>mineral_value_catalog.csv</b>, row <i>%s</i>, column "
-             "<i>%s</i>" % (D.esc(name), D.esc(column)))
+    where = read_from(page_file("mineral_catalog_file"), row=name,
+                      column=column)
     return (("%s.  <span class='src'>%s</span>" % (where, why) if why
              else where + ".") + stage2_limits(C, column, name))
 
@@ -761,9 +1050,7 @@ def stage2_limits(C, column, name):
 # writes it: a sum of two terms, neither of them the mineral's price.
 REFINING_NOTE = ("Stage 2's refining deduction: the row's "
                  "<i>refining_kwh_per_kg</i> at the capital cost of energy "
-                 "in space, plus an amortised plant "
-                 "(<i>in_space_processing_cost_usd_per_kg</i> in "
-                 "spacevalue's <b>spacevalue/catalog.py</b>).")
+                 "in space, plus an amortised plant.")
 
 
 def cite_body(C, column, what=""):
@@ -789,15 +1076,15 @@ def cite_body(C, column, what=""):
         # is the one its own row recorded; the installed one is shown beside
         # it, because the difference is what a reader would otherwise trip on.
         old = moved[column]
-        return ("<b>profitability_catalog</b> &middot; row <i>%s</i> &middot; "
-                "column <i>%s</i>, the value this run read.  "
-                "<span class='src'>The catalog build it read is not "
-                "installed; the installed one gives %s.</span>"
-                % (D.esc(body.get("designation")), D.esc(column),
+        return ("%s, the value this run read.  <span class='src'>The catalog "
+                "build it read is not installed; <code>%s</code> gives "
+                "%s.</span>"
+                % (read_from(page_file("output_filename"),
+                             row=body.get("designation"), column=column),
+                   D.esc(loc_path(page_file("asteroid_catalog_file"))),
                    D.esc(old if isinstance(old, str) else P(old, 8))))
-    bits = ["<b>asteroid_catalog.csv</b> &middot; row <i>%s</i> &middot; "
-            "column <i>%s</i>"
-            % (D.esc(body.get("designation")), D.esc(column))]
+    bits = [read_from(page_file("asteroid_catalog_file"),
+                      row=body.get("designation"), column=column)]
     if what:
         # A clause the joiner ends with a full stop opens a sentence.
         bits.append(what[:1].upper() + what[1:])
@@ -870,17 +1157,8 @@ _FIELD_LINES = {}
 
 
 def _cited_path(path):
-    """`path` as a citation names it: from the repo root when it is in this
-    repo, else from the top of its installed package (`spacecost/config.py`),
-    since a site-packages path is one machine's and says nothing on paper."""
-    path = os.path.abspath(path)
-    if os.path.splitdrive(path)[0].lower() == os.path.splitdrive(ROOT)[0].lower() \
-            and os.path.commonpath([path, ROOT]) == ROOT:
-        return os.path.relpath(path, ROOT).replace(os.sep, "/")
-    top = os.path.dirname(path)
-    while os.path.isfile(os.path.join(os.path.dirname(top), "__init__.py")):
-        top = os.path.dirname(top)
-    return os.path.relpath(path, os.path.dirname(top)).replace(os.sep, "/")
+    """`path` as a citation names it: see `loc_path`."""
+    return loc_path(path)
 
 
 def field_docs(module="calc"):
@@ -924,7 +1202,7 @@ def field_docs(module="calc"):
                 # The line each field is DEFINED on, so a citation can point
                 # a reader at the whole comment rather than quoting all of
                 # it.
-                where = _cited_path(path)
+                where = os.path.abspath(path)
                 lines.update({s.target.id: (where, s.lineno)
                               for s in node.body
                               if isinstance(s, ast.AnnAssign)
@@ -954,11 +1232,15 @@ def field_line(field, module="calc"):
     """`modules/calc.py:251`, the line `field` is defined on, or ''."""
     field_docs(module)
     lines = _FIELD_LINES.get(module, {})
-    return "%s:%d" % lines[field] if field in lines else ""
+    if field not in lines:
+        return ""
+    path, line = lines[field]
+    return "%s:%d" % (loc_path(path), line)
 
 
 def cite_config(field, module="calc"):
-    """Cite one config dial, with the comment `ui_meta` scrapes as its help.
+    """Cite one config dial by the line it is defined on, with the comment
+    `ui_meta` scrapes as its help.
 
     ONE DEFINITION WITH TWO READERS.  The dashboard already renders a field's
     comment block as its help text, and a dial's reasoning is exactly the
@@ -968,18 +1250,18 @@ def cite_config(field, module="calc"):
     """
     doc = field_docs(module).get(field) or {}
     text = trim(definition(doc.get("help") or doc.get("label") or ""))
-    line = field_line(field, module)
-    if not line:
+    lines = _FIELD_LINES.get(module, {})
+    if field not in lines:
         raise AssertionError("no definition line found for the %s dial %r"
                              % (module, field))
-    where = ("<b>%s</b> config, field <i>%s</i> (<b>%s</b>, where its whole "
-             "comment is)" % (D.esc(module), D.esc(field), D.esc(line)))
+    path, line = lines[field]
     if not text:
         # A stock sentence in place of a definition is a placeholder, and
         # verify_docs check 8 already holds every dial to having help.
         raise AssertionError("the %s dial %r has no comment to cite"
                              % (module, field))
-    return "%s.  <span class='src'>%s</span>" % (where, text)
+    return "%s.  <span class='src'>%s</span>" % (
+        read_from(path, line=line, field=field), text)
 
 
 def ops_row_read(*candidates):
@@ -1003,16 +1285,9 @@ def ops_row_read(*candidates):
 
 
 def cite_here(name, what=""):
-    """Cite a constant this derivation fixes in its own source, BY NAME.
-
-    The name is the whole point, and the first version left it in prose: a
-    citation reading "campaign/worked_calculation.py" and then a sentence is
-    a file a reader can open and a value they then have to hunt for.  The
-    origin check refuses that now, which is how these nine were found.
-    """
-    where = ("<b>campaign/worked_calculation.py</b> &middot; constant "
-             "<i>%s</i>" % D.esc(name))
-    return "%s.  <span class='src'>%s</span>" % (where, D.esc(what)) if what         else where
+    """Cite a constant this derivation fixes in its own source, by the line
+    it is assigned on."""
+    return cite_code(derivation_path(), name, what)
 
 
 # The sources of three orbital constants the derivation fixes, as calc's own
@@ -1077,17 +1352,20 @@ SPACECOST_FILES = {"load_operational_costs": "operational_costs.csv",
                    "load_launch_vehicles": "launch_vehicles.csv"}
 
 
-def spacecost_row(loader, key, name, column, value):
-    """The installed spacecost row `name`, if its `column` IS `value`.
+def stage3_row(table, key, name, column, value):
+    """The Stage 3 row `name` of `table`, from the set this page read, if
+    its `column` IS `value`.
 
     The equality is the point: the page quotes a row as the source of a
-    number only when the row still carries that number, so a table that has
-    moved since the run falls back to the old citation instead of quoting a
-    row that disagrees with the value beside it.
+    number only when the row carries that number, so a table that has moved
+    since the run falls back to the place the number was typed instead of
+    quoting a row that disagrees with the value beside it.
     """
-    import spacecost
-    table = getattr(spacecost, loader)()
-    hit = table[table[key] == name]
+    path = stage3_file(table)
+    if not os.path.exists(path):
+        return None
+    rows = stage3_table(path)
+    hit = rows[rows[key] == name]
     if not len(hit) or column not in hit.columns:
         return None
     row = hit.iloc[0]
@@ -1098,44 +1376,52 @@ def spacecost_row(loader, key, name, column, value):
     return row if same else None
 
 
-def cite_spacecost_row(loader, name, how, row):
-    """Cite one installed spacecost row, its notes quoted for part 18."""
-    import spacecost
+_STAGE3_TABLES = {}
+
+
+def stage3_table(path):
+    """One Stage 3 CSV, read once per process."""
+    path = os.path.abspath(path)
+    if path not in _STAGE3_TABLES:
+        _STAGE3_TABLES[path] = pd.read_csv(path)
+    return _STAGE3_TABLES[path]
+
+
+def cite_stage3_row(table, name, column, how, row):
+    """Cite one Stage 3 row by path, its notes quoted for part 18."""
     note = trim(row.get("notes"))
-    return ("spacecost %s's <b>%s</b>, row <i>%s</i>, %s.%s"
-            % (D.esc(spacecost.__version__), SPACECOST_FILES[loader],
-               D.esc(name), how,
+    return ("%s, %s.%s"
+            % (read_from(stage3_file(table), row=name, column=column), how,
                "  <span class='src'>%s</span>" % note if note else ""))
 
 
 def leo_anchor_row(C, value):
-    """(where, name, row) of the launch-table row the LEO price is, or None.
+    """(citation, name, row) of the launch-table row the LEO price is, or
+    None.
 
-    The run's own frozen launch table first, because that is the table of
-    the release that priced it; the installed one second.  Either only when
-    its `usd_per_kg_to_leo` is the price on this page.  The vehicle is the
-    installed anchor, or one the pricing label names: a Stage 2 table priced
-    before spacecost 0.4.0 anchored on Falcon 9 (reusable), which the label
-    says and the installed anchor is not.
+    The launch table this page's derivation read, which is the run's own;
+    the current Stage 3 table second, for a run whose table has moved.
+    Either only when its `usd_per_kg_to_leo` is the price on this page.  The
+    vehicle is the chain's LEO anchor, or one the pricing label names: a
+    Stage 2 table priced before spacecost 0.4.0 anchored on Falcon 9
+    (reusable), which the label says and the current anchor is not.
     """
-    import spacecost
     import spacecost.delivery as sd
     label = str(C.get("pricing_label") or "")
-    path = C.get("files", {}).get("launch_vehicles_file")
-    if path and os.path.exists(path):
-        table = pd.read_csv(path)
+    paths = [C.get("files", {}).get("launch_vehicles_file"),
+             os.path.join(ROOT, "asteroid_pipeline", "transportation",
+                          "launch_vehicles.csv")]
+    for path in paths:
+        if not (path and os.path.exists(path)):
+            continue
+        table = stage3_table(path)
         named = [n for n in table["name"].astype(str)
                  if n == sd.LEO_LAUNCH_VEHICLE or n in label]
         for name in named:
             hit = table[table["name"] == name]
             if float(hit.iloc[0]["usd_per_kg_to_leo"]) == float(value):
-                return ("<b>%s</b>" % D.esc(repo_path(path)), name,
-                        hit.iloc[0])
-    row = spacecost_row("load_launch_vehicles", "name", sd.LEO_LAUNCH_VEHICLE,
-                        "usd_per_kg_to_leo", value)
-    if row is not None:
-        return ("spacecost %s's <b>launch_vehicles.csv</b>"
-                % D.esc(spacecost.__version__), sd.LEO_LAUNCH_VEHICLE, row)
+                return (read_from(path, row=name, column="usd_per_kg_to_leo"),
+                        name, hit.iloc[0])
     return None
 
 
@@ -1157,13 +1443,15 @@ DERIVATION_ROWS = {
 
 
 def delta_v_rows(name, value):
-    """The installed delta-v rows constant `name` restates, if they sum to
+    """The Stage 3 delta-v rows constant `name` restates, if they sum to
     `value` (km/s) to the metre per second; otherwise None."""
-    import spacecost
     segments = DERIVATION_ROWS.get(name)
     if not segments:
         return None
-    table = spacecost.load_delta_v()
+    path = stage3_file("delta_v_segments.csv")
+    if not os.path.exists(path):
+        return None
+    table = stage3_table(path)
     rows = []
     for seg in segments:
         hit = table[table["segment"] == seg]
@@ -1175,21 +1463,20 @@ def delta_v_rows(name, value):
 
 
 def cite_constant(name, value, what=""):
-    """`cite_here`, or, where the constant restates delta-v rows, those rows
-    with their notes, so part 18 reads the sources that stand behind it."""
-    import spacecost
+    """`cite_here`, and where the constant restates Stage 3 delta-v rows,
+    those rows by path with their notes, so part 18 reads the sources that
+    stand behind it."""
     rows = delta_v_rows(name, value)
     if rows is None:
         return cite_here(name, what)
     notes = "".join("  <span class='src'>%s</span>" % trim(r.get("notes"))
                     for r in rows if trim(r.get("notes")))
-    return ("<b>campaign/worked_calculation.py</b> &middot; constant "
-            "<i>%s</i>, in km/s, restating spacecost %s's "
-            "<b>delta_v_segments.csv</b>, %s <i>%s</i>, as calc's own copy "
-            "does.%s%s"
-            % (D.esc(name), D.esc(spacecost.__version__),
-               "row" if len(rows) == 1 else "the sum of rows",
-               "</i> + <i>".join(D.esc(r["segment"]) for r in rows),
+    restated = " plus ".join(
+        read_from(stage3_file("delta_v_segments.csv"), row=r["segment"],
+                  column="dv_m_per_s").replace("<b>Read from</b> ", "")
+        for r in rows)
+    return ("%s, in km/s, restating %s, in m/s.%s%s"
+            % (cite_code(derivation_path(), name), restated,
                "  " + D.esc(what) if what else "", notes))
 
 
@@ -1253,14 +1540,17 @@ def chain_segments(destination):
 
 
 def summed_dv_rows(names, dv):
-    """Cite a chain leg spacecost flies as the sum of delta-v rows, or None.
+    """Cite a chain leg spacecost flies as the sum of Stage 3 delta-v rows,
+    or None.
 
-    Only when the installed rows still add up to the leg on the page, the
-    same equality `spacecost_row` holds a single row to.  The arithmetic is
-    printed, and each row's notes are quoted for part 18.
+    Only when the rows still add up to the leg on the page, the same
+    equality `stage3_row` holds a single row to.  The arithmetic is printed,
+    and each row's notes are quoted for part 18.
     """
-    import spacecost
-    table = spacecost.load_delta_v()
+    path = stage3_file("delta_v_segments.csv")
+    if not os.path.exists(path):
+        return None
+    table = stage3_table(path)
     rows = []
     for name in names:
         hit = table[table["segment"] == name]
@@ -1271,36 +1561,17 @@ def summed_dv_rows(names, dv):
         return None
     notes = "".join("  <span class='src'>%s</span>" % trim(r.get("notes"))
                     for r in rows if trim(r.get("notes")))
-    return ("spacecost %s's <b>delta_v_segments.csv</b>, the sum of rows "
-            "<i>%s</i>, %s m/s, flown as one burn by "
-            "<b>spacecost/delivery.py</b>'s <i>DELIVERY_CHAINS</i>.  The "
-            "staged chain's leg, not the table's composite row to the same "
-            "place (General_Research rc-697).%s"
-            % (D.esc(spacecost.__version__),
+    return ("%s, the sum of its rows <i>%s</i>, %s m/s, flown as one burn.  "
+            "The staged chain's leg, not the table's composite row to the "
+            "same place (General_Research rc-697).%s"
+            % (" plus ".join(
+                   read_from(path, row=r["segment"], column="dv_m_per_s")
+                   .replace("<b>Read from</b> ", "") if i else
+                   read_from(path, row=r["segment"], column="dv_m_per_s")
+                   for i, r in enumerate(rows)),
                "</i> + <i>".join(D.esc(r["segment"]) for r in rows),
                " + ".join(P(float(r["dv_m_per_s"])) for r in rows)
                + " = " + P(float(dv)), notes))
-
-
-def utility_route(name, destination):
-    """Which of spacevalue's two maps sets `name`'s utility at `destination`.
-
-    The citation said every factor came from the destination's override,
-    and cislunar's override is empty, as is lunar_surface's for carbon and
-    troilite: those fall back to the base map (General_Research rc-696).
-    Read off the installed release, which says so, since a frozen catalog
-    was written by the release of its day.
-    """
-    import spacevalue
-    import spacevalue.catalog as sv
-    over = sv.IN_SPACE_UTILITY_BY_DESTINATION.get(destination) or {}
-    how = ("its <i>IN_SPACE_UTILITY_BY_DESTINATION</i> override for %s"
-           % D.esc(destination) if name in over else
-           "the base <i>IN_SPACE_UTILITY</i> map, %s having no override "
-           "for it in <i>IN_SPACE_UTILITY_BY_DESTINATION</i>"
-           % D.esc(destination))
-    return "%s, in the installed spacevalue %s" % (
-        how, D.esc(spacevalue.__version__))
 
 
 def phase_price_keys(S, C, only=None):
@@ -1412,13 +1683,13 @@ def part_body(S, out):
     # derivation the body never went through.
     from_h = D.diameter_from_h(C["body"])
     if from_h:
-        k = S.put("k_D", "k_D", "H-to-diameter constant", 1329.0, "km",
-                  "<b>asteroid_catalog/derive.py</b> in AsteroidCatalog, "
-                  "<i>_H_DIAMETER_CONSTANT</i>.  "
-                  "<span class='src'>D_km = (1329 / sqrt(p_V)) * 10 ** (-H / 5), "
-                  "Fowler and Chillemi 1992; the constant is 2 AU_km * "
-                  "10 ** (-V_sun / 5) with the Sun's V = -26.762, and is the "
-                  "same one JPL and the MPC use.</span>")
+        k = S.put("k_D", "k_D", "H-to-diameter constant", W.K_DIAMETER_KM,
+                  "km",
+                  cite_here("K_DIAMETER_KM",
+                            "D_km = (1329 / sqrt(p_V)) * 10 ** (-H / 5), "
+                            "Fowler and Chillemi 1992; the constant is 2 AU_km "
+                            "* 10 ** (-V_sun / 5) with the Sun's V = -26.762, "
+                            "and is the same one JPL and the MPC use."))
         H = S.put("H", "H", "absolute magnitude", C["H"], "mag",
                   cite_body(C, "absolute_magnitude_h"))
         pv = S.put("pV", "p_V", "geometric albedo", C["albedo"], "-",
@@ -1526,27 +1797,18 @@ def part_prices(S, out):
     if anchor is not None:
         where, name, row = anchor
         note = trim(row.get("notes"))
-        source = ("%s, row <i>%s</i>, column <i>usd_per_kg_to_leo</i>: %s."
-                  "  %s.  Chosen by the Stage 2 table's own stamp, and held "
-                  "to every <i>used in space</i> price that table carries.%s"
-                  % (where, D.esc(name),
-                     "spacecost's <i>LEO_LAUNCH_USD_PER_KG</i>, re-exported "
-                     "by <b>modules/mineral_value.py</b> as "
-                     "<i>_LEO_USD_PER_KG</i>" if hw_on else
-                     "spacecost 0.3.x's anchor, which this row's Stage 2 "
-                     "table was priced at (<i>_PRE_V040_LEO_USD_PER_KG</i> "
-                     "in <b>campaign/worked_calculation.py</b>)",
-                     D.esc(C["pricing_label"]),
+        source = ("%s: the LEO price the delivery chain starts from.  %s.  "
+                  "Chosen by the Stage 2 table's own stamp, and held to every "
+                  "<i>used in space</i> price that table carries.%s"
+                  % (where, D.esc(C["pricing_label"]),
                      "  <span class='src'>%s</span>" % note if note else ""))
     else:
-        source = (("<b>spacecost/delivery.py</b>, "
-                   "<i>LEO_LAUNCH_USD_PER_KG</i>, re-exported by "
-                   "<b>modules/mineral_value.py</b> as "
-                   "<i>_LEO_USD_PER_KG</i>.  "
+        source = ((cite_code(spacecost_delivery_path(),
+                             "LEO_LAUNCH_USD_PER_KG") + ".  "
                    if hw_on else
-                   "<b>campaign/worked_calculation.py</b>, "
-                   "<i>_PRE_V040_LEO_USD_PER_KG</i>, spacecost 0.3.x's "
-                   "anchor, which this row's Stage 2 table was priced at.  ")
+                   cite_here("_PRE_V040_LEO_USD_PER_KG") + ": spacecost "
+                   "0.3.x's anchor, which this row's Stage 2 table was priced "
+                   "at.  ")
                   + "<span class='src'>%s.  Chosen by the Stage 2 table's "
                     "own stamp, and held to every <i>used in space</i> price "
                     "that table carries.</span>"
@@ -1573,65 +1835,74 @@ def part_prices(S, out):
             if dry not in flown:
                 continue
             name = stage_rows.get(dry, "")
-            row = spacecost_row("load_operational_costs", "category", name,
-                                "value", rate)
+            row = stage3_row("operational_costs.csv", "category", name,
+                             "value", rate)
             S.put("h_st%d" % round(dry * 100), "h_stage,%s" % P(dry),
                   "build cost of an expended stage at dry fraction %s"
                   % P(dry), rate, "$/kg of stage dry mass",
-                  cite_spacecost_row(
-                      "load_operational_costs", name, "read as "
-                      "<i>STAGE_HARDWARE_USD_PER_KG</i> in "
-                      "<b>spacecost/delivery.py</b>", row)
+                  cite_stage3_row(
+                      "operational_costs.csv", name, "value",
+                      "the build rate the chain charges a stage at dry "
+                      "fraction %s" % P(dry), row)
                   if row is not None else
-                  "<b>spacecost/delivery.py</b>, "
-                  "<i>STAGE_HARDWARE_USD_PER_KG</i>, off the operational-cost "
-                  "table: the tug rate is <i>Expendable upper stage recurring "
-                  "cost</i>, the lander rate <i>Surface lander recurring "
-                  "cost</i>.")
+                  cite_code(spacecost_delivery_path(),
+                            "STAGE_HARDWARE_USD_PER_KG",
+                            "Keyed by dry fraction: the tug rate is the "
+                            "operational-cost row 'Expendable upper stage "
+                            "recurring cost', the lander rate 'Surface "
+                            "lander recurring cost'."))
         if flown:
-            row = spacecost_row("load_propellants", "name", sd._HYDROLOX,
-                                "ref_cost_usd_per_kg", rates["propellant"])
+            row = stage3_row("propellants.csv", "name", sd._HYDROLOX,
+                             "ref_cost_usd_per_kg", rates["propellant"])
+            frozen = frozen_hydrolox(C, rates["propellant"])
             S.put("h_prop", "h_prop", "the tug's propellant",
                   rates["propellant"], "$/kg",
-                  cite_spacecost_row(
-                      "load_propellants", sd._HYDROLOX, "column "
-                      "<i>ref_cost_usd_per_kg</i>, read as "
-                      "<i>TUG_PROPELLANT_USD_PER_KG</i> in "
-                      "<b>spacecost/delivery.py</b>", row)
+                  # A frozen row's notes name no contract behind the price
+                  # (rc-626), so they are described, not quoted, and part 18
+                  # keeps the flag.
+                  read_from(stage3_file("propellants.csv"), row=sd._HYDROLOX,
+                            column="ref_cost_usd_per_kg")
+                  + ", the hydrolox reference price the chain buys the "
+                    "tug's propellant at." + frozen
+                  if row is not None and frozen else
+                  cite_stage3_row(
+                      "propellants.csv", sd._HYDROLOX, "ref_cost_usd_per_kg",
+                      "the hydrolox reference price the chain buys the "
+                      "tug's propellant at", row)
                   if row is not None else
-                  "<b>spacecost/delivery.py</b>, "
-                  "<i>TUG_PROPELLANT_USD_PER_KG</i>: the hydrolox row's "
-                  "reference price.%s" % frozen_hydrolox(C, rates["propellant"]))
+                  cite_code(spacecost_delivery_path(),
+                            "TUG_PROPELLANT_USD_PER_KG",
+                            "The hydrolox row's reference price."))
         if any(leg["kind"] != "burn" for leg in steps):
             name = "Heat shield / TPS for Earth return"
-            row = spacecost_row("load_operational_costs", "category", name,
-                                "value", rates["entry"])
+            row = stage3_row("operational_costs.csv", "category", name,
+                             "value", rates["entry"])
             # spacecost v0.23.0 prices what an entry discards as what it is
             # made of (rc-982), a blend of three rows; before it, all of it
             # at the TPS row, which is what a table priced earlier reads.
             blend = row is None and bool(rates.get("entry_blend"))
             S.put("h_edl", "h_edl", "the entry system an edl leg discards",
                   rates["entry"], "$/kg",
-                  cite_spacecost_row(
-                      "load_operational_costs", name, "read as "
-                      "<i>ENTRY_SYSTEM_USD_PER_KG_BEFORE_V0230</i> in "
-                      "<b>spacecost/delivery.py</b>, the TPS row, which "
-                      "priced every kilogram an entry discarded before "
-                      "spacecost 0.23.0", row)
+                  cite_stage3_row(
+                      "operational_costs.csv", name, "value",
+                      "the TPS row, which priced every kilogram an entry "
+                      "discarded before spacecost 0.23.0", row)
                   if row is not None else
-                  ("<b>spacecost/delivery.py</b>, "
-                   "<i>ENTRY_SYSTEM_USD_PER_KG</i>: per kilogram discarded, "
-                   "%s at the TPS row (<i>Heat shield / TPS for Earth "
-                   "return</i>), %s at the return-capsule row and the rest, "
-                   "%s, at the expendable-upper-stage row "
-                   "(<i>MARS_EDL_*_SHARE</i>, the two 20 t designs of Dwyer "
-                   "Cianciolo et al. 2020, General_Research rc-982)."
-                   % (P(sd.MARS_EDL_TPS_SHARE), P(sd.MARS_EDL_STRUCTURE_SHARE),
-                      P(sd.MARS_EDL_OTHER_SHARE))
+                  (cite_code(spacecost_delivery_path(),
+                             "ENTRY_SYSTEM_USD_PER_KG",
+                             "Per kilogram discarded, %s at the TPS row, %s "
+                             "at the return-capsule row and the rest, %s, at "
+                             "the expendable-upper-stage row (the "
+                             "MARS_EDL_*_SHARE constants beside it, the two "
+                             "20 t designs of Dwyer Cianciolo et al. 2020, "
+                             "General_Research rc-982)."
+                             % (P(sd.MARS_EDL_TPS_SHARE),
+                                P(sd.MARS_EDL_STRUCTURE_SHARE),
+                                P(sd.MARS_EDL_OTHER_SHARE)))
                    if blend else
-                   "<b>spacecost/delivery.py</b>, "
-                   "<i>ENTRY_SYSTEM_USD_PER_KG</i>: the TPS row, the nearest "
-                   "priced article."))
+                   cite_code(spacecost_delivery_path(),
+                             "ENTRY_SYSTEM_USD_PER_KG",
+                             "The TPS row, the nearest priced article.")))
     chain = C["chain"]
     prior = 1.0
     keys = ["c_LEO"]
@@ -1664,35 +1935,38 @@ def part_prices(S, out):
             seg, row = None, None
         else:
             summed = None
-            row = (spacecost_row("load_delta_v", "segment", seg,
-                                 "dv_m_per_s", dv) if seg else None)
+            row = (stage3_row("delta_v_segments.csv", "segment", seg,
+                              "dv_m_per_s", dv) if seg else None)
         S.put("dv%d" % n, "dv_%d" % n, "leg %d delta-v" % n, dv, "m/s",
-              cite_spacecost_row(
-                  "load_delta_v", seg, "flown by <b>spacecost/delivery.py</b>'s "
-                  "<i>DELIVERY_CHAINS</i> for %s, re-exported as Module 2's "
-                  "<i>_DELIVERY_LEGS</i>" % D.esc(C["destination"]), row)
-              if row is not None else summed if summed else
-              "<b>spacecost/delivery.py</b>, <i>DELIVERY_CHAINS</i> for "
-              "%s, re-exported as Module 2's <i>_DELIVERY_LEGS</i>.  "
-              "<span class='src'>The chain is walked backwards from the "
-              "payload, stage by stage: collapsing it into one burn throws "
-              "away staging and overstates the destination.</span>"
-              % D.esc(C["destination"]))
+              (cite_stage3_row("delta_v_segments.csv", seg, "dv_m_per_s",
+                               "the leg " + chain_entry(C["destination"]),
+                               row)
+               if row is not None else summed if summed else
+               chain_entry(C["destination"], primary=True)
+               + ".  <span class='src'>The chain is walked backwards from "
+                 "the payload, stage by stage: collapsing it into one burn "
+                 "throws away staging and overstates the "
+                 "destination.</span>"))
         # Typed in spacecost, and on purpose: its comment says why it is not
         # the hydrolox row's datasheet figure, and an import assertion holds
         # the gap.  The sentence says so rather than quoting either number.
+        import spacecost.delivery as sd
+        if isp != sd.TUG_ISP_S:
+            raise AssertionError("leg %d flies Isp %r, not TUG_ISP_S" % (n, isp))
         S.put("isp%d" % n, "I_sp,%d" % n, "leg %d stage Isp" % n, isp, "s",
-              "<b>spacecost/delivery.py</b>, <i>TUG_ISP_S</i>, flown by "
-              "every leg of <i>DELIVERY_CHAINS</i>.  The upper stage this "
-              "leg is flown on: an upper-stage figure typed there, "
-              "deliberately not the hydrolox row's, and spacecost asserts "
-              "the gap between the two at import.  "
-              "<span class='src'>%s</span>" % _TUG_ISP_WHY)
+              cite_code(spacecost_delivery_path(), "TUG_ISP_S")
+              + ", flown by every leg of the chain: an upper-stage figure, "
+                "deliberately not the hydrolox row's, whose gap spacecost "
+                "asserts at import.  <span class='src'>%s</span>"
+                % _TUG_ISP_WHY)
+        dry_name = {sd.TUG_DRY_MASS_FRAC: "TUG_DRY_MASS_FRAC",
+                    sd.LANDER_DRY_MASS_FRAC: "LANDER_DRY_MASS_FRAC"}.get(dry)
         S.put("dry%d" % n, "delta_%d" % n, "leg %d dry-mass fraction" % n,
-              dry, "-", "<b>spacecost/delivery.py</b>, "
-                        "<i>DELIVERY_CHAINS</i>.  Stage dry mass as a "
-                        "fraction of its propellant load.%s"
-                        % dry_why(dry))
+              dry, "-",
+              (cite_code(spacecost_delivery_path(), dry_name) if dry_name
+               else chain_entry(C["destination"], primary=True))
+              + ".  Stage dry mass as a fraction of its propellant "
+                "load.%s" % dry_why(dry))
         S.step("ve%d" % n, "v_e,%d" % n, "leg %d exhaust velocity" % n,
                "I_sp * g_0", "%s * %s" % (P(isp), P(W.G0)), leg["ve"], "m/s",
                ["isp%d" % n, "g0"])
@@ -1818,10 +2092,9 @@ def part_prices(S, out):
         psym = ("P_%s,as-is" if dual else "P_%s") % base
         S.put("u_%s" % short, "u_%s" % base, "%s in-space utility" % base,
               pp["utility"], "-",
-              "<b>mineral_value_catalog.csv</b>, row <i>%s</i>, column "
-              "<i>in_space_utility</i>, written by "
-              "spacevalue's <b>spacevalue/catalog.py</b>: %s.  %s"
-              % (D.esc(base), utility_route(base, C["destination"]),
+              "%s.  %s"
+              % (read_from(page_file("mineral_catalog_file"), row=base,
+                           column="in_space_utility"),
                  UTILITY_NOTE
                  if first_u is None else
                  # Said in full once: it is the same five lines under
@@ -1837,9 +2110,13 @@ def part_prices(S, out):
         quoted = math.isfinite(float(pp["terrestrial"]))
         terrestrial = float(pp["terrestrial"]) if quoted else 0.0
         S.put("t_%s" % short, "p_%s" % base, "%s terrestrial quote" % base,
-              terrestrial, "$/kg", (cite_mineral(C, base) if quoted else
-              cite_mineral(C, base) + "  <span class='src'>No quote: Stage 2 "
-              "prices a missing terrestrial price as zero.</span>")
+              terrestrial, "$/kg",
+              (cite_mineral(C, base, "terrestrial_price_usd_per_kg")
+               if quoted else
+               cite_mineral(C, base, "terrestrial_price_usd_per_kg",
+                            blank="0")
+               + "  <span class='src'>No quote: Stage 2 prices a missing "
+                 "terrestrial price as zero.</span>")
               + stage2_limits(C, "terrestrial_price_usd_per_kg", base))
         if pp["route"] == "used in space":
             S.put("c_%s" % short, "c_ref,%s" % base,
@@ -1921,7 +2198,7 @@ def part_prices(S, out):
             if pp is None:
                 rows.append([D.esc(element), "-", "-", "-", "-", "-",
                              "$" + P(price), "-", "-",
-                             cited(cite_mineral(C, element))])
+                             cited(cite_mineral(C, element, "price_usd_per_kg"))])
                 net_of[element] = price
                 continue
             p_t = (float(pp["terrestrial"])
@@ -1950,7 +2227,7 @@ def part_prices(S, out):
                          P(pp["utility"]), cost_col, net_work,
                          "$" + P(pp["delivered"]), gross_work,
                          ("$" + P(price)) if refinery else "-",
-                         cited(cite_mineral(C, element))])
+                         cited(cite_mineral(C, element, "price_usd_per_kg"))])
         if parts:
             S.block(D.table(["element", "route", "p $/kg", "u", "cost $/kg",
                              "net price worked out", "net $/kg",
@@ -2787,8 +3064,8 @@ def part_transfer(S, out):
     lam = S.put("lambda", "lambda_LT", "low-thrust delta-v penalty",
                 C["dv_penalty"], "x",
                 cite_table_row(C["pro"], "propellants.csv",
-                               C["pro"].raw("name"),
-                               ("dv_penalty_factor", "thrust_scaling")))
+                               C["pro"].raw("name"), ("thrust_scaling",),
+                               column="dv_penalty_factor"))
     # Literals in the model, not table rows: cited to the function that
     # applies them, which is where a reader would go to check them.  What
     # calc's comment says of both is said beside each (General_Research
@@ -2797,14 +3074,20 @@ def part_transfer(S, out):
                   "safeguards, not typical leg requirements, and have no "
                   "source.")
     S.put("floor_out", "floor_out", "outbound delta-v floor", DV["floor_out"],
-          "m/s", "<b>modules/calc.py</b>, <i>asteroid_dv_options</i>: "
-          "<span class='src'>the outbound leg is floored before anything "
-          "else touches it, the same floor <i>derive_dv</i> applies "
-          "here.  %s</span>" % _FLOOR_WHY)
+          "m/s",
+          read_from(calc_path(), line=code_line(
+              calc_path(), 'max(legs["dv_out"] * 1_000.0, 3_000.0)'),
+              entry="asteroid_dv_options")
+          + ": <span class='src'>the outbound leg is floored before "
+            "anything else touches it, the same floor <i>derive_dv</i> "
+            "applies here.  %s</span>" % _FLOOR_WHY)
     S.put("floor_ret", "floor_ret", "return delta-v floor", DV["floor_ret"],
-          "m/s", "<b>modules/calc.py</b>, <i>asteroid_dv_options</i>: "
-          "<span class='src'>the return leg's floor, applied the same "
-          "way.  %s</span>" % _FLOOR_WHY)
+          "m/s",
+          read_from(calc_path(), line=code_line(
+              calc_path(), 'max(legs[leg] * 1_000.0, 300.0)'),
+              entry="asteroid_dv_options")
+          + ": <span class='src'>the return leg's floor, applied the same "
+            "way.  %s</span>" % _FLOOR_WHY)
     S.put("dv_ceil", "dv_max", "delta-v ceiling", DV["ceiling"], "m/s",
           cite_config("max_dv_outbound_m_s"))
     S.step("dv_out", "dv_out", "outbound delta-v, as flown",
@@ -2832,7 +3115,8 @@ def part_ratios(S, out):
            % ref("fixed_point", "Part"))
     isp = S.put("isp", "I_sp", "%s specific impulse" % pro_name, C["isp"], "s",
                 cite_table_row(C["pro"], "propellants.csv", pro_name,
-                               ("type", "status", "trl", "reference_year")))
+                               ("type", "status", "trl", "reference_year"),
+                               column="isp_vac_s"))
     # The run's own value, read off the row; zero means the run did not
     # charge tankage (`model_tank_mass` off), and the citation then says so
     # rather than deriving a ratio the run never applied.
@@ -2848,15 +3132,19 @@ def part_ratios(S, out):
                     "(<i>model_tank_mass</i> off), so every k below is 1.  ")
     S.put("tank_frac", "t", "tank mass per kg of propellant", C["tank_frac"],
           "kg/kg",
-          "<b>profitability_catalog</b>, column <i>tank_mass_frac</i> on "
-          "this row, which is the run's own value.  " + tank_how
-          + cite_table_row(C["pro"], "propellants.csv", pro_name,
-                           ("storage_class",)))
+          read_from(page_file("output_filename"),
+                    row=out["designation"], column="tank_mass_frac")
+          + ", the run's own value.  " + tank_how
+          + "The propellant's row: "
+          + cite_table_row(C["pro"], "propellants.csv", pro_name, (),
+                           column="storage_class")
+          .replace("<b>Read from</b> ", ""))
     cap = S.put("M_LEO", "M_LEO", "%s payload to LEO"
                 % str(C["veh"].raw("name")), C["leo_cap"], "kg",
                 cite_table_row(C["veh"], "launch_vehicles.csv",
                                C["veh"].raw("name"),
-                               ("operator", "status", "reference_year")))
+                               ("operator", "status", "reference_year"),
+                               column="payload_leo_kg"))
     S.step("ve", "v_e", "exhaust velocity", "I_sp * g_0",
            "%s * %s" % (P(isp), P(W.G0)), C["ve"], "m/s", ["isp", "g0"])
     S.step("R_out", "R_out", "outbound mass ratio", "exp(dv_out / v_e)",
@@ -2869,7 +3157,8 @@ def part_ratios(S, out):
         S.put("boil_rate", "beta", "%s boil-off rate" % pro_name,
               C["boiloff_pct"], "% per day",
               cite_table_row(C["pro"], "propellants.csv", pro_name,
-                             ("boiloff_pct_per_day", "storage_class")))
+                             ("storage_class",),
+                             column="boiloff_pct_per_day"))
         S.step("t_out_hold", "t_out", "outbound transfer, the first half of "
                "the hold", "max(0.5, tau_fit * dv_out)",
                "max(0.5, %s * %s)" % (P(W.TAU_CRUISE_FIT_YR_PER_M_S),
@@ -2998,13 +3287,13 @@ def part_plant_rating(S, out):
                  "already carries", C["baseline_dark_h"], "h",
                  cite_ops(C, "Power-system row baseline dark period"))
     S.put("rot", "P_rot", "rotation period", C["rot_h"], "h",
-          cite_body(C, "rotation_period_h",
-                    "Measured." if C["rot_measured"]
-                    else "NOT measured: the configured fallback is used, a "
-                         "historical prior longer than the pinned catalog's "
-                         "median (GR rc-579).")
-          + ("  " + cite_config("default_rotation_period_h")
-             if not C["rot_measured"] else ""))
+          cite_body(C, "rotation_period_h", "Measured.")
+          if C["rot_measured"] else
+          cite_config("default_rotation_period_h")
+          + "  NOT measured: the body's own cell, "
+          + cite_body(C, "rotation_period_h").replace("<b>Read from</b> ", "")
+          + ", is blank, so the configured fallback is used, a historical "
+            "prior longer than the pinned catalog's median (GR rc-579).")
     S.put("dark_max", "dark_max", "ceiling on the modelled night",
           C["max_dark_h"], "h", cite_config("max_dark_period_h"))
     S.step("dark_h", "dark_h", "the night, as modelled",
@@ -3587,14 +3876,17 @@ def part_settled(S, out):
            "%s * %s" % (P(C["rate_kg_yr"]), P(t_max)),
            M["throughput"], "kg", ["rate", "t_max"])
     S.put("V_fair", "V_fair", "fairing volume", C["fairing_m3"], "m3",
-          (cite_table_row(C["veh"], "launch_vehicles.csv",
-                          C["veh"].raw("name"))
-           + ".  The row gives no fairing volume, so this is the model's "
-             "default, <b>modules/calc.py</b>, "
-             "<i>DEFAULT_FAIRING_VOLUME_M3</i>")
+          (cite_code(calc_path(), "DEFAULT_FAIRING_VOLUME_M3")
+           + ", the model's default, because the vehicle's own cell, "
+           + cite_table_row(C["veh"], "launch_vehicles.csv",
+                            C["veh"].raw("name"), (),
+                            column="fairing_volume_m3")
+           .replace("<b>Read from</b> ", "")
+           + ", is blank")
           if C.get("fairing_assumed") else
           cite_table_row(C["veh"], "launch_vehicles.csv",
-                         C["veh"].raw("name"), ("fairing_volume_m3",)))
+                         C["veh"].raw("name"), (),
+                         column="fairing_volume_m3"))
     S.step("vol_cap", "vol_cap", "what the hold can physically carry",
            "0.25 * V_fair * 1000 * rho",
            "0.25 * %s * 1000 * %s" % (P(C["fairing_m3"]), P(C["rho"])),
@@ -3639,8 +3931,8 @@ def part_settled(S, out):
               % ("water" if material == "water" else "rock"), ratio,
               "kg/kg",
               cite_table_row(C["pro"], "propellants.csv",
-                             C["pro"].raw("name"),
-                             ("isru_feed_material", "isru_feed_kg_per_kg")))
+                             C["pro"].raw("name"), ("isru_feed_material",),
+                             column="isru_feed_kg_per_kg"))
         if material == "water":
             S.step("k_feed", "k_feed", "rock dug per kg of propellant made",
                    "k_ISRU / (f_water * eps_rec)",
@@ -3885,13 +4177,13 @@ def part_settled(S, out):
               cite_config("ep_target_thrust_yr"))
         S.put("eta_thr", "eta", "thruster efficiency", C["thruster_eff"], "-",
               cite_table_row(C["pro"], "propellants.csv",
-                             C["pro"].raw("name"),
-                             ("thruster_efficiency",)))
+                             C["pro"].raw("name"), (),
+                             column="thruster_efficiency"))
         S.put("sig_thr", "sigma_thr", "thruster specific mass",
               C["thruster_kg_per_n"], "kg/N",
               cite_table_row(C["pro"], "propellants.csv",
-                             C["pro"].raw("name"),
-                             ("thruster_kg_per_n", "thrust_scaling")))
+                             C["pro"].raw("name"), ("thrust_scaling",),
+                             column="thruster_kg_per_n"))
         S.put("sig_ppu", "sigma_PPU", "power processing unit specific mass",
               C["ppu_kg_per_kw"], "kg/kW",
               cite_ops(C, "Power processing unit specific mass"))
@@ -4041,7 +4333,7 @@ def part_isru_plant(S, C, M, hrs):
     S.put("e_isru", "e_ISRU", "processing energy per kg of propellant made",
           C["isru_wh"], "Wh/kg",
           cite_table_row(C["pro"], "propellants.csv", C["pro"].raw("name"),
-                         ("isru_processing_wh_per_kg",)))
+                         (), column="isru_processing_wh_per_kg"))
     S.step("P_isru", "P_ISRU", "the propellant plant's draw",
            "e_ISRU * m_rprop / hours",
            "%s * %s / %s" % (P(C["isru_wh"]), P(M["isru_prop"]), P(hrs)),
@@ -4357,13 +4649,15 @@ def part_clock(S, out):
            "Kepler's third law in AU and years, where the constant is 1")
     S.put("a_dest", "a_dest", "the orbit %s is phased against"
           % C["destination"], DV["a_dest"], "AU",
-          "<b>modules/calc.py</b>, <i>DELIVERY_ARCHITECTURES</i>, row "
-          "<i>%s</i>, field <i>window_phasing_au</i>.  <span class='src'>A "
-          "launch window recurs at the synodic period between the asteroid "
+          "%s.  <span class='src'>A launch window recurs at the synodic period between the asteroid "
           "and the body the cargo is delivered to: everything in Earth's "
           "system rides Earth's orbit, and a Mars delivery waits on "
           "Earth-Mars alignment.%s</span>"
-          % (D.esc(C["destination"]),
+          % (read_from(calc_path(),
+                       line=W_dict_line("DELIVERY_ARCHITECTURES",
+                                        C["destination"], "window_phasing_au"),
+                       entry="DELIVERY_ARCHITECTURES['%s']['window_phasing_au']"
+                       % C["destination"]),
              # Earth's orbit is 1 au to every figure NASA publishes for it
              # (read 2026-10-19).  calc's Mars figure is not the fact
              # sheet's J2000 value to five places; it is JPL TR 32-77's
@@ -4585,6 +4879,24 @@ def part_hold(S, out):
 
 
 # ---------------------------------------------------------- 11. the market
+def market_member(C, market):
+    """(the row a market's ceiling is read from, every row sharing it).
+
+    A pooled market (Stage 2 contract 1.19.0, `market_id`) is not a row: its
+    ceiling is the `annual_market_kg` each of its member rows carries, which
+    `market_ceilings` holds to being one value.  The first member in the
+    table's own order is cited; a market that is itself a row is that row.
+    """
+    minerals = C["minerals"]
+    if "market_id" in minerals.columns:
+        members = [str(n) for n, m in zip(minerals["name"],
+                                           minerals["market_id"])
+                   if pd.notna(m) and str(m) == market]
+        if members and market not in members:
+            return members[0], members
+    return market, []
+
+
 def market_inputs(S, C, markets):
     """Register each market's absorption ceiling once; return their keys."""
     keys = {}
@@ -4597,24 +4909,27 @@ def market_inputs(S, C, markets):
         if key not in S.tag:
             # The routing rule is said under the first ceiling only; it was
             # the same sentence under all nine, and again in part 18.
+            member, members = market_member(C, market)
             S.put(key, "Cap_%s" % market, "%s absorption ceiling" % market,
                   cap, "kg/yr",
-                  "<b>mineral_value_catalog.csv</b> &middot; row <i>%s</i> "
-                  "&middot; column <i>annual_market_kg</i>, %s."
-                  % (D.esc(market),
-                     "which Module 2 ROUTES: a commodity sold at the depot "
-                     "is bounded by that depot's import budget "
-                     "(<i>IN_SPACE_ANNUAL_DEMAND_KG</i>) times its commodity "
-                     "class's share of it (<i>_DEMAND_SHARE_BY_CLASS</i>, "
-                     "both in spacevalue's <b>spacevalue/catalog.py</b>), and one "
-                     "flown home by world annual production.  Both depot "
-                     "factors are model allocations, not observed demand: "
-                     "the import budgets are judgements, and no source "
-                     "apportions one by class (General_Research rc-726)"
+                  "%s%s, %s."
+                  % (read_from(page_file("mineral_catalog_file"), row=member,
+                               column="annual_market_kg"),
+                     (", the one ceiling every row whose <i>market_id</i> is "
+                      "<i>%s</i> carries (%s)"
+                      % (D.esc(market), ", ".join(D.esc(m) for m in members))
+                      if members else ""),
+                     "which Stage 2 ROUTES: a commodity sold at the depot is "
+                     "bounded by that depot's import budget times its "
+                     "commodity class's share of it, and one flown home by "
+                     "world annual production.  Both depot factors are model "
+                     "allocations, not observed demand: the import budgets "
+                     "are judgements, and no source apportions one by class "
+                     "(General_Research rc-726)"
                      if first is None else
                      "routed as the %s ceiling above is"
                      % D.esc(first))
-                  + stage2_limits(C, "annual_market_kg", market))
+                  + stage2_limits(C, "annual_market_kg", member))
             first = S.first_cap = first or market
         keys[market] = key
     return keys
@@ -5133,7 +5448,8 @@ def part_cost(S, out):
     S.put("c_veh", "c_veh", "launch price", float(C["veh"].raw(
         "usd_per_kg_to_leo")), "$/kg to LEO",
         cite_table_row(C["veh"], "launch_vehicles.csv", C["veh"].raw("name"),
-                       ("list_price_usd", "payload_leo_kg", "reference_year")))
+                       ("list_price_usd", "payload_leo_kg", "reference_year"),
+                       column="usd_per_kg_to_leo"))
     rep = K.get("repeat") or {"share": 0.0}
     if rep["share"] > 0:
         # calc 1.45.0 (`model_repeat_manifest`): a rig stays where it digs,
@@ -5169,13 +5485,20 @@ def part_cost(S, out):
                lines["launch"], "$", ["m_launch", "c_veh"])
     S.put("c_prop", "c_prop", "propellant price", C["prop_usd_per_kg"],
           "$/kg",
-          ("<b>profitability_catalog</b>, recovered from this row as "
-           "outbound_prop_cost_usd / m_outbound_prop_kg, because the Stage 3 "
-           "table on disk has moved since the run.  "
-           if C["prop_moved"] is not None else "")
-          + cite_table_row(C["pro"], "propellants.csv", C["pro"].raw("name"),
-                           ("price_basis", "live_price_source",
-                            "reference_year")))
+          ("<b>Derived on this page</b> from this run's own row, "
+           + read_from(page_file("output_filename"), row=out["designation"],
+                       column="outbound_prop_cost_usd")
+           .replace("<b>Read from</b> ", "")
+           + " over its <i>m_outbound_prop_kg</i>, because the Stage 3 table "
+             "on disk has moved since the run.  The table's row: "
+           + cite_table_row(C["pro"], "propellants.csv", C["pro"].raw("name"),
+                            ("price_basis", "live_price_source",
+                             "reference_year"), column="cost_usd_per_kg")
+           .replace("<b>Read from</b> ", "")
+           if C["prop_moved"] is not None else
+           cite_table_row(C["pro"], "propellants.csv", C["pro"].raw("name"),
+                          ("price_basis", "live_price_source",
+                           "reference_year"), column="cost_usd_per_kg")))
     if rep["share"] > 0:
         S.step("L_oprop", "C_oprop", "outbound propellant",
                "m_oprop * c_prop - q_rep * x_rig * m_oprop * c_prop",
@@ -5204,7 +5527,12 @@ def part_cost(S, out):
                 "retired it.  The row was billed it: its "
                 "return_prop_cost_usd over m_return_prop_kg agrees to 1e-9.")
         else:
-            isru_cite = how
+            isru_cite = ("<b>Derived on this page</b> from this run's own "
+                         "row, %s: %s"
+                         % (read_from(page_file("output_filename"),
+                                      row=out["designation"],
+                                      column="return_prop_cost_usd")
+                            .replace("<b>Read from</b> ", ""), how))
         S.put("c_isru", "c_ISRU", "flat processing cost of propellant made "
               "on site", C["isru_opex"], "$/kg", isru_cite)
     S.step("L_rprop", "C_rprop", "return propellant",
@@ -6476,6 +6804,10 @@ def input_backing(row):
     source = _NOW_SPAN.sub("", source or "")
     head = plain(source.split(".  ")[0])
     notes = " ".join(_SRC_SPAN.findall(source))
+    locs = parse_locs(source)
+    first = locs[0] if locs and locs[0]["primary"] else {}
+    where = first.get("path", "")
+    base = os.path.basename(where)
     if head.startswith("Derived on this page"):
         return "derived", "worked out on this page, as its citation says"
     # A TERM THE RUN DID NOT CHARGE IS NOT A JUDGEMENT ABOUT ITS SIZE.  The
@@ -6490,14 +6822,18 @@ def input_backing(row):
     # `cite_body` writes both forms with " &middot; row "; the run's own
     # `tank_mass_frac` also opens on profitability_catalog and is not a body
     # column, so the separator is what tells them apart.
-    if (head.startswith(("asteroid_catalog.csv", "profitability_catalog"))
-            and "&middot; row <i>" in source):
+    if (base == "asteroid_catalog.csv"
+            or (first.get("row") is not None
+                and same_file(first.get("file"),
+                              _HERE["files"].get("output_filename"))
+                and first.get("column") != "tank_mass_frac")
+            ) and first.get("row") is not None:
         column = (_COLUMN.findall(source) or [""])[0]
         if "NOT measured" in source:
             return "needs", ("not measured for this body: %s" % quoted(
                 [s for s in sentences(source) if "NOT measured" in s]))
         return "source", COMPOSITION if column.startswith("comp_") else SURVEYS
-    if head.startswith("mineral_value_catalog.csv"):
+    if base.startswith("mineral_value_catalog"):
         if "<i>in_space_utility</i>" in source:
             return "needs", ("an engineering judgement: <b>CITATIONS.md</b> "
                              "section 7 records that there is nothing to "
@@ -6534,9 +6870,17 @@ def input_backing(row):
             return "source", row_cites(found)
         return "needs", ("the row's notes name no published source for "
                          "this column")
-    match = _FIELD.search(source)
-    if match and head.endswith(("where its whole comment is)",)):
-        module, field = match.groups()
+    # A FALLBACK STANDING IN FOR A MISSING MEASUREMENT IS NOT BACKED BY THE
+    # COMPARATORS ITS DIAL'S COMMENT NAMES.  The rotation period of a body
+    # with none measured opens on the config fallback, whose comment cites a
+    # main-belt median as a comparator; credited, it read as a sourced period.
+    if "NOT measured" in source:
+        return "needs", ("not measured for this body: %s" % quoted(
+            [s for s in sentences(source) if "NOT measured" in s]))
+    module = (field_module(first["file"], first["field"])
+              if first.get("field") else None)
+    if module:
+        field = first["field"]
         doc = field_docs(module).get(field) or {}
         found = named_sources(doc.get("help") or "")
         if found:
@@ -6548,7 +6892,7 @@ def input_backing(row):
     # carries the row's other fields, and one of them is `operator Blue
     # Origin`: scanning the whole citation credited a vehicle's maker as
     # the source of a figure its notes never sourced.
-    if ".csv" in head:
+    if ".csv" in base:
         found, struck = withdrawn(named_sources(notes))
         gone = ", ".join("&ldquo;%s&rdquo;" % D.esc(t) for t in struck)
         if found:
@@ -6566,10 +6910,10 @@ def input_backing(row):
     found = named_sources(source)
     if found:
         return "source", "its citation names %s" % quoted(found)
-    if "campaign/worked_calculation.py" in head:
+    if where.startswith("campaign/worked_calculation.py"):
         return "needs", "a constant fixed in the derivation's own source, "\
                         "with no reference given"
-    if head.startswith(("modules/", "spacecost/", "asteroid_catalog/")):
+    if where.startswith(("modules/", _SITE)):
         return "needs", "the model's own constant, with no reference given"
     return "needs", "the row's notes name no published source"
 
@@ -7375,6 +7719,8 @@ def build_sheet(out):
     """Every part, in the order the model evaluates them, as one Worksheet."""
     sheet = Worksheet()
     _FROZEN_SET["from"] = (out["C"].get("inputs_from") or (None, None))[1]
+    _HERE["files"] = dict(out["C"].get("files") or {})
+    _HERE["rows"] = page_rows(out)
     builders = {"constants": part_constants, "body": part_body,
                 "prices": part_prices, "transfer": part_transfer,
                 "ratios": part_ratios, "plant": part_plant_rating,
@@ -7396,6 +7742,8 @@ def build_sheet(out):
         part_backing(sheet, out)
     finally:
         _FROZEN_SET["from"] = None
+    sheet.files = dict(_HERE["files"])
+    sheet.rows = dict(_HERE["rows"])
     sheet.parts.sort(key=lambda part: part["n"])
     assert [part["key"] for part in sheet.parts] == list(PART_KEYS), (
         "the parts built are not the parts PART_KEYS lists")

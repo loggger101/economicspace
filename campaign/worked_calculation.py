@@ -108,6 +108,10 @@ V_EARTH = 29.784
 MU_EARTH = 398_600.4418
 R_LEO = 6_378.14 + 200.0     # IERS 2010 equatorial radius + 200 km reference LEO (GR rc-356)
 R_MOON = 384_400.0
+# D_km = K_DIAMETER_KM / sqrt(p_V) * 10 ** (-H / 5) (Fowler and Chillemi
+# 1992): 2 AU in km times 10 ** (-V_sun / 5), the Sun's V = -26.762, the
+# constant JPL and the MPC use, and the one Stage 1 sizes a body with.
+K_DIAMETER_KM = 1329.0
 # The entry interface an Earth entry's speed is taken at, 125 km up: where
 # calc 1.47.0 scales the heat shield (`tps_for_entry`, rc-134).
 R_ENTRY_INTERFACE = 6_378.14 + 125.0
@@ -3064,7 +3068,7 @@ def derive_body(C):
     if measured is not None and measured > 0:
         d_km, route = measured, "measured"
     else:
-        d_km = 1329.0 / math.sqrt(C["albedo"]) * 10.0 ** (-C["H"] / 5.0)
+        d_km = K_DIAMETER_KM / math.sqrt(C["albedo"]) * 10.0 ** (-C["H"] / 5.0)
         route = "derived from H and albedo"
     r_m = d_km / 2.0 * 1000.0
     vol = 4.0 / 3.0 * math.pi * r_m ** 3
