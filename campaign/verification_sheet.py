@@ -6480,6 +6480,72 @@ def report_dials(html, quiet=False):
     return len(bad)
 
 
+def origins_self_test(sheet, quiet=False):
+    """Plant wrong citations and confirm the origin check catches each.
+
+    A CHECK THAT OPENS FILES CAN STILL ACCEPT EVERYTHING.  So each way a
+    citation can be wrong is planted in turn on a real input and must come
+    back as a finding: the cell holds another value, the citation names a
+    file with no directory, it points at a repository in prose, the line it
+    names defines something else, the file does not exist, and the row is
+    not in it.  Returns the number of plants that went unnoticed.
+    """
+    inputs = [(part, n, row) for part in sheet.parts
+              for n, row in enumerate(part["rows"]) if row[0] == "input"]
+    rows = getattr(sheet, "rows", None) or {}
+
+    def first(test):
+        for item in inputs:
+            locs = parse_locs(item[2][6])
+            if locs and locs[0]["primary"] and test(locs[0]):
+                return item, locs[0]
+        return None, None
+
+    plants = []
+    item, loc = first(lambda l: l.get("column") and "blank" not in l
+                      and l.get("entry") is None)
+    if item:
+        row = item[2]
+        plants.append(("a cell that holds another value", row[6],
+                       float(row[4]) * 1.317 + 1.0))
+        plants.append(("a file with no directory",
+                       row[6].replace(loc["path"],
+                                      os.path.basename(loc["path"]), 1),
+                       row[4]))
+        plants.append(("a row the file does not have",
+                       row[6].replace("row <i>%s</i>" % D.esc(loc["row"]),
+                                      "row <i>no such row</i>", 1), row[4]))
+        plants.append(("a file that does not exist",
+                       row[6].replace(loc["path"], loc["path"] + ".gone", 1),
+                       row[4]))
+        plants.append(("a repository named in prose",
+                       row[6] + "  As spacecost 0.23.0's table says.",
+                       row[4]))
+        plants.append(("no location at all",
+                       re.sub(r'<code class="loc">[^<]*</code>', "the table",
+                              row[6]), row[4]))
+    item, loc = first(lambda l: l.get("line") and (l.get("field")
+                                                   or l.get("constant")))
+    if item:
+        row = item[2]
+        plants.append(("a line that defines something else",
+                       row[6].replace(":%d</code>" % loc["line"],
+                                      ":%d</code>" % (loc["line"] + 1), 1),
+                       row[4]))
+    missed = 0
+    for what, source, value in plants:
+        caught = bool(origin_problem(source, value, rows))
+        missed += not caught
+        if not quiet or not caught:
+            print("  origins    planted %s: %s"
+                  % (what, "caught" if caught else "*** NOT CAUGHT ***"))
+    if len(plants) < 7:
+        print("  origins    *** ONLY %d OF 7 PLANTS FOUND A HOST ***"
+              % len(plants))
+        missed += 7 - len(plants)
+    return missed
+
+
 def dial_self_test(html):
     """Delete one ledger row from the page and confirm the check notices."""
     tabulated, _dupes = ledger_on_page(html)
@@ -8640,7 +8706,8 @@ def main(argv=None):
     # The paper needs a browser, so it is measured on the runs that print.
     if args.pdf or args.print_test or args.self_test:
         bad += report_paper(html, args.paper)
-    if args.self_test and (self_test(sheet) + dial_self_test(html)
+    if args.self_test and (self_test(sheet) + origins_self_test(sheet)
+                           + dial_self_test(html)
                            + placeholder_self_test(sheet, html)
                            + backing_self_test(sheet, html)
                            + paper_self_test(html, args.paper)
