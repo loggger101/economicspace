@@ -108,6 +108,9 @@ V_EARTH = 29.784
 MU_EARTH = 398_600.4418
 R_LEO = 6_378.14 + 200.0     # IERS 2010 equatorial radius + 200 km reference LEO (GR rc-356)
 R_MOON = 384_400.0
+# The entry interface an Earth entry's speed is taken at, 125 km up: where
+# calc 1.47.0 scales the heat shield (`tps_for_entry`, rc-134).
+R_ENTRY_INTERFACE = 6_378.14 + 125.0
 DV_NRHO = 0.450
 # The capsule still has to come down: capture into LEO and then land is not
 # the same manoeuvre as capture into LEO and stay there.
@@ -885,6 +888,21 @@ def dials_in_force(C):
                                   "1.32.0) is derived with no plant, which is "
                                   "what that run flew either way"),
         "isru_processing_usd_per_kg": (C["isru_opex"], C["isru_opex_how"]),
+        # calc 1.47.0: each term adds a column, and an older row's run flew
+        # without it whatever this process's config says.
+        "separate_ep_units": (C["ep_units"], "on only where the row carries "
+                              "<i>ep_return_unit_kg</i> (calc 1.47.0 and "
+                              "later) and the config allows it; that column "
+                              "is compared"),
+        "scale_tps_with_entry_speed": (C["tps_scaled"], "on only where the "
+                                       "row carries <i>tps_frac</i> (calc "
+                                       "1.47.0 and later) and the config "
+                                       "allows it; that column is compared"),
+        "carry_ep_home": (C["carry_ep_home"], "the row's calc stamp, %s: "
+                          "the flag dates from calc 1.39.0, and from it this "
+                          "process's config is read, which "
+                          "<i>ep_return_unit_kg</i> holds to the run where "
+                          "the row carries it" % terms["stamp"]),
     }
     # calc v1.45.0: no column settles these, so the row's stamp does.
     for flag in GR_FLAGS:
@@ -2360,63 +2378,6 @@ _FIRST_V0160_STAGE2 = (1, 21, 0)       # mineral_value, the spacecost 0.16.0+ re
 _FIRST_V0230_STAGE2 = (1, 23, 0)       # mineral_value, the spacecost 0.23.0 repin
 
 
-# 🚨  KNOWN GAP: TWO calc 1.47.0 TERMS ARE NOT DERIVED HERE.  master v1.85.0
-# made calc fly an electric stage that burns on the way home fly home, as two
-# units or the one shared stage, whichever weighs less at launch
-# (`separate_ep_units`, `_ep_units_kg`, General_Research rc-246), and scaled
-# an Earth entry's heat shield with entry speed (`scale_tps_with_entry_speed`,
-# `tps_frac_for_entry`, rc-134).  This derivation still sizes the one-way
-# stage and the flat shield, so it has reproduced no electric row and no
-# scaled-shield row written by calc 1.47.0 or later: such a row DIFFERs on the
-# electric stage, its return mass and everything after them, or is refused as
-# closing at no concentration.  Every cislunar row is electric.  Rows written
-# before calc 1.47.0 still reproduce.  `known_gap` names the gap wherever a
-# report on such a row is printed, so a DIFFER there is read as this gap and
-# not as a model defect; closing it means writing both terms out here.
-_FIRST_CALC_EP_UNITS = (1, 47, 0)
-
-
-def known_gap(archived):
-    """What this derivation does not model that bears on `archived`, as lines.
-
-    Empty for a row written before calc 1.47.0, or one with neither an
-    electric stage nor a heat shield.  A row whose stamp cannot be read is
-    taken as current, as `dv_nrho_to_lunar_surface` takes it.
-    """
-    if archived is None or not hasattr(archived, "get"):
-        return []
-    stamp = _stamp_key(archived.get("pipeline_version"))
-    if stamp is not None and stamp < _FIRST_CALC_EP_UNITS:
-        return []
-
-    def positive(col):
-        """Whether the row carries a positive value in `col`."""
-        v = archived.get(col)
-        try:
-            return v is not None and not pd.isna(v) and float(v) > 0.0
-        except (TypeError, ValueError):
-            return False
-    lines = []
-    if positive("ep_system_kg"):
-        lines.append("the row flies an electric stage, and this derivation "
-                     "does not model `separate_ep_units` (rc-246): it sizes "
-                     "the one-way stage")
-    if positive("tps_frac") or positive("heat_shield_kg"):
-        lines.append("the row carries a heat shield, and this derivation does "
-                     "not model `scale_tps_with_entry_speed` (rc-134): it "
-                     "flies the flat fraction")
-    return lines
-
-
-def print_known_gap(archived):
-    """Print `known_gap`'s lines under a banner, if there are any."""
-    lines = known_gap(archived)
-    if lines:
-        print("  KNOWN GAP (see `known_gap`; a DIFFER here is expected):")
-        for line in lines:
-            print("    - " + line)
-
-
 def _stamp_key(stamp):
     """A dotted stamp as a comparable tuple, or None."""
     try:
@@ -2943,6 +2904,11 @@ def context(body, archived, tables):
         dig_wh=(val("Drilling / excavation energy")
                 + (val("Regolith handling & transfer energy")
                    if "Regolith handling & transfer energy" in rows else 0.0)),
+        # The same rows apart, for the page to show each: read without
+        # logging, since the sum above already logged them.
+        dig_parts=[(name, val(name, used=False)) for name in
+                   ("Drilling / excavation energy",
+                    "Regolith handling & transfer energy") if name in rows],
         benef_wh=val("Beneficiation / on-site processing energy"),
         water_wh=val("Water liberation energy (bound water)"),
         contain_per_kg=val("Volatile cargo containment"),
@@ -2961,6 +2927,7 @@ def context(body, archived, tables):
         # destination with no atmosphere has no aero leg at all, and a row that
         # claimed one there would index None and fail loudly.
         return_leg=(arch["aero_leg"] if shape["aero"] else arch["prop_leg"]),
+        aero=shape["aero"],
         tps_frac=(cfg.heat_shield_frac_of_payload if shape["aero"] else 0.0),
         arch=arch,
         # 🚨  THREE COST LINES ARE DECIDED BY THE DESTINATION, NOT BY THE
@@ -3385,6 +3352,45 @@ def derive_dv(C):
                 dv_ret=lam * bounded(chosen[key], 300.0))
 
 
+def tps_for_entry(C, DV):
+    """The heat shield per kilogram returned, for the leg this row flew.
+
+    calc 1.47.0 `scale_tps_with_entry_speed` (General_Research rc-134): an
+    EARTH entry's shield is `heat_shield_frac_of_payload` at
+    `tps_reference_entry_km_s`, scaled by its own entry speed to the power
+    `tps_entry_speed_exponent`,
+
+        v_e = sqrt(2 mu / r_ei + v_inf^2),   frac x (v_e / v_ref) ^ n,
+
+    at the 125 km entry interface and the arrival v_infinity of the apsis
+    flown.  A Mars entry keeps the flat fraction (CO2 at 5-7 km/s is a regime
+    the two thickness points do not cover), as does a run that predates the
+    term or turned it off; a propulsive return carries no shield at all.
+    Returns the parts the page shows: `frac` is the one the cascade flies.
+    """
+    cfg = C["cfg"]
+    flat = cfg.heat_shield_frac_of_payload
+    out = dict(flat=flat, scaled=False, v_inf=None, v_esc_sq=None, v_e=None,
+               mu=MU_EARTH, r_ei=R_ENTRY_INTERFACE,
+               ref=cfg.tps_reference_entry_km_s,
+               exponent=cfg.tps_entry_speed_exponent)
+    if not C["aero"]:
+        out["frac"] = 0.0
+        return out
+    out["frac"] = flat
+    if not C["tps_scaled"] or "mars" in C["return_leg"]:
+        return out
+    v_inf = (DV["aph"] if DV["apsis"] == "aphelion" else DV["peri"])["v_inf"]
+    if v_inf is None or not math.isfinite(v_inf) or v_inf < 0.0:
+        return out
+    v_esc_sq = 2.0 * MU_EARTH / R_ENTRY_INTERFACE
+    v_e = math.sqrt(v_esc_sq + v_inf * v_inf)
+    out.update(scaled=True, v_inf=v_inf, v_esc_sq=v_esc_sq, v_e=v_e,
+               frac=flat * (v_e / cfg.tps_reference_entry_km_s)
+               ** cfg.tps_entry_speed_exponent)
+    return out
+
+
 # ------------------------------------------------------- the mass cascade
 def _ratios(C, dv_out, dv_ret):
     """Mass ratios and tankage closures for one pair of delta-vs.
@@ -3409,8 +3415,13 @@ def _ratios(C, dv_out, dv_ret):
             "budget": C["leo_cap"] / (k_out * r_out)}
 
 
-def _cascade(C, R, hardware_kg, struct_frac):
+def _cascade(C, R, hardware_kg, struct_frac, d0=None):
     """The closed-form payload solve, at one hardware mass and one f.
+
+    `d0` is the dry mass that flies home besides the cargo and its structure:
+    the return vehicle, and since calc 1.47.0 the part of the electric stage
+    that flies home with it (`carried_ep`, `separate_ep_units`).  Hardware
+    that flies home is in `d0` alone, never in `hardware_kg` as well.
 
     Working backward from arrival, with the return tank inside the post-burn
     mass and the outbound tank staged at the asteroid.
@@ -3423,7 +3434,8 @@ def _cascade(C, R, hardware_kg, struct_frac):
     there, not a pressure vessel, so the empty tank is launched either way.
     """
     t, k_ret, k_out = R["t"], R["k_ret"], R["k_out"]
-    d0 = C["cfg"].return_vehicle_dry_kg
+    if d0 is None:
+        d0 = C["cfg"].return_vehicle_dry_kg
     # s = 1 + tps_frac, and it multiplies the WHOLE returned stack rather than
     # adding to the structure fraction: the heat shield is sized on the payload
     # AND the dry return mass, because it is what the two of them arrive
@@ -3444,8 +3456,11 @@ def _cascade(C, R, hardware_kg, struct_frac):
         # the outbound leg.
         m_at = hardware_kg + d0 + struct_frac * m_pay + m_tps + t * m_rprop
     else:
-        denom = k_ret * R["R_ret"] * (1.0 + struct_frac) * s_tps - 1.0
-        bracket = R["budget"] - hardware_kg - k_ret * d0 * R["R_ret"] * s_tps
+        # In calc's association, k s R (1 + f) and k s d0 R: with a shield
+        # (s > 1) the order moves the last bit, and a repair's ceiling is
+        # this solve's payload.
+        denom = k_ret * s_tps * R["R_ret"] * (1.0 + struct_frac) - 1.0
+        bracket = R["budget"] - hardware_kg - k_ret * s_tps * d0 * R["R_ret"]
         if denom <= 0 or bracket <= 0:
             return None
         m_pay = bracket / denom
@@ -3464,11 +3479,16 @@ def _cascade(C, R, hardware_kg, struct_frac):
     # with a stage several times too heavy and a different answer: 2016 YK at
     # `geo` DIFFERed on 62 columns and refused the run's own ratio outright.
     # Reproduced as the model associates it, and the page says so.
+    # The two legs' loads as the stage sizing reads them, kept apart because
+    # `separate_ep_units` sizes one unit per leg (`_ep_units`): under ISRU the
+    # placeholder outbound load and NO return load, exactly as calc's cascade
+    # dict carries them, so ISRU always flies the one stage.
     if C["isru"]:
         empty = hardware_kg + k_ret * s_tps * d0
-        m_prop_ep = (empty * k_out * R["R_out"] - empty) + 0.0
+        ep_out, ep_ret = empty * k_out * R["R_out"] - empty, 0.0
     else:
-        m_prop_ep = m_oprop + m_rprop
+        ep_out, ep_ret = m_oprop, m_rprop
+    m_prop_ep = ep_out + ep_ret
     # The one coefficient both branches turn on, reported rather than left for
     # a reader to reassemble.  `coef` is what multiplies the returning stack:
     # k_ret * s_tps, times R_ret when the return propellant is carried up from
@@ -3478,6 +3498,7 @@ def _cascade(C, R, hardware_kg, struct_frac):
     return dict(m_pay=m_pay, denom=denom, bracket=bracket, m_after=m_after,
                 m_rprop=m_rprop, m_at=m_at, m_oprop=m_oprop, m_tps=m_tps,
                 m_prop=m_oprop + m_rprop, m_prop_ep=m_prop_ep,
+                ep_out=ep_out, ep_ret=ep_ret,
                 s_tps=s_tps, d0=d0,
                 struct_frac=struct_frac, hardware_kg=hardware_kg,
                 coef=(k_ret * s_tps if C["isru"]
@@ -3499,7 +3520,7 @@ def _ep_stage(C, m_prop):
         return dict(power=0.0, thrust=0.0, array=0.0, ppu=0.0, thruster=0.0,
                     mass=0.0, thrust_yr=0.0)
     seconds = C["cfg"].ep_target_thrust_yr * 365.25 * 24.0 * 3600.0
-    power = m_prop * C["ve"] ** 2 / (2.0 * C["thruster_eff"] * seconds)
+    power = m_prop * C["ve"] * C["ve"] / (2.0 * C["thruster_eff"] * seconds)
     thrust = m_prop * C["ve"] / seconds
     # ⚠️  THE EP ARRAY TAKES THE BARE 1/r^2 FIGURE AND NOT THE ECLIPSE-DERATED
     # ONE.  It is in interplanetary cruise, in permanent sunlight; the
@@ -3512,6 +3533,88 @@ def _ep_stage(C, m_prop):
     return dict(power=power, thrust=thrust, array=array, ppu=ppu,
                 thruster=thruster, mass=array + ppu + thruster,
                 thrust_yr=C["cfg"].ep_target_thrust_yr)
+
+
+def _ep_leg_unit(C, m_leg, t_leg_yr):
+    """One electric unit that burns `m_leg` in `t_leg_yr` of thrusting.
+
+    calc's `ep_power_required_w` and `ep_thrust_required_n` on one leg's own
+    fuel and its own share of the thrust time, in the model's association:
+    m ve ve / (2 eta t) and m ve / t, with t = y x 365.25 x 24 x 3600.  The
+    shared stage (`_ep_stage`) writes its power as m ve^2; the two units are
+    written as the model writes them, term for term.
+    """
+    if t_leg_yr <= 0 or m_leg <= 0:
+        return dict(power=0.0, thrust=0.0, array=0.0, ppu=0.0, thruster=0.0,
+                    mass=0.0, m=m_leg, t_yr=t_leg_yr)
+    ve = C["isp"] * G0
+    seconds = t_leg_yr * 365.25 * 24.0 * 3600.0
+    power = m_leg * ve * ve / (2.0 * C["thruster_eff"] * seconds)
+    thrust = m_leg * ve / seconds
+    array = power / C["w_bare"] if C["w_bare"] > 0 else 0.0
+    ppu = power / 1000.0 * C["ppu_kg_per_kw"]
+    thruster = thrust * C["thruster_kg_per_n"]
+    return dict(power=power, thrust=thrust, array=array, ppu=ppu,
+                thruster=thruster, mass=array + ppu + thruster,
+                m=m_leg, t_yr=t_leg_yr)
+
+
+def _ep_units(C, cas, R):
+    """calc 1.47.0 `separate_ep_units` (General_Research rc-246): two electric
+    units, one per leg, or the one shared stage flown home, whichever costs
+    less launch mass.  calc's `_ep_units_kg`, term for term.
+
+    The OUTBOUND unit burns the outbound fuel and stays at the body with the
+    rig; the RETURN unit burns the return fuel and flies home.  They share the
+    stage's thrust time, split t ~ sqrt(w m): a kilogram flown home costs
+
+        w_ret = 1 + tps + (t + [no ISRU]) k_ret (1 + tps) (R_ret - 1)
+
+    kilograms at launch, one left at the body costs 1.  The shared stage burns
+    both legs and so flies home whole, at w_ret on all of its mass; it wins
+    when w_ret x shared <= outbound unit + w_ret x return unit.  `share` is
+    the part of the stage that flies home: 1.0 for the shared stage, the
+    return unit's fraction of the pair otherwise.  With either leg empty, or
+    no thrust time, it is the shared stage, flown home only if all of its
+    fuel is the return leg's.
+    """
+    m_out, m_ret = cas["ep_out"], cas["ep_ret"]
+    total_t = C["cfg"].ep_target_thrust_yr
+    shared = _ep_stage(C, cas["m_prop_ep"])
+    shared["units"] = None
+    if m_out <= 0.0 or m_ret <= 0.0 or total_t <= 0.0:
+        shared["share"] = 1.0 if m_out <= 0.0 < m_ret else 0.0
+        shared["w_ret"] = None
+        return shared
+    tps = C["tps_frac"]
+    w_ret = 1.0 + tps + ((R["t"] + (0.0 if C["isru"] else 1.0))
+                         * R["k_ret"] * (1.0 + tps) * (R["R_ret"] - 1.0))
+    a_out = math.sqrt(m_out)
+    a_ret = math.sqrt(w_ret * m_ret)
+    t_out = total_t * a_out / (a_out + a_ret)
+    t_ret = total_t - t_out
+    out = _ep_leg_unit(C, m_out, t_out)
+    ret = _ep_leg_unit(C, m_ret, t_ret)
+    pair_kg = out["mass"] + ret["mass"]
+    units = dict(out=out, ret=ret, a_out=a_out, a_ret=a_ret, w_ret=w_ret,
+                 t_out=t_out, t_ret=t_ret,
+                 # The shared stage it was weighed against, for the page.
+                 shared={k: shared[k] for k in ("power", "thrust", "array",
+                                                "ppu", "thruster", "mass")},
+                 pair_kg=pair_kg, shared_cost=w_ret * shared["mass"],
+                 pair_cost=out["mass"] + w_ret * ret["mass"])
+    if units["shared_cost"] <= units["pair_cost"]:
+        shared.update(share=1.0, w_ret=w_ret, units=units, flew="shared")
+        return shared
+    thrust = out["thrust"] + ret["thrust"]
+    return dict(power=out["power"] + ret["power"], thrust=thrust,
+                array=out["array"] + ret["array"], ppu=out["ppu"] + ret["ppu"],
+                # calc reports `thruster_kg` as the summed thrust times the
+                # rate, not as the two units' thrusters added.
+                thruster=thrust * C["thruster_kg_per_n"],
+                mass=pair_kg, thrust_yr=total_t,
+                share=(ret["mass"] / pair_kg if pair_kg > 0.0 else 0.0),
+                w_ret=w_ret, units=units, flew="pair")
 
 
 # The last guard the cascade refused on, for the message when every rung fails.
@@ -3699,6 +3802,19 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     held_frac = 0.0
     backoffs = []
     i, limit = 0, 12
+    # calc 1.47.0 `separate_ep_units`: the part of the electric stage that
+    # flies home, as a share of it, from the pass that last sized it.  Not
+    # blended: the model carries the share of the last pass that closed.
+    # `carry_ep_home` (calc 1.39.0, off by default) flies all of it home, and
+    # the units supersede it.  With neither, nothing flies home and every
+    # expression below is the one-way stage's to the bit: `- 0.0`, `+ 0.0`.
+    ep_share = 0.0
+    d_ret = carried = 0.0
+
+    def carried_kg(ep_mass):
+        """The electric stage's mass that flies home, as calc writes it."""
+        return (ep_mass * ep_share if C["ep_units"]
+                else ep_mass if C["carry_ep_home"] else 0.0)
 
     def back_off(why):
         """Halve the step and blend back, or refuse as the model does."""
@@ -3728,7 +3844,9 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         is linear in payload through the return stack, so that payload is a
         closed form."""
         budget = min(throughput, B["mineable"])
-        dry = cfg.return_vehicle_dry_kg
+        # The loop's return dry mass, carried EP and all, as the model's
+        # closure reads it at whichever site calls.
+        dry = d_ret
         per_load = fuel_feed / (payload_kg * (1.0 + f_str) + dry)
         ceiling = ((budget - per_load * dry)
                    / (feed_per_payload + per_load * (1.0 + f_str)))
@@ -3739,7 +3857,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         over = {"kind": "feed_budget", "where": where, "m_pay": payload_kg,
                 "fuel_feed": fuel_feed, "feed_per_payload": feed_per_payload,
                 "f_str": f_str, "budget": budget, "per_load": per_load,
-                "ceiling": ceiling}
+                "ceiling": ceiling, "dry": dry}
         return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
                               damped0 + damped)
 
@@ -3780,17 +3898,26 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                      if C.get("isru_plant_rate", 0.0) > 0 else 0.0)
         hw_in = (cfg.mining_hardware_kg + plant_kg + ep_kg + refinery_kg
                  + iplant_in)
+        # Hardware that flies home is in the return dry mass and not in the
+        # hardware the outbound leg delivers, so the solve carries it once.
+        carried = carried_kg(ep_kg)
+        d_ret = cfg.return_vehicle_dry_kg + carried
         R = _ratios(C, DV["dv_out"], dv_ret_eff)
         if R is None:
             if back_off("the tank cannot close: delta (R - 1) >= 1 on this propellant") is None:
                 return None
             continue
-        cas = _cascade(C, R, hw_in, struct)
+        cas = _cascade(C, R, hw_in - carried, struct, d_ret)
         if cas is None:
             if back_off("the mass cascade does not converge at this hardware mass") is None:
                 return None
             continue
-        ep = _ep_stage(C, cas["m_prop_ep"])
+        if C["electric"] and C["ep_units"]:
+            ep = _ep_units(C, cas, R)
+            new_share = ep["share"]
+        else:
+            ep = _ep_stage(C, cas["m_prop_ep"])
+            new_share = ep_share
         trial_pay = min(cas["m_pay"], B["mineable"],
                         max(0.0, throughput - isru_feed))
         # calc v1.27.0: a repair's payload ceiling; see the refusal below.
@@ -3803,7 +3930,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             # Propellant made on site is dug before it is burnt, so it takes
             # its share of the rig's throughput ahead of any ore.  A rig that
             # cannot dig its own fuel in the time allowed does not fly.
-            new_isru_prop = ((trial_pay + cfg.return_vehicle_dry_kg
+            new_isru_prop = ((trial_pay + d_ret
                               + struct * trial_pay)
                              * (1.0 + C["tps_frac"]) * (R["R_ret"] - 1.0))
             # With the feed budget on, the loop's fuel carries the return
@@ -3888,7 +4015,11 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                        # that took the previous pass's sizing whole).
                        "plant_in": plant_kg, "ep_in": ep_kg,
                        "refinery_in": refinery_kg,
-                       "isru_plant_in": iplant_in, "step": step})
+                       "isru_plant_in": iplant_in, "step": step,
+                       # calc 1.47.0: what flew home in this pass's solve,
+                       # and the share the stage it sized will fly home.
+                       "carried_in": carried, "d_ret": d_ret,
+                       "share_in": ep_share, "share": new_share})
         # Five tests, in the model's own order and with its own tolerances:
         # three masses and the stay relative at 1%, the containment fraction
         # absolute at 1e-4 because it is a fraction and not a mass.
@@ -3916,6 +4047,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
              held_frac) = tuple(b + step * (t - b)
                                 for b, t in zip(base, target))
         struct = cfg.return_structure_frac_of_payload + held_frac
+        ep_share = new_share
         if settled:
             break
         if relax and not damped:
@@ -3988,11 +4120,18 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
 
     d0 = cfg.return_vehicle_dry_kg
     m_dry = d0 + f_eff * m_pay
+    # calc 1.47.0: the part of the settled electric stage that flies home.
+    # Outside `m_dry`, which reports the return vehicle and its structure,
+    # and inside everything that rides the return burn: the shield, the
+    # post-burn mass and so the return fuel.  It is hardware, so the stage
+    # is delivered whole in `hw` below and counted once.
+    carried = carried_kg(ep["mass"])
     # The heat shield is sized on the stack it arrives behind, so it is
     # re-settled here on the payload the mission actually flies, exactly as
     # the plant and the seal are.  Zero on a propulsive return.
-    m_tps = C["tps_frac"] * (m_pay + m_dry)
-    m_after = R["k_ret"] * (1.0 + C["tps_frac"]) * (m_pay * (1.0 + f_eff) + d0)
+    m_tps = C["tps_frac"] * (m_pay + m_dry + carried)
+    m_after = R["k_ret"] * (1.0 + C["tps_frac"]) * (
+        m_pay * (1.0 + f_eff) + d0 + carried)
     m_rprop = m_after * (R["R_ret"] - 1.0)
     m_tank_ret = R["t"] * m_rprop
     if isru:
@@ -4055,14 +4194,14 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         # with no `settle_repairs` column predates the repair, and its run
         # refused here.
         if C.get("repair") and depth < 3:
-            refit = _cascade(C, R, hw, f_eff)
+            refit = _cascade(C, R, hw - carried, f_eff, d0 + carried)
             ceiling = refit["m_pay"] if refit else 0.0
             if 0.0 < ceiling < m_pay:
                 # What the page needs to show the repair rather than assert
                 # it: the attempt that overshot, and the solve at its hardware.
                 over = {"m_pay": m_pay, "hw": hw, "f_eff": f_eff,
                         "m_launch": m_launch, "refit": refit,
-                        "budget": R["budget"]}
+                        "budget": R["budget"], "carried": carried}
                 return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
                                       damped0 + damped)
         return refuse("the launch stack exceeds the vehicle's capacity to LEO")
@@ -4097,6 +4236,8 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         ret_vol = sum(kg / C["phase_density"].get(name, C["rho"])
                       for name, kg in load["mix"].items()) / 1000.0
     return {"R": R, "passes": passes, "cascade": cas, "ep": ep, "m_tps": m_tps,
+            # calc 1.47.0: the stage's mass that flies home, and its share.
+            "carried_ep": carried, "ep_share": ep_share,
             # The hardware the closed form was SOLVED at, which is the previous
             # pass's, against the hardware the stack actually flies.  The
             # difference is the whole of the launch-mass margin -- the loop does
@@ -4690,9 +4831,6 @@ def concentration_sweep(C, B, DV):
                     "capped it at 5%% of the body: re-run with\n"
                     "  --max-mining-fraction 0.05 to derive it as that run "
                     "did." % (hauled, row_pay))
-        if C.get("known_gap"):
-            hint += ("\n  KNOWN GAP (see `known_gap`): "
-                     + "; ".join(C["known_gap"]) + ".")
         sys.exit("no mission closes on this body at any concentration ratio.\n"
                  "  The cascade refused because %s.%s" % (why, hint))
     best_r = min(live, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
@@ -4854,6 +4992,8 @@ def comparable(C, B, DV, M, P, ladder):
         "containment_frac": M["c_frac"], "m_containment_kg": M["m_containment"],
         "m_dry_return_kg": M["m_dry"], "m_return_prop_kg": M["m_rprop"],
         "tps_mass_kg": M["m_tps"],
+        # calc 1.47.0; absent before it, and reported skipped then.
+        "tps_frac": C["tps_frac"], "ep_return_unit_kg": M["carried_ep"],
         "m_tank_return_kg": M["m_tank_ret"], "m_at_asteroid_kg": M["m_at"],
         "m_outbound_prop_kg": M["m_oprop"], "m_tank_outbound_kg": M["m_tank_out"],
         "m_launch_kg": M["m_launch"], "power_system_kg": M["plant"],
@@ -5059,7 +5199,6 @@ def build(archived, label, body=None, run_beneficiated=None):
     # is comparable with -- the cap limits what may be DUG, and the payload is
     # what comes home.  See `mining_cap_note`.
     C["archived_payload"] = float(archived.get("max_payload_kg") or 0.0)
-    C["known_gap"] = known_gap(archived)
     C["archived_feed"] = float(archived.get("feed_processed_kg") or 0.0)
     C["phased"] = run_phases(archived, body)
     C["phases_col"] = phases_column(body)
@@ -5089,6 +5228,19 @@ def build(archived, label, body=None, run_beneficiated=None):
     C["gr"] = {f: (run_calc_at_least(archived, (1, 45, 0))
                    and bool(getattr(C["cfg"], f, False)))
                for f in GR_FLAGS}
+    # calc 1.47.0, rc-246 and rc-134.  Each adds a column, so the row says
+    # whether its run had the term: `ep_return_unit_kg` and `tps_frac`.  An
+    # older row's run flew the one-way stage (or `carry_ep_home`'s, which
+    # dates from calc 1.39.0 and is off by default) and the flat shield,
+    # whatever this process's config says.  The compared columns
+    # `ep_return_unit_kg` and `tps_frac` hold the config to a newer row.
+    C["ep_units"] = (archived is not None and "ep_return_unit_kg" in archived
+                     and bool(getattr(C["cfg"], "separate_ep_units", False)))
+    C["carry_ep_home"] = (run_calc_at_least(archived, (1, 39, 0))
+                          and bool(getattr(C["cfg"], "carry_ep_home", False)))
+    C["tps_scaled"] = (archived is not None and "tps_frac" in archived
+                       and bool(getattr(C["cfg"], "scale_tps_with_entry_speed",
+                                        False)))
     isru_processing_terms(C, archived)
     if C["refinery"]:
         tables["minerals"] = gross_minerals(tables["minerals"])
@@ -5127,7 +5279,13 @@ def build(archived, label, body=None, run_beneficiated=None):
                                   tables["minerals"]["price_usd_per_kg"]))
     C["rare_metals"] = set(_m.RARE_METAL_ELEMENTS)
     C["kappa"] = float(body.get("comp_pgm_enrichment") or 1.0)
-    C["bulk"] = sum(f * p for _n, f, p in phases)
+    # ⚠️  A RUNNING `+=`, NOT `sum()`: spacevalue's
+    # `asteroid_bulk_value_usd_per_kg` accumulates term by term, and `sum()`
+    # over floats is compensated since CPython 3.12, which put this one ULP
+    # off the row on 2018 DT (calc 1.49.10).
+    C["bulk"] = 0.0
+    for _n, f, p in phases:
+        C["bulk"] += f * p
     # ⚠️  THE RESIDUAL'S MARKET FOLLOWS THE ROW'S RELEASE.  Before calc
     # 1.21.1 a phase with no Stage 2 row of its own (the composition residual,
     # `other (bulk silicate)`) sold into no ceiling at all; 1.21.1 gave it the
@@ -5164,6 +5322,10 @@ def build(archived, label, body=None, run_beneficiated=None):
     B = derive_body(C)
     DV = derive_dv(C)
     DV.update(derive_periods(C))
+    # calc 1.47.0: the shield scales with the speed of the entry flown, so
+    # it is known only once the apsis is.  See `tps_for_entry`.
+    C["tps"] = tps_for_entry(C, DV)
+    C["tps_frac"] = C["tps"]["frac"]
     sweep = concentration_sweep(C, B, DV)
     _kind, ratio, won = sweep["winner"]
     M, ladder = won["M"], won["ladder"]
@@ -6735,7 +6897,6 @@ def main():
               % (str(out["C"]["pro"].raw("name")),
                  out["C"]["prop_usd_per_kg"], out["C"]["prop_moved"]))
     c = out["check"]
-    print_known_gap(winner)
     print("  derived   %d quantities: %d bit-exact, %d within %g, %d DIFFER"
           % (c["n"], c["exact"], c["close"], c["tol"], len(c["bad"])))
     print("  worst     %.3e relative  (%s)" % (c["worst"], c["worst_name"]))

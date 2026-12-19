@@ -1582,6 +1582,13 @@ def s_cascade(out):
         ("return vehicle dry", fmt(M["m_dry"], 1, "kg")),
         ("volatile containment", fmt(M["m_containment"], 1, "kg")),
         ("heat shield", fmt(M["m_tps"], 1, "kg")),
+    ]
+    if M.get("carried_ep", 0.0) > 0:
+        # calc 1.47.0: the electric stage that burns on the way home flies
+        # home inside the returning stack (`ep_return_unit_kg`).
+        masses.append(("electric stage flown home",
+                       fmt(M["carried_ep"], 1, "kg")))
+    masses += [
         ("return propellant%s" % (" (made on site)" if a["isru"] else ""),
          fmt(M["m_rprop"], 1, "kg")),
         ("return tankage", fmt(M["m_tank_ret"], 1, "kg")),
@@ -1640,9 +1647,11 @@ def s_cascade(out):
             prec(cas["denom"], 15))),
         ("m_hw", "= %s kg" % prec(M["hw_solved"], 15),
          "the hardware the solve was run AT, i.e. the previous pass's"),
+    ] + (home_rows(C, M) if M["passes"][-1].get("carried_in", 0.0) > 0 else [
         ("bracket", "= budget - m_hw - coef * d_0 = %s - %s - %s"
          % (prec(R["budget"], 12), prec(M["hw_solved"], 12),
             prec(cas["coef"] * cas["d0"], 12))),
+    ]) + [
         ("", "= %s kg" % prec(cas["bracket"], 15)),
         ("m_pay", "= bracket / denom = %s / %s"
          % (prec(cas["bracket"], 15), prec(cas["denom"], 15))),
@@ -1677,18 +1686,20 @@ def s_cascade(out):
                      + rep["fuel_feed"], 12), prec(rep["budget"], 12)),
              "the ore feed and the fuel feed of the first solve, at a "
              "payload of %s kg" % prec(rep["m_pay"], 12)),
-            ("k", "= fuel feed / (m_pay (1 + f) + d_0) = %s / (%s * %s + %s) "
+            ("k", "= fuel feed / (m_pay (1 + f) + d) = %s / (%s * %s + %s) "
                   "= %s"
              % (prec(rep["fuel_feed"], 12), prec(rep["m_pay"], 12),
                 prec(1.0 + rep["f_str"], 12),
-                prec(C["cfg"].return_vehicle_dry_kg, 8),
+                prec(rep.get("dry", C["cfg"].return_vehicle_dry_kg), 12),
                 prec(rep["per_load"], 12)),
              "fuel feed per kilogram of returning stack, which is linear "
              "in the payload"),
-            ("m_cap", "= (budget - k d_0) / (r + k (1 + f))"),
+            ("m_cap", "= (budget - k d) / (r + k (1 + f))",
+             "d the return dry mass, d_0 plus any electric stage that "
+             "flies home"),
             ("", "= (%s - %s * %s) / (%s + %s * %s)"
              % (prec(rep["budget"], 12), prec(rep["per_load"], 12),
-                prec(C["cfg"].return_vehicle_dry_kg, 8),
+                prec(rep.get("dry", C["cfg"].return_vehicle_dry_kg), 12),
                 prec(rep["feed_per_payload"], 12), prec(rep["per_load"], 12),
                 prec(1.0 + rep["f_str"], 12))),
             ("", "= %s kg" % prec(rep["ceiling"], 15),
@@ -1731,11 +1742,20 @@ def s_cascade(out):
              % prec(rep["m_pay"], 12)),
             ("m_hw,1", "= %s kg" % prec(rep["hw"], 15),
              "the hardware that stack settled on"),
+        ] + ([
+            ("m_EP,home,1", "= %s kg" % prec(rep["carried"], 15),
+             "the electric stage that flew home then: out of the hardware "
+             "left at the body, into the dry mass that flies home"),
+            ("m_cap", "= (budget - (m_hw,1 - m_EP,home,1) - coef_1 "
+                      "(d_0 + m_EP,home,1)) / (coef_1 (1 + f_1) - 1)",
+             "the same closed form, at that hardware"),
+        ] if rep.get("carried", 0.0) > 0 else [
             ("m_cap", "= (budget - m_hw,1 - coef_1 d_0) / (coef_1 (1 + f_1) - 1)",
              "the same closed form, at that hardware"),
+        ]) + [
             ("", "= (%s - %s - %s * %s) / (%s * %s - 1)"
-             % (prec(rep["budget"], 12), prec(rep["hw"], 12),
-                prec(fit["coef"], 12), prec(fit["d0"], 8),
+             % (prec(rep["budget"], 12), prec(fit["hardware_kg"], 12),
+                prec(fit["coef"], 12), prec(fit["d0"], 12),
                 prec(fit["coef"], 12), prec(1.0 + rep["f_eff"], 12))),
             ("", "= %s kg" % prec(fit["m_pay"], 15),
              "the ceiling the mission is priced again under"),
@@ -1792,8 +1812,12 @@ def s_cascade(out):
         ("m_dry", "= d_0 + f m_pay = %s + %s * %s = %s kg"
          % (prec(C["cfg"].return_vehicle_dry_kg, 6), prec(M["f_eff"], 12),
             prec(M["m_pay"], 12), prec(M["m_dry"], 12))),
-        ("m_after", "= k_ret (1 + f_TPS) (m_pay (1 + f) + d_0) = %s kg"
-         % prec(M["m_after"], 12), "the returning stack, post-burn"),
+        ("m_after", "= k_ret (1 + f_TPS) (m_pay (1 + f) + d_0%s) = %s kg"
+         % (" + m_EP,home" if M.get("carried_ep", 0.0) > 0 else "",
+            prec(M["m_after"], 12)),
+         "the returning stack, post-burn"
+         + (", the electric stage that flies home included"
+            if M.get("carried_ep", 0.0) > 0 else "")),
         ("m_rprop", "= m_after (R_ret - 1) = %s * %s = %s kg"
          % (prec(M["m_after"], 12), prec(R["R_ret"] - 1.0, 12),
             prec(M["m_rprop"], 12))),
@@ -1953,6 +1977,10 @@ def s_cascade(out):
         # would produce a stage the run did not fly and a mass ledger that
         # does not add up.
         seconds = C["cfg"].ep_target_thrust_yr * 365.25 * 24.0 * 3600.0
+        # calc 1.47.0: where two units flew, this is the one stage they were
+        # weighed against, and the units follow it.
+        pair = ep.get("flew") == "pair"
+        sh = ep["units"]["shared"] if pair else ep
         html_out.append(deriv([
             ("t_burn", "= %s yr * 365.25 * 24 * 3600 = %s s"
              % (prec(C["cfg"].ep_target_thrust_yr, 4), prec(seconds, 12))),
@@ -1963,21 +1991,23 @@ def s_cascade(out):
             ("", "= %s * %s / (2 * %s * %s)"
              % (prec(cas["m_prop"], 12), prec(C["ve"] ** 2, 12),
                 prec(C["thruster_eff"], 4), prec(seconds, 12))),
-            ("", "= %s W" % prec(ep["power"], 12)),
-            ("T", "= m_prop v_e / t_burn = %s N" % prec(ep["thrust"], 12)),
+            ("", "= %s W" % prec(sh["power"], 12)),
+            ("T", "= m_prop v_e / t_burn = %s N" % prec(sh["thrust"], 12)),
             ("array", "= P / w_bare = %s / %s = %s kg"
-             % (prec(ep["power"], 12), prec(C["w_bare"], 12),
-                prec(ep["array"], 12)),
+             % (prec(sh["power"], 12), prec(C["w_bare"], 12),
+                prec(sh["array"], 12)),
              "the bare 1/r^2 figure: an EP array never stands in a shadow"),
             ("PPU", "= (P / 1000) sigma_PPU = %s * %s = %s kg"
-             % (prec(ep["power"] / 1000.0, 12), prec(C["ppu_kg_per_kw"], 6),
-                prec(ep["ppu"], 12))),
+             % (prec(sh["power"] / 1000.0, 12), prec(C["ppu_kg_per_kw"], 6),
+                prec(sh["ppu"], 12))),
             ("thruster", "= T sigma_thr = %s * %s = %s kg"
-             % (prec(ep["thrust"], 12), prec(C["thruster_kg_per_n"], 6),
-                prec(ep["thruster"], 12)),
+             % (prec(sh["thrust"], 12), prec(C["thruster_kg_per_n"], 6),
+                prec(sh["thruster"], 12)),
              "on THRUST, which owes nothing to efficiency"),
-            ("m_EP", "= %s kg" % prec(ep["mass"], 12)),
+            ("m_EP,shared" if pair else "m_EP",
+             "= %s kg" % prec(sh["mass"], 12)),
         ]))
+        html_out.append(ep_units_block(C, M))
     elif a["penalised"]:
         # ⚠️  NOT "chemical".  The propellant is electric and the legs are
         # penalised for it; what is switched off is the sizing of a stage to
@@ -2033,6 +2063,7 @@ def s_cascade(out):
             "the return burn, even though it ablates on entry. It is sized on "
             "the payload AND the dry return vehicle, because that is what it "
             "arrives behind." % fmt(M["m_tps"], 1)))
+        html_out.append(tps_block(C))
     if a["boiloff"]:
         html_out.append(note(
             "warn",
@@ -2075,6 +2106,109 @@ def s_cascade(out):
                 % (prec(M["m_pay"] / M["ret_vol"] / 1000.0, 12),
                    prec(C["rho"], 6))))
     return "".join(html_out)
+
+
+def home_rows(C, M):
+    """The closed form's numerator when an electric stage flies home (calc
+    1.47.0): it is solved in the return dry mass, out of the hardware the
+    outbound leg leaves at the body, so it is counted once."""
+    last, cas, R = M["passes"][-1], M["cascade"], M["R"]
+    return [
+        ("m_EP,home", "= m_EP * s_home = %s * %s = %s kg"
+         % (prec(last["ep_in"], 12), prec(last["share_in"]
+                                         if C.get("ep_units") else 1.0, 12),
+            prec(last["carried_in"], 12)),
+         "the part of that pass's electric stage that flies home"),
+        ("bracket", "= budget - (m_hw - m_EP,home) - coef (d_0 + m_EP,home)"),
+        ("", "= %s - %s - %s * %s"
+         % (prec(R["budget"], 12), prec(cas["hardware_kg"], 12),
+            prec(cas["coef"], 12), prec(cas["d0"], 12))),
+    ]
+
+
+def tps_block(C):
+    """calc 1.47.0 `scale_tps_with_entry_speed` (General_Research rc-134):
+    an Earth entry's shield, scaled by its own entry speed.  Empty for a
+    flat shield."""
+    T = C.get("tps") or {}
+    if not T.get("scaled"):
+        return ""
+    return (para(
+        "The shield fraction is this entry's own. The configured %s per kg "
+        "is quoted at a %s km/s entry, and the shield's mass goes with the "
+        "speed at the entry interface to the power %s, from two ablator "
+        "thicknesses at two speeds (General_Research rc-134)."
+        % (prec(T["flat"], 6), fmt(T["ref"], 1), prec(T["exponent"], 6)))
+        + deriv([
+            ("v_esc^2", "= 2 mu_E / r_EI = 2 * %s / %s = %s km2/s2"
+             % (prec(T["mu"], 12), prec(T["r_ei"], 12),
+                prec(T["v_esc_sq"], 12))),
+            ("v_EI", "= sqrt(v_esc^2 + v_inf^2) = sqrt(%s + %s^2) = %s km/s"
+             % (prec(T["v_esc_sq"], 12), prec(T["v_inf"], 12),
+                prec(T["v_e"], 12))),
+            ("f_TPS", "= f_ref (v_EI / v_ref)^n = %s * (%s / %s)^%s = %s"
+             % (prec(T["flat"], 6), prec(T["v_e"], 12), prec(T["ref"], 6),
+                prec(T["exponent"], 6), prec(C["tps_frac"], 12))),
+        ]))
+
+
+def ep_units_block(C, M):
+    """calc 1.47.0 `separate_ep_units` (General_Research rc-246): one stage
+    flown home, or one unit per leg, and what flies home.  Empty for a
+    one-way stage."""
+    ep = M["ep"]
+    if M.get("carried_ep", 0.0) <= 0 and ep.get("units") is None:
+        return ""
+    units = ep.get("units")
+    rows = []
+    if units is None:
+        return para(
+            "The stage burns on the way home, so %s kg of it flies home in "
+            "the returning stack: all of it, since one leg carries all the "
+            "fuel and there is nothing to split." % prec(M["carried_ep"], 12))
+    out, ret, sh = units["out"], units["ret"], units["shared"]
+    rows += [
+        ("w_ret", "= 1 + f_TPS + (t + %s) k_ret (1 + f_TPS) (R_ret - 1) = %s"
+         % ("0" if C["isru"] else "1", prec(units["w_ret"], 12)),
+         "kilograms at launch per kilogram flown home"),
+        ("t_out", "= t_burn sqrt(m_out) / (sqrt(m_out) + sqrt(w_ret m_ret))"),
+        ("", "= %s * %s / (%s + %s) = %s yr"
+         % (prec(C["cfg"].ep_target_thrust_yr, 4), prec(units["a_out"], 12),
+            prec(units["a_out"], 12), prec(units["a_ret"], 12),
+            prec(units["t_out"], 12))),
+        ("t_ret", "= t_burn - t_out = %s yr" % prec(units["t_ret"], 12)),
+    ]
+    for name, u in (("outbound", out), ("return", ret)):
+        rows += [
+            ("m_EP,%s" % name[:3], "on %s kg in %s yr: %s W, %s N, %s kg"
+             % (prec(u["m"], 12), prec(u["t_yr"], 12), prec(u["power"], 12),
+                prec(u["thrust"], 12), prec(u["mass"], 12)),
+             "the %s unit" % name),
+        ]
+    rows += [
+        ("L_shared", "= w_ret m_EP,shared = %s * %s = %s kg"
+         % (prec(units["w_ret"], 12), prec(sh["mass"], 12),
+            prec(units["shared_cost"], 12))),
+        ("L_pair", "= m_EP,out + w_ret m_EP,ret = %s + %s * %s = %s kg"
+         % (prec(out["mass"], 12), prec(units["w_ret"], 12),
+            prec(ret["mass"], 12), prec(units["pair_cost"], 12))),
+        ("m_EP,home", "= %s kg" % prec(M["carried_ep"], 12),
+         "what flies home in the returning stack"),
+    ]
+    pair = ep.get("flew") == "pair"
+    return (para(
+        "A stage that burns on the way home has to fly home "
+        "(General_Research rc-246). "
+        "The model prices two ways of doing that and flies the one lighter "
+        "at launch: the stage above flown home whole, or an outbound unit "
+        "left at the body with the rig and a smaller return unit that flies "
+        "home, the two splitting the thrust time to minimise their launch "
+        "mass. A kilogram flown home costs w_ret at launch, one left at the "
+        "body costs one. Here %s."
+        % ("the two units are lighter, so they fly, and the stage above is "
+           "their sum" if pair else
+           "the one stage is lighter, so it flies, and all of it comes home"))
+        + deriv(rows))
 
 
 def solar_plant_terms(C, name="w_plant"):
@@ -2269,8 +2403,13 @@ def s_power(out):
     # and liberation per kilogram of water baked out of the rock; the three go
     # over the dig time to give watts.  All three are Module 3 rows that the
     # page consumed silently.
+    parts = C.get("dig_parts") or []
     pairs = [
-        ("excavation energy", fmt(C["dig_wh"], 1, "Wh/kg dug")),
+        ("excavation energy",
+         fmt(C["dig_wh"], 1, "Wh/kg dug")
+         + ("" if len(parts) < 2 else " (%s)" % " + ".join(
+             "%s %s" % (fmt(v, 1), esc(n.split(" ")[0].lower()))
+             for n, v in parts))),
         ("beneficiation energy", fmt(C["benef_wh"], 1, "Wh/kg of product")),
         ("water liberation energy", fmt(C["water_wh"], 1, "Wh/kg of water")),
         ("water liberated", fmt(M["liberated"], 1, "kg")),

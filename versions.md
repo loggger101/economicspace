@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.99.10](#master-v19910)
 - [master v1.99.9 / calc v1.49.10](#master-v1999--calc-v14910)
 - [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499)
 - [master v1.99.7](#master-v1997)
@@ -165,7 +166,7 @@ one that does not say is not to be used.
 | 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.31.1** | v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
 | 4 | `modules/calc.py` | **1.49.10** | v1.49.10, an opt-in cache of the parsed catalog, and no number moves; see [master v1.99.9 / calc v1.49.10](#master-v1999--calc-v14910). v1.49.9, Stage 4's CSV is written by es_core, byte-identical, and no number moves; see [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499). v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.99.9** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| - | `master.py` | **1.99.10** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -278,6 +279,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.99.10](#master-v19910) | 2026-12-19 | **The worked calculation derives calc 1.47.0's electric units and entry-speed shield**: the default cislunar winner 96 of 96 bit-exact, where 37 quantities DIFFERed; two-unit, scaled-shield, ISRU and pre-1.47.0 rows reproduce; `known_gap` retired; no stamp moves |
 | [master v1.99.9 / calc v1.49.10](#master-v1999--calc-v14910) | 2026-12-19 | **The parsed catalog, cached between runs (opt-in)**: `ECONOMICSPACE_CATALOG_CACHE`; a hit loads in about 8 s against about 41 s to parse, the frame identical to the bit under both pandas versions; no number moves |
 | [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499) | 2026-12-19 | **Stage 4's CSV written by es_core, byte for byte**: about 85 s to about 6.5 s a cell, in the parent after the pool; the writer pandas-identical on four whole cells, both pandas versions; no number moves |
 | [master v1.99.7](#master-v1997) | 2026-12-19 | **the cislunar 2x2 re-measured at calc 1.49.8**: 531 / 586 / 1,945 / 2,221 s, 7.0-15.8x less than at calc 1.48.0 with no arithmetic moved; `MEASURED_CELL_SECONDS`, the banners and the launcher menus follow; about three minutes of every cell is now serial in the parent; no stamp moves |
@@ -397,6 +399,67 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.99.10
+
+**The worked calculation derives calc 1.47.0's electric units and
+entry-speed heat shield.** Since master v1.85.0
+`campaign/worked_calculation.py` had reproduced no electric row and no
+scaled-shield row written by calc 1.47.0 or later, and every cislunar row is
+electric; `known_gap` said so on every report. Both terms are now written out
+in the derivation, term for term in the model's association, and rendered in
+the verification sheet and the document. No model code moves and no stamp
+moves.
+
+- **`separate_ep_units` (General_Research rc-246).** Every pass sizes the
+  shared stage and two units on the cascade's two legs, the units splitting
+  the thrust time as t ~ sqrt(w m) with w_ret = 1 + tps + (t + [no ISRU])
+  k_ret (1 + tps) (R_ret - 1), and flies whichever costs less launch mass.
+  The share that flies home (all of the shared stage, the return unit of two)
+  enters the next pass's solve inside the return dry mass and out of the
+  hardware, and the settled shield, post-burn mass and both repairs'
+  re-solves. Settled off the row by `ep_return_unit_kg`, which is now
+  compared; `carry_ep_home` (calc 1.39.0, off by default) is the same term
+  with all of the stage home.
+- **`scale_tps_with_entry_speed` (rc-134).** The shield fraction is the
+  configured one times (v_EI / v_ref) ^ n, v_EI = sqrt(2 mu / r_EI + v_inf^2)
+  at the 125 km interface for the apsis flown; a Mars entry stays flat.
+  Settled off the row by `tps_frac`, which is now compared.
+- **Three associations moved to the model's.** Each was a last-bit
+  disagreement the gap hid: the shared stage's power is m ve ve, as calc's
+  `ep_power_required_w` writes it, not m ve^2; the bulk value is a running
+  `+=`, as spacevalue's `asteroid_bulk_value_usd_per_kg` keeps it, not a
+  compensated `sum()`; and the closed form's denominator and numerator are
+  k s R (1 + f) and k s d R, as calc's `max_return_payload_kg` orders them.
+  The first two left the default row one ULP off on 24 columns; the third
+  moved every repaired row with a shield.
+- `known_gap` is gone. The document shows both dig-energy rows (two since
+  spacecost 0.19.0; the audit refused every current row on them), and the
+  sheet prints a launch margin too small for its identity to resolve as the
+  subtraction itself. `CLOSE_TOL` and the sheet's tolerance are unchanged.
+
+Measured 2026-12-19 on this host, one derivation per row, from the archives
+under `campaign/cells/`; "a + b" is bit-exact plus within 1e-12, and no row
+has a DIFFER:
+
+| row | result |
+|---|---|
+| cislunar beneficiated, search on, calc 1.49.10: 2018 DT, the default winner (shared stage, flown home) | 96 of 96 bit-exact, against 56 + 1 and 37 DIFFER before; `--verify --audit` and the sheet's `--check` both OK |
+| cislunar raw, search on, calc 1.49.10: 2018 DT (raw, electric) | 94 + 2 |
+| earth_surface raw, search off, calc 1.49.10: 2018 DT (aerocapture, shield 0.1562, shared stage, one repair) | 94 + 2 |
+| the same cell: 2020 WU5 (two units, shield 0.3590, one repair) | 93 + 3 |
+| the same cell: 466508 (two units, shield 0.3744, six passes) | 93 + 3 |
+| the same cell: 2003 RS1 (ISRU on an aerocaptured return, shield 0.1953, one repair) | 96 of 96 bit-exact |
+| the same cell: 2014 YN, its winner (propulsive, shared stage, one repair) | 92 + 4 |
+| geo beneficiated, search on, calc 1.48.0: 2021 CX5, its winner, and 2002 AT4 (ISRU, three repairs) | 95 + 1 each |
+| cislunar beneficiated, search on, calc 1.46.0 (Rust): 2018 DT, before both terms | 94 of 94 bit-exact, as before |
+
+Every value within 1e-12 is upstream of both terms: the raw hold's value
+(`delivered_value_usd_per_kg`, `gross_value_usd`, `market_clearing_fraction`)
+or the body's (`diameter_km`, `estimated_mass_kg`). Every row's sheet passes
+the `--check` reports and its document the `--audit`; `verify_docs.py` is
+OK. Not run while run12 held the machine: `--sweep` and the sheet's
+`--self-test`, which renders a PDF.
 
 ## master v1.99.9 / calc v1.49.10
 

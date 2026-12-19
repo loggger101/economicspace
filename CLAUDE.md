@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.10`, master `1.99.9` (checked by `verify_docs.py` check 2; the master
+calc `1.49.10`, master `1.99.10` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -371,17 +371,14 @@ mission from the equations and compares 88+ quantities with its row.
 `campaign/verification_sheet.py` renders the same derivation as a
 pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
 
-- **Known gap since master v1.85.0 (calc 1.47.0).** The derivation does not
-  model calc's `separate_ep_units` (General_Research rc-246: an electric stage
-  that burns on the way home flies home, as two units or the one shared
-  stage) or `scale_tps_with_entry_speed` (rc-134). It sizes the one-way stage
-  and the flat shield, so it reproduces no electric or scaled-shield row
-  written by calc 1.47.0 or later, and every cislunar row is electric: such a
-  row DIFFERs from the electric stage on, or is refused as closing at no
-  concentration. `known_gap` in the script says so on every report about such
-  a row. Archived rows from before calc 1.47.0 still reproduce (the default
-  one, 90 of 90 bit-exact at master v1.86.0). Closing it means writing both
-  terms out in the derivation, never relaxing the comparison.
+- **The stage that burns on the way home flies home** (calc 1.47.0,
+  derived since master v1.99.10): the shared stage whole or the return unit
+  of two, solved inside the return dry mass and out of the hardware, and
+  every later solve and repair carries it there. It and the entry-speed
+  shield are settled off the row by their compared columns
+  (`ep_return_unit_kg`, `tps_frac`). Write a power as calc does, `m ve ve`,
+  and a running `+=` where spacevalue keeps one: each was a last bit the gap
+  hid.
 - **The row decides the run, never this process.** Destination, ore state,
   market tier, depletion cap, prices, Stage 2 epoch and Stage 3 tables are read
   off the row or the file it came from (`run_setting`, `dials_in_force`,

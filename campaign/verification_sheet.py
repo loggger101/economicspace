@@ -3153,10 +3153,47 @@ def part_fixed_point(S, out):
                         P(M["f_solved"]
                           - C["cfg"].return_structure_frac_of_payload)),
            M["f_solved"], "-", ["f_str", "c_seal"])
-    if C["tps_frac"] > 0:
+    T = C.get("tps") or {}
+    if T.get("scaled"):
+        # calc 1.47.0 `scale_tps_with_entry_speed` (General_Research
+        # rc-134): an Earth entry's shield goes with its own entry speed.
+        S.prose("<b>The heat shield scales with the entry speed</b> (calc "
+                "1.47.0).  The configured fraction is quoted at a reference "
+                "entry; this return arrives at its own v_inf, and the "
+                "shield's mass goes with the speed at the entry interface "
+                "to a power fixed by two ablator thicknesses at two speeds.")
+        S.put("tps_ref", "tps_ref", "heat shield per kg of returned stack "
+              "at the reference entry", T["flat"], "-",
+              cite_config("heat_shield_frac_of_payload"))
+        S.put("v_ref", "v_ref", "the entry speed that fraction is quoted "
+              "at", T["ref"], "km/s", cite_config("tps_reference_entry_km_s"))
+        S.put("n_tps", "n_TPS", "the power the shield's mass goes as",
+              T["exponent"], "-", cite_config("tps_entry_speed_exponent"))
+        S.put("r_EI", "r_EI", "entry-interface radius",
+              W.R_ENTRY_INTERFACE, "km",
+              cite_here("R_ENTRY_INTERFACE", "6,378.14 km of Earth radius "
+                        "plus the entry interface calc's "
+                        "earth_entry_speed_km_s takes the speed at."))
+        S.step("vesc2_EI", "v_esc,EI^2", "escape speed at the interface, "
+               "squared", "2 mu_E / r_EI",
+               "2 * %s / %s" % (P(W.MU_EARTH), P(W.R_ENTRY_INTERFACE)),
+               T["v_esc_sq"], "km2/s2", ["mu_E", "r_EI"])
+        S.step("v_EI", "v_EI", "speed at the entry interface",
+               "sqrt(v_esc,EI^2 + v_inf^2)",
+               "sqrt(%s + %s ^ 2)" % (P(T["v_esc_sq"]), P(T["v_inf"])),
+               T["v_e"], "km/s", ["vesc2_EI", "v_inf"])
+        S.step("tps_frac", "tps_frac", "heat shield per kg of returned "
+               "stack", "tps_ref (v_EI / v_ref)^n_TPS",
+               "%s * (%s / %s) ^ %s" % (P(T["flat"]), P(T["v_e"]),
+                                        P(T["ref"]), P(T["exponent"])),
+               C["tps_frac"], "-", ["tps_ref", "v_EI", "v_ref", "n_tps"],
+               "this entry's own shield, not the reference one")
+    elif C["tps_frac"] > 0:
         S.put("tps_frac", "tps_frac", "heat shield per kg of returned "
               "stack", C["tps_frac"], "-",
-              cite_config("heat_shield_frac_of_payload"))
+              cite_config("heat_shield_frac_of_payload")
+              + ("  <span class='src'>Flat: a Mars entry is not scaled "
+                 "with its speed.</span>" if C.get("tps_scaled") else ""))
     else:
         S.put("tps_frac", "tps_frac", "heat shield per kg of returned "
               "stack", 0.0, "-",
@@ -3171,6 +3208,11 @@ def part_fixed_point(S, out):
            "the cascade differs from the untps case" if C["tps_frac"] == 0
            else "the shield is hauled out and pushed back with everything "
            "it protects")
+    # calc 1.47.0: hardware that flies home is solved inside the return dry
+    # mass and not in the hardware the outbound leg leaves at the body.
+    hw_tag, hw_sym, d_tag, d_sym = "hw_solved", "m_hw", "d0", "d_0"
+    if home_steps(S, C, M):
+        hw_tag, hw_sym, d_tag, d_sym = "hw_cf", "m_hw,cf", "d_ret", "d_ret"
     S.step("coef", "coef", "the returning stack's multiplier",
            ("k_ret * s_TPS" if C["isru"] else "k_ret * s_TPS * R_ret"),
            ("%s * %s" % (P(R["k_ret"]), P(cas["s_tps"]))
@@ -3186,10 +3228,10 @@ def part_fixed_point(S, out):
            "%s * (1 + %s) - 1" % (P(cas["coef"]), P(cas["struct_frac"])),
            cas["denom"], "-", ["coef", "f_solved"])
     S.step("bracket", "bracket", "the numerator of the closed form",
-           "budget - m_hw - coef * d_0",
+           "budget - %s - coef * %s" % (hw_sym, d_sym),
            "%s - %s - %s * %s" % (P(R["budget"]), P(cas["hardware_kg"]),
                                   P(cas["coef"]), P(cas["d0"])),
-           cas["bracket"], "kg", ["budget", "hw_solved", "coef", "d0"])
+           cas["bracket"], "kg", ["budget", hw_tag, "coef", d_tag])
     rep = M.get("repair")
     if not rep:
         S.step("m_pay_cf", "m_pay,cf", "the closed form's payload",
@@ -3226,22 +3268,32 @@ def part_fixed_point(S, out):
                   "body allows", rep["budget"], "kg",
                   "<b>Derived on this page</b>: the smaller of the "
                   "throughput and the mineable mass of %s." % ref("settled"))
+            # The loop's return dry mass, which carries any electric stage
+            # that flies home (calc 1.47.0); d_0 itself when none does.
+            dry1 = rep.get("dry", C["cfg"].return_vehicle_dry_kg)
+            dkey, dsym = "d0", "d_0"
+            if dry1 != C["cfg"].return_vehicle_dry_kg:
+                dkey, dsym = "d_ret_1", "d_ret,1"
+                S.put("d_ret_1", "d_ret,1", "the first solve's return dry "
+                      "mass", dry1, "kg",
+                      "<b>Derived on this page</b>: d_0 plus the electric "
+                      "stage that flew home in that solve's last pass, as "
+                      "in %s." % ref("fixed_point"))
             S.step("k_rep", "k_feed", "fuel feed per kg of returning stack",
-                   "feed_fuel,1 / (m_pay,1 (1 + f_1) + d_0)",
+                   "feed_fuel,1 / (m_pay,1 (1 + f_1) + %s)" % dsym,
                    "%s / (%s * (1 + %s) + %s)"
                    % (P(rep["fuel_feed"]), P(rep["m_pay"]), P(rep["f_str"]),
-                      P(C["cfg"].return_vehicle_dry_kg)),
+                      P(dry1)),
                    rep["per_load"], "kg/kg",
-                   ["fuel_feed_1", "m_pay_1", "f_1", "d0"])
+                   ["fuel_feed_1", "m_pay_1", "f_1", dkey])
             S.step("m_cap", "m_cap", "the payload that fills the budget",
-                   "(B_feed - k_feed d_0) / (r_1 + k_feed (1 + f_1))",
+                   "(B_feed - k_feed %s) / (r_1 + k_feed (1 + f_1))" % dsym,
                    "(%s - %s * %s) / (%s + %s * (1 + %s))"
-                   % (P(rep["budget"]), P(rep["per_load"]),
-                      P(C["cfg"].return_vehicle_dry_kg),
+                   % (P(rep["budget"]), P(rep["per_load"]), P(dry1),
                       P(rep["feed_per_payload"]), P(rep["per_load"]),
                       P(rep["f_str"])),
                    rep["ceiling"], "kg",
-                   ["budget_feed", "k_rep", "d0", "r_1", "f_1"],
+                   ["budget_feed", "k_rep", dkey, "r_1", "f_1"],
                    "the ceiling the mission is priced again under")
         else:
             # calc v1.38.0 `refit_rtg_ceiling`.
@@ -3294,11 +3346,31 @@ def part_fixed_point(S, out):
           fit["coef"], "-",
           "<b>Derived on this page</b>: the first attempt's "
           "k_ret * s_TPS%s." % ("" if C["isru"] else " * R_ret"))
+    hw1_tag, hw1_sym, d1_tag, d1_sym = "hw_1", "m_hw,1", "d0", "d_0"
+    if rep.get("carried", 0.0) > 0:
+        # calc 1.47.0: the re-solve, like every solve, carries the electric
+        # stage that flies home in the return dry mass.
+        S.put("ep_home_1", "m_EP,home,1", "the electric stage that flew "
+              "home then", rep["carried"], "kg",
+              "<b>Derived on this page</b>: the settled stage times the "
+              "share of it that flies home, as in %s, for that first "
+              "attempt." % ref("settled"))
+        S.step("hw_cf_1", "m_hw,cf,1", "the hardware left at the body then",
+               "m_hw,1 - m_EP,home,1",
+               "%s - %s" % (P(rep["hw"]), P(rep["carried"])),
+               fit["hardware_kg"], "kg", ["hw_1", "ep_home_1"])
+        S.step("d_ret_1", "d_ret,1", "the dry mass that flew home then",
+               "d_0 + m_EP,home,1",
+               "%s + %s" % (P(C["cfg"].return_vehicle_dry_kg),
+                            P(rep["carried"])),
+               fit["d0"], "kg", ["d0", "ep_home_1"])
+        hw1_tag, hw1_sym, d1_tag, d1_sym = ("hw_cf_1", "m_hw,cf,1",
+                                            "d_ret_1", "d_ret,1")
     S.step("bracket_cap", "bracket_cap", "the numerator at that hardware",
-           "budget - m_hw,1 - coef_1 * d_0",
-           "%s - %s - %s * %s" % (P(rep["budget"]), P(rep["hw"]),
+           "budget - %s - coef_1 * %s" % (hw1_sym, d1_sym),
+           "%s - %s - %s * %s" % (P(rep["budget"]), P(fit["hardware_kg"]),
                                   P(fit["coef"]), P(fit["d0"])),
-           fit["bracket"], "kg", ["budget", "hw_1", "coef_1", "d0"])
+           fit["bracket"], "kg", ["budget", hw1_tag, "coef_1", d1_tag])
     S.step("denom_cap", "denom_cap", "the denominator at that hardware",
            "coef_1 (1 + f_1) - 1",
            "%s * (1 + %s) - 1" % (P(fit["coef"]), P(rep["f_eff"])),
@@ -3313,6 +3385,184 @@ def part_fixed_point(S, out):
            "min(%s, %s)" % (P(cas["m_pay"]), P(fit["m_pay"])),
            min(cas["m_pay"], fit["m_pay"]), "kg", ["m_pay_cf", "m_cap"],
            "%s holds it to the physical ceilings" % ref("settled"))
+
+
+def home_steps(S, C, M):
+    """calc 1.47.0: the electric stage the last solve flew home, and the
+    hardware and return dry mass the closed form ran at because of it.
+
+    Hardware that flies home is solved inside the return dry mass, not in
+    the hardware the outbound leg leaves at the body, so the solve takes the
+    stage's home share off the one and adds it to the other.  Nothing is
+    drawn when nothing flew home, and then the two are m_hw and d_0 to the
+    bit.  Returns whether it drew them.
+    """
+    last = M["passes"][-1]
+    carried = last.get("carried_in", 0.0)
+    if carried <= 0:
+        return False
+    cas = M["cascade"]
+    share = last["share_in"] if C.get("ep_units") else 1.0
+    S.put("s_home_in", "s_home,in", "the share of that stage that flies "
+          "home", share, "-",
+          ("<b>Derived on this page</b>: the share the previous pass's "
+           "sizing set, by the rule worked out in %s (the one shared stage "
+           "flies home whole; of two units, the return unit does)."
+           % ref("settled")) if C.get("ep_units") else
+          "<b>Derived on this page</b>: all of it, under "
+          "<i>carry_ep_home</i>.")
+    S.step("ep_home_in", "m_EP,home,in", "the electric stage that flies "
+           "home, at that state", "m_EP,in * s_home,in",
+           "%s * %s" % (P(last["ep_in"]), P(share)), carried, "kg",
+           ["hw_solved", "s_home_in"],
+           "m_EP,in is the EP stage in the hardware above")
+    S.step("hw_cf", "m_hw,cf", "the hardware the outbound leg leaves at the "
+           "body", "m_hw,solved - m_EP,home,in",
+           "%s - %s" % (P(M["hw_solved"]), P(carried)), cas["hardware_kg"],
+           "kg", ["hw_solved", "ep_home_in"],
+           "the part that flies home is solved in the return dry mass "
+           "instead, so it is counted once")
+    S.step("d_ret", "d_ret", "the dry mass that flies home besides the "
+           "cargo", "d_0 + m_EP,home,in",
+           "%s + %s" % (P(C["cfg"].return_vehicle_dry_kg), P(carried)),
+           cas["d0"], "kg", ["d0", "ep_home_in"])
+    return True
+
+
+def ep_unit_steps(S, C, M, units):
+    """calc 1.47.0 `separate_ep_units` (General_Research rc-246): the two
+    units one per leg, and the launch mass each architecture costs.
+
+    The OUTBOUND unit burns the outbound fuel and stays at the body; the
+    RETURN unit burns the return fuel and flies home.  They split the stage's
+    thrust time as t ~ sqrt(w m), w the launch mass a kilogram of that unit
+    costs, which minimises their summed launch mass.  The one shared stage
+    burns both legs and so flies home whole.  The cheaper in launch mass
+    flies.
+    """
+    ep = M["ep"]
+    R_ = M["R"]
+    pair = ep.get("flew") == "pair"
+    S.prose("<b>One stage, or one unit per leg</b> (calc 1.47.0).  A stage "
+            "that burns on the way home has to fly home.  So the model "
+            "prices two architectures and flies the one lighter at launch: "
+            "the stage above, flown home whole, or an outbound unit left "
+            "at the body with the rig and a smaller return unit that flies "
+            "home.  A kilogram flown home costs w_ret kilograms at launch, "
+            "a kilogram left at the body costs one.")
+    S.step("w_ret", "w_ret", "launch mass per kg flown home",
+           "1 + tps_frac + (t + %s) k_ret (1 + tps_frac) (R_ret - 1)"
+           % ("0" if C["isru"] else "1"),
+           "1 + %s + (%s + %s) * %s * (1 + %s) * (%s - 1)"
+           % (P(C["tps_frac"]), P(R_["t"]), "0" if C["isru"] else "1",
+              P(R_["k_ret"]), P(C["tps_frac"]), P(R_["R_ret"])),
+           units["w_ret"], "kg/kg", ["tps_frac", "tank_frac", "k_ret",
+                                     "R_ret"],
+           "its shield, its share of the return burn and of the tank that "
+           "holds it")
+    S.step("a_out", "a_out", "the outbound unit's weight in the split",
+           "sqrt(m_oprop,cf)", "sqrt(%s)" % P(units["out"]["m"]),
+           units["a_out"], "kg^0.5", ["oprop_cf"])
+    S.step("a_ret", "a_ret", "the return unit's weight in the split",
+           "sqrt(w_ret m_rprop,cf)",
+           "sqrt(%s * %s)" % (P(units["w_ret"]), P(units["ret"]["m"])),
+           units["a_ret"], "kg^0.5", ["w_ret", "rprop_cf"])
+    S.step("t_out", "t_out", "the outbound unit's thrust time",
+           "t_burn a_out / (a_out + a_ret)",
+           "%s * %s / (%s + %s)" % (P(C["cfg"].ep_target_thrust_yr),
+                                    P(units["a_out"]), P(units["a_out"]),
+                                    P(units["a_ret"])),
+           units["t_out"], "yr", ["t_burn_yr", "a_out", "a_ret"])
+    S.step("t_ret", "t_ret", "the return unit's thrust time",
+           "t_burn - t_out", "%s - %s" % (P(C["cfg"].ep_target_thrust_yr),
+                                          P(units["t_out"])),
+           units["t_ret"], "yr", ["t_burn_yr", "t_out"],
+           "the longer burn, so the smaller unit, goes home")
+    for leg, fuel, what in (("out", "oprop_cf", "outbound"),
+                            ("ret", "rprop_cf", "return")):
+        u = units[leg]
+        ts = u["t_yr"] * 365.25 * 24.0 * 3600.0
+        S.step("t_%s_s" % leg, "t_%s (s)" % leg, "the %s unit's thrust "
+               "time, in seconds" % what, "t_%s * 365.25 * 24 * 3600" % leg,
+               "%s * 365.25 * 24 * 3600" % P(u["t_yr"]), ts, "s",
+               ["t_" + leg])
+        S.step("P_%s" % leg, "P_%s" % leg, "the %s unit's power" % what,
+               "m v_e v_e / (2 eta t_%s)" % leg,
+               "%s * %s * %s / (2 * %s * %s)"
+               % (P(u["m"]), P(C["ve"]), P(C["ve"]), P(C["thruster_eff"]),
+                  P(ts)),
+               u["power"], "W", [fuel, "ve", "eta_thr", "t_%s_s" % leg])
+        S.step("T_%s" % leg, "T_%s" % leg, "the %s unit's thrust" % what,
+               "m v_e / t_%s" % leg,
+               "%s * %s / %s" % (P(u["m"]), P(C["ve"]), P(ts)),
+               u["thrust"], "N", [fuel, "ve", "t_%s_s" % leg])
+        S.step("m_EP_%s" % leg, "m_EP,%s" % leg, "the %s unit" % what,
+               "P_%s / w_bare + P_%s / 1000 * sigma_PPU + T_%s * sigma_thr"
+               % (leg, leg, leg),
+               "%s / %s + %s / 1000 * %s + %s * %s"
+               % (P(u["power"]), P(C["w_bare"]), P(u["power"]),
+                  P(C["ppu_kg_per_kw"]), P(u["thrust"]),
+                  P(C["thruster_kg_per_n"])),
+               u["mass"], "kg", ["P_" + leg, "w_bare", "sig_ppu", "T_" + leg,
+                                 "sig_thr"])
+    x = "_sh" if pair else ""
+    xs = ",shared" if pair else ""
+    S.step("cost_shared", "L_shared", "the one stage's launch mass",
+           "w_ret m_EP%s" % xs,
+           "%s * %s" % (P(units["w_ret"]), P(units["shared"]["mass"])),
+           units["shared_cost"], "kg", ["w_ret", "m_EP" + x])
+    S.step("cost_pair", "L_pair", "the two units' launch mass",
+           "m_EP,out + w_ret m_EP,ret",
+           "%s + %s * %s" % (P(units["out"]["mass"]), P(units["w_ret"]),
+                             P(units["ret"]["mass"])),
+           units["pair_cost"], "kg", ["m_EP_out", "w_ret", "m_EP_ret"],
+           "the two units together always outweigh the one stage on the "
+           "same fuel; the question is only what flies home")
+    if not pair:
+        S.prose("L_shared <= L_pair, so <b>the one stage flies</b>, and all "
+                "of it flies home.")
+        return
+    S.prose("L_pair < L_shared, so <b>the two units fly</b>: the outbound "
+            "one stays at the body, the return one flies home.")
+    S.step("P_ep", "P_EP", "electric power, both units", "P_out + P_ret",
+           "%s + %s" % (P(units["out"]["power"]), P(units["ret"]["power"])),
+           ep["power"], "W", ["P_out", "P_ret"])
+    S.step("T_ep", "T", "thrust, both units", "T_out + T_ret",
+           "%s + %s" % (P(units["out"]["thrust"]), P(units["ret"]["thrust"])),
+           ep["thrust"], "N", ["T_out", "T_ret"])
+    S.step("ep_thr", "thruster", "the thrusters, both units",
+           "T * sigma_thr",
+           "%s * %s" % (P(ep["thrust"]), P(C["thruster_kg_per_n"])),
+           ep["thruster"], "kg", ["T_ep", "sig_thr"],
+           "as the model reports it, on the summed thrust")
+    S.step("m_EP", "m_EP", "electric stage, both units",
+           "m_EP,out + m_EP,ret",
+           "%s + %s" % (P(units["out"]["mass"]), P(units["ret"]["mass"])),
+           ep["mass"], "kg", ["m_EP_out", "m_EP_ret"])
+
+
+def home_share_steps(S, C, M):
+    """The part of the settled stage that flies home (calc 1.47.0), and its
+    mass.  Nothing is drawn for a one-way stage, which flies none home."""
+    if M.get("carried_ep", 0.0) <= 0:
+        return
+    ep = M["ep"]
+    if ep.get("flew") == "pair":
+        S.step("s_home", "s_home", "the part of the stage that flies home",
+               "m_EP,ret / m_EP",
+               "%s / %s" % (P(ep["units"]["ret"]["mass"]), P(ep["mass"])),
+               M["ep_share"], "-", ["m_EP_ret", "m_EP"])
+    else:
+        S.put("s_home", "s_home", "the part of the stage that flies home",
+              M["ep_share"], "-",
+              "<b>Derived on this page</b>: the one stage burns on the "
+              "return leg, so all of it flies home"
+              + ("" if C.get("ep_units") else ", under <i>carry_ep_home</i>")
+              + ".")
+    S.step("ep_home", "m_EP,home", "the electric stage that flies home",
+           "m_EP * s_home", "%s * %s" % (P(ep["mass"]), P(M["ep_share"])),
+           M["carried_ep"], "kg", ["m_EP", "s_home"],
+           "it rides the return burn, so it is in the return stack below")
 
 
 # ------------------------------------------------- 7. the settled mission
@@ -3648,12 +3898,16 @@ def part_settled(S, out):
         # The converging pass's closed form, carried on to its propellant.
         # This step printed the two loads and derived neither.
         R_ = M["R"]
+        homed = "hw_cf" in S.tag
+        hw_tag, hw_sym = (("hw_cf", "m_hw,cf") if homed
+                          else ("hw_solved", "m_hw,solved"))
+        d_tag, d_sym = ("d_ret", "d_ret") if homed else ("d0", "d_0")
         dry = cas["m_pay"] * (1.0 + cas["struct_frac"]) + cas["d0"]
         S.step("dry_cf", "dry_cf", "the returning stack the closed form "
-               "solved", "m_pay,cf (1 + f_solved) + d_0",
+               "solved", "m_pay,cf (1 + f_solved) + %s" % d_sym,
                "%s * (1 + %s) + %s" % (P(cas["m_pay"]),
                                        P(cas["struct_frac"]), P(cas["d0"])),
-               dry, "kg", ["m_pay_cf", "f_solved", "d0"])
+               dry, "kg", ["m_pay_cf", "f_solved", d_tag])
         S.step("after_cf", "m_after,cf", "post-burn, at that pass",
                "k_ret * s_TPS * dry_cf",
                "%s * %s * %s" % (P(R_["k_ret"]), P(cas["s_tps"]), P(dry)),
@@ -3663,15 +3917,15 @@ def part_settled(S, out):
                "%s * (%s - 1)" % (P(cas["m_after"]), P(R_["R_ret"])),
                cas["m_rprop"], "kg", ["after_cf", "R_ret"])
         S.step("at_cf", "m_at,cf", "at the asteroid, at that pass",
-               "m_hw,solved + d_0 + f_solved m_pay,cf + tps_frac dry_cf "
-               "+ t m_rprop,cf" + ("" if C["isru"] else " + m_rprop,cf"),
+               hw_sym + " + " + d_sym + " + f_solved m_pay,cf + tps_frac "
+               "dry_cf + t m_rprop,cf" + ("" if C["isru"] else " + m_rprop,cf"),
                "%s + %s + %s * %s + %s * %s + %s * %s%s"
                % (P(cas["hardware_kg"]), P(cas["d0"]),
                   P(cas["struct_frac"]), P(cas["m_pay"]), P(C["tps_frac"]),
                   P(dry), P(R_["t"]), P(cas["m_rprop"]),
                   "" if C["isru"] else " + " + P(cas["m_rprop"])),
                cas["m_at"], "kg",
-               ["hw_solved", "d0", "f_solved", "m_pay_cf", "tps_frac",
+               [hw_tag, d_tag, "f_solved", "m_pay_cf", "tps_frac",
                 "dry_cf", "tank_frac", "rprop_cf"])
         S.step("oprop_cf", "m_oprop,cf", "outbound propellant, at that pass",
                "m_at,cf k_out (R_out - 1)",
@@ -3685,11 +3939,12 @@ def part_settled(S, out):
             # the load flown.
             empty = cas["hardware_kg"] + R_["k_ret"] * cas["s_tps"] * cas["d0"]
             S.step("empty_cf", "m_empty", "the stack with no payload, as the "
-                   "ISRU cascade states it", "m_hw,solved + k_ret * s_TPS * d_0",
+                   "ISRU cascade states it",
+                   "%s + k_ret * s_TPS * %s" % (hw_sym, d_sym),
                    "%s + %s * %s * %s" % (P(cas["hardware_kg"]),
                                           P(R_["k_ret"]), P(cas["s_tps"]),
                                           P(cas["d0"])),
-                   empty, "kg", ["hw_solved", "k_ret", "s_tps", "d0"])
+                   empty, "kg", [hw_tag, "k_ret", "s_tps", d_tag])
             S.step("m_prop_ep", "m_prop", "the load the stage is sized on",
                    "m_empty * k_out * R_out - m_empty",
                    "%s * %s * %s - %s" % (P(empty), P(R_["k_out"]),
@@ -3715,31 +3970,43 @@ def part_settled(S, out):
                "t_burn * 365.25 * 24 * 3600",
                "%s * 365.25 * 24 * 3600" % P(C["cfg"].ep_target_thrust_yr),
                secs, "s", ["t_burn_yr"])
-        S.step("P_ep", "P_EP", "electric power", "m_prop v_e^2 / (2 eta t)",
-               "%s * %s / (2 * %s * %s)"
-               % (P(cas["m_prop_ep"]), P(C["ve"] ** 2), P(C["thruster_eff"]),
-                  P(secs)),
-               ep["power"], "W",
+        units = ep.get("units")
+        pair = ep.get("flew") == "pair"
+        sh = units["shared"] if pair else ep
+        x, xs = ("_sh", ",shared") if pair else ("", "")
+        S.step("P_ep" + x, "P_EP" + xs, "electric power",
+               "m_prop v_e v_e / (2 eta t)",
+               "%s * %s * %s / (2 * %s * %s)"
+               % (P(cas["m_prop_ep"]), P(C["ve"]), P(C["ve"]),
+                  P(C["thruster_eff"]), P(secs)),
+               sh["power"], "W",
                ["m_prop_ep", "ve", "eta_thr", "t_burn_s"])
-        S.step("T_ep", "T", "thrust", "m_prop v_e / t",
+        S.step("T_ep" + x, "T" + xs, "thrust", "m_prop v_e / t",
                "%s * %s / %s" % (P(cas["m_prop_ep"]), P(C["ve"]), P(secs)),
-               ep["thrust"], "N", ["m_prop_ep", "ve", "t_burn_s"])
-        S.step("ep_array", "array", "the cruise array", "P_EP / w_bare",
-               "%s / %s" % (P(ep["power"]), P(C["w_bare"])),
-               ep["array"], "kg", ["P_ep", "w_bare"],
+               sh["thrust"], "N", ["m_prop_ep", "ve", "t_burn_s"])
+        S.step("ep_array" + x, "array" + xs, "the cruise array",
+               "P_EP%s / w_bare" % xs,
+               "%s / %s" % (P(sh["power"]), P(C["w_bare"])),
+               sh["array"], "kg", ["P_ep" + x, "w_bare"],
                "the BARE figure: a cruise array is in permanent sunlight, "
                "and it is the PROCESSING plant that stands in shadow")
-        S.step("ep_ppu", "PPU", "power processing",
-               "(P_EP / 1000) * sigma_PPU",
-               "%s / 1000 * %s" % (P(ep["power"]), P(C["ppu_kg_per_kw"])),
-               ep["ppu"], "kg", ["P_ep", "sig_ppu"])
-        S.step("ep_thr", "thruster", "the thruster", "T * sigma_thr",
-               "%s * %s" % (P(ep["thrust"]), P(C["thruster_kg_per_n"])),
-               ep["thruster"], "kg", ["T_ep", "sig_thr"])
-        S.step("m_EP", "m_EP", "electric stage", "array + PPU + thruster",
-               "%s + %s + %s" % (P(ep["array"]), P(ep["ppu"]),
-                                 P(ep["thruster"])),
-               ep["mass"], "kg", ["ep_array", "ep_ppu", "ep_thr"])
+        S.step("ep_ppu" + x, "PPU" + xs, "power processing",
+               "(P_EP%s / 1000) * sigma_PPU" % xs,
+               "%s / 1000 * %s" % (P(sh["power"]), P(C["ppu_kg_per_kw"])),
+               sh["ppu"], "kg", ["P_ep" + x, "sig_ppu"])
+        S.step("ep_thr" + x, "thruster" + xs, "the thruster",
+               "T%s * sigma_thr" % xs,
+               "%s * %s" % (P(sh["thrust"]), P(C["thruster_kg_per_n"])),
+               sh["thruster"], "kg", ["T_ep" + x, "sig_thr"])
+        S.step("m_EP" + x, "m_EP" + xs,
+               "the one stage, sized for both legs" if units
+               else "electric stage", "array + PPU + thruster",
+               "%s + %s + %s" % (P(sh["array"]), P(sh["ppu"]),
+                                 P(sh["thruster"])),
+               sh["mass"], "kg", ["ep_array" + x, "ep_ppu" + x, "ep_thr" + x])
+        if units:
+            ep_unit_steps(S, C, M, units)
+        home_share_steps(S, C, M)
     if M.get("isru_plant", 0.0) > 0:
         S.step("m_hw", "m_hw", "hardware, as flown",
                "m_rig + m_plant + m_EP + m_ref + m_iplant",
@@ -3904,23 +4171,49 @@ def return_stack_steps(S, out):
     if "m_rprop" in S.tag:
         return
     C, M = out["C"], out["M"]
-    R, cas = M["R"], M["cascade"]
+    R = M["R"]
+    d0 = C["cfg"].return_vehicle_dry_kg
     S.step("m_dry", "m_dry", "return vehicle dry", "d_0 + f * m_pay",
-           "%s + %s * %s" % (P(cas["d0"]), P(M["f_eff"]), P(M["m_pay"])),
+           "%s + %s * %s" % (P(d0), P(M["f_eff"]), P(M["m_pay"])),
            M["m_dry"], "kg", ["d0", "f_eff", "m_pay"])
-    S.step("m_tps", "m_TPS", "heat shield",
-           "tps_frac * (m_pay + m_dry)",
-           "%s * (%s + %s)" % (P(C["tps_frac"]), P(M["m_pay"]),
-                               P(M["m_dry"])),
-           M["m_tps"], "kg", ["tps_frac", "m_pay", "m_dry"],
-           "zero on a propulsive return" if C["tps_frac"] == 0 else
-           "sized on the stack it arrives behind")
-    S.step("m_after", "m_after", "the returning stack, post-burn",
-           "k_ret (1 + tps_frac) (m_pay (1 + f) + d_0)",
-           "%s * (1 + %s) * (%s * (1 + %s) + %s)"
-           % (P(R["k_ret"]), P(C["tps_frac"]), P(M["m_pay"]), P(M["f_eff"]),
-              P(cas["d0"])),
-           M["m_after"], "kg", ["k_ret", "tps_frac", "m_pay", "f_eff", "d0"])
+    carried = M.get("carried_ep", 0.0)
+    if carried > 0:
+        # calc 1.47.0: the electric stage that flies home rides the return
+        # burn and arrives behind the shield, outside the vehicle's own dry.
+        if "ep_home" not in S.tag:
+            S.put("ep_home", "m_EP,home", "the electric stage that flies "
+                  "home", carried, "kg",
+                  "<b>Derived on this page</b>: the settled stage times the "
+                  "share of it that flies home, in %s." % ref("settled"))
+        S.step("m_tps", "m_TPS", "heat shield",
+               "tps_frac * (m_pay + m_dry + m_EP,home)",
+               "%s * (%s + %s + %s)" % (P(C["tps_frac"]), P(M["m_pay"]),
+                                        P(M["m_dry"]), P(carried)),
+               M["m_tps"], "kg", ["tps_frac", "m_pay", "m_dry", "ep_home"],
+               "zero on a propulsive return" if C["tps_frac"] == 0 else
+               "sized on the stack it arrives behind, the stage included")
+        S.step("m_after", "m_after", "the returning stack, post-burn",
+               "k_ret (1 + tps_frac) (m_pay (1 + f) + d_0 + m_EP,home)",
+               "%s * (1 + %s) * (%s * (1 + %s) + %s + %s)"
+               % (P(R["k_ret"]), P(C["tps_frac"]), P(M["m_pay"]),
+                  P(M["f_eff"]), P(d0), P(carried)),
+               M["m_after"], "kg",
+               ["k_ret", "tps_frac", "m_pay", "f_eff", "d0", "ep_home"])
+    else:
+        S.step("m_tps", "m_TPS", "heat shield",
+               "tps_frac * (m_pay + m_dry)",
+               "%s * (%s + %s)" % (P(C["tps_frac"]), P(M["m_pay"]),
+                                   P(M["m_dry"])),
+               M["m_tps"], "kg", ["tps_frac", "m_pay", "m_dry"],
+               "zero on a propulsive return" if C["tps_frac"] == 0 else
+               "sized on the stack it arrives behind")
+        S.step("m_after", "m_after", "the returning stack, post-burn",
+               "k_ret (1 + tps_frac) (m_pay (1 + f) + d_0)",
+               "%s * (1 + %s) * (%s * (1 + %s) + %s)"
+               % (P(R["k_ret"]), P(C["tps_frac"]), P(M["m_pay"]),
+                  P(M["f_eff"]), P(d0)),
+               M["m_after"], "kg", ["k_ret", "tps_frac", "m_pay", "f_eff",
+                                    "d0"])
     S.step("m_rprop", "m_rprop", "return propellant",
            "m_after (R_ret - 1)",
            "%s * (%s - 1)" % (P(M["m_after"]), P(R["R_ret"])),
@@ -3977,20 +4270,42 @@ def part_stack(S, out):
     # below holds only to that noise, so a page that asserted it would be
     # asserting a residue; this one says what the run actually did.
     spare_kg = C["leo_cap"] - M["m_launch"]
-    if abs(spare_kg) <= 1e-9 * C["leo_cap"]:
-        S.prose("It lands ON the vehicle's capacity, not under it: the "
-                "overshoot repair solved the payload to that capacity, and "
-                "what is left is the rounding of the solve, inside calc's "
-                "launch_capacity_rtol.")
-        S.step("spare", "M_LEO - m_launch", "spare capacity",
-               "M_LEO - m_launch",
-               "%s - %s" % (exact(C["leo_cap"]), exact(M["m_launch"])),
-               spare_kg, "kg", ["M_LEO", "m_launch"],
-               "the operands are given exactly, because the difference is "
-               "the last bit of a solve that landed on the constraint")
+    # ⚠️  AND A SPARE OF A FEW MILLIGRAMS IS BELOW WHAT THE IDENTITY CAN
+    # RESOLVE.  M_LEO - m_launch carries the rounding of m_launch, a few
+    # units in the last place of the vehicle's capacity, and once the spare
+    # is small enough that this is more than the check's 1e-9 of it the
+    # identity cannot reproduce it (2003 RS1, earth_surface, calc 1.49.10:
+    # 4e-9).  That is a property of the floats, not of the cascade, so the
+    # page prints the subtraction it can show exactly, as for a stack ON
+    # the capacity.
+    short_kg = R["budget"] - M["m_at"]
+    resolves = (abs(short_kg * R["k_out"] * R["R_out"] - spare_kg)
+                <= 1e-10 * abs(spare_kg))
+    if abs(spare_kg) <= 1e-9 * C["leo_cap"] or not resolves:
+        if abs(spare_kg) > 1e-9 * C["leo_cap"]:
+            S.prose("It lands under the vehicle by less than the rounding "
+                    "of the launch mass lets the closed form's identity "
+                    "resolve, so the spare is the subtraction itself.")
+            S.step("spare", "M_LEO - m_launch", "spare capacity",
+                   "M_LEO - m_launch",
+                   "%s - %s" % (exact(C["leo_cap"]), exact(M["m_launch"])),
+                   spare_kg, "kg", ["M_LEO", "m_launch"],
+                   "the operands are given exactly, because the difference "
+                   "is a few milligrams of a stack the size of the vehicle")
+        else:
+            S.prose("It lands ON the vehicle's capacity, not under it: the "
+                    "overshoot repair solved the payload to that capacity, "
+                    "and what is left is the rounding of the solve, inside "
+                    "calc's launch_capacity_rtol.")
+            S.step("spare", "M_LEO - m_launch", "spare capacity",
+                   "M_LEO - m_launch",
+                   "%s - %s" % (exact(C["leo_cap"]), exact(M["m_launch"])),
+                   spare_kg, "kg", ["M_LEO", "m_launch"],
+                   "the operands are given exactly, because the difference "
+                   "is the last bit of a solve that landed on the constraint")
     else:
         S.prose("Why it lands under the vehicle, exactly.")
-        short = R["budget"] - M["m_at"]
+        short = short_kg
         S.step("short", "budget - m_at", "how far under the budget the flown "
                "stack arrives", "budget - m_at",
                "%s - %s" % (exact(R["budget"]), exact(M["m_at"])), short, "kg",
