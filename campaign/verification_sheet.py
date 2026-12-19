@@ -1053,6 +1053,28 @@ REFINING_NOTE = ("Stage 2's refining deduction: the row's "
                  "in space, plus an amortised plant.")
 
 
+def water_citation(C, phased):
+    """The water fraction's source: the `water` key of the phase list the
+    run read, or the ice fraction on a four-fraction page.  A body whose
+    list has no water entry carries none, which the model reads as zero."""
+    if not phased:
+        return cite_body(C, "comp_ice_fraction", "the ice fraction")
+    import json
+    column = C.get("phases_col") or "comp_phases"
+    if column in (C.get("body_from_row") or {}):
+        return cite_body(C, column, "its water entry, the water phase alone")
+    try:
+        held = json.loads(str(C["body"].get(column) or "{}"))
+    except ValueError:
+        held = {}
+    absent = "water" not in held
+    return (read_from(page_file("asteroid_catalog_file"),
+                      row=C["body"].get("designation"), column=column,
+                      entry="water", blank="0" if absent else None)
+            + (".  The phase list has no water entry, so the body carries "
+               "none." if absent else ", the water phase alone."))
+
+
 def cite_body(C, column, what=""):
     """Cite one column of this body's Stage 1 catalog row.
 
@@ -3916,11 +3938,7 @@ def part_settled(S, out):
         # plant both read.  It was spent unregistered: "m_pay * f_ice" with
         # no f_ice anywhere on the page.
         S.put("f_water", "f_water", "the body's water fraction", C["ice_frac"],
-              "-",
-              cite_body(C, (C.get("phases_col") or "comp_phases")
-                        if water_in else "comp_ice_fraction",
-                        "its water entry, the water phase alone"
-                        if water_in else "the ice fraction"))
+              "-", water_citation(C, water_in))
     if isru:
         # 🚨  THIS WAS ONE INPUT, "Derived on this page", WITH NO STEP BEHIND
         # IT.  Propellant made on site is dug as rock, and how much rock a
@@ -4084,7 +4102,20 @@ def part_settled(S, out):
     # mission that makes no propellant listed this as never spent.
     digs = (C["beneficiated"] or C["isru"]
             or C["gr"]["model_raw_excavation_power"])
-    if digs:
+    parts = C.get("dig_parts") or []
+    if digs and len(parts) > 1:
+        # Two rows since spacecost 0.19.0 (General_Research rc-027): the
+        # digging, and the handling it once carried, in this order.
+        keys = []
+        for n, (row, wh) in enumerate(parts, 1):
+            keys.append("e_dig%d" % n)
+            S.put(keys[-1], "e_dig,%d" % n, row[:1].lower() + row[1:],
+                  wh, "Wh/kg dug", cite_ops(C, row))
+        S.step("e_dig", "e_dig", "excavation energy",
+               " + ".join("e_dig,%d" % n for n in range(1, len(parts) + 1)),
+               " + ".join(P(wh) for _r, wh in parts), C["dig_wh"],
+               "Wh/kg dug", keys)
+    elif digs:
         S.put("e_dig", "e_dig", "excavation energy", C["dig_wh"], "Wh/kg dug",
               cite_ops(C, "Drilling / excavation energy"))
     if C["beneficiated"]:
@@ -4366,36 +4397,43 @@ def part_refinery(S, C, M, hrs):
                  .replace("(", "").replace(")", ""))
         value = C["refine_wh"].get(name, 0.0)
         row = "silicates" if name.startswith("other") else name
+
+        def kwh(mineral, kwh_value):
+            """One Stage 2 row's refining energy, as the cell holds it."""
+            key = "kwh_" + re.sub(r"\W+", "_", mineral).strip("_")
+            if key not in S.tag:
+                S.put(key, "e_kWh,%s" % mineral, "%s refining energy, as "
+                      "Stage 2 states it" % mineral, kwh_value, "kWh/kg",
+                      cite_column(C, mineral, "refining_kwh_per_kg"))
+            return key
+
         if how.get("route") == "refined" and (how["terms"] or how["own_kwh"]):
-            terms = []
+            terms, uses = [], []
             if how["own_kwh"]:
                 terms.append("%s * 1000" % P(how["own_kwh"]))
-            terms += ["%s * %s * 1000" % (P(f), P(k))
-                      for _e, f, k in how["terms"]]
-            # The energies are Stage 2 rows, named here because the step
-            # cannot cite rows it never registered as inputs.
+                uses.append(kwh(row, how["own_kwh"]))
+            for element, f, k in how["terms"]:
+                terms.append("%s * %s * 1000" % (P(f), P(k)))
+                uses.append(kwh(element, k))
             S.step(short, "e_ref,%s" % name, "%s taken apart" % name,
                    "1000 (own kWh/kg + sum of yield * element kWh/kg)",
-                   " + ".join(terms), value, "Wh/kg", [],
-                   cited("<b>mineral_value_catalog.csv</b>, column "
-                         "<i>refining_kwh_per_kg</i>: %s"
-                         % "; ".join(["%s %s" % (D.esc(name),
-                                                 P(how["own_kwh"]))]
-                                     * bool(how["own_kwh"])
-                                     + ["%s %s" % (D.esc(e), P(k))
-                                        for e, _f, k in how["terms"]])
-                         + ".  Only the elements refined HERE are charged; "
-                         "one shipped home is refined on Earth"))
+                   " + ".join(terms), value, "Wh/kg", uses,
+                   "only the elements refined HERE are charged; one shipped "
+                   "home is refined on Earth")
         elif value == 0.0:
             S.put(short, "e_ref,%s" % name, "%s refining energy" % name,
                   value, "Wh/kg",
-                  cite_column(C, row, "value_route", "Zero: this phase is "
-                              "shipped home and refined on Earth."))
+                  "<b>Derived on this page</b>: zero, because this phase is "
+                  "shipped home and refined on Earth: "
+                  + read_from(page_file("mineral_catalog_file"), row=row,
+                              column="value_route")
+                  .replace("<b>Read from</b> ", "") + ".")
         else:
-            S.put(short, "e_ref,%s" % name, "%s refining energy" % name,
-                  value, "Wh/kg",
-                  cite_column(C, row, "refining_kwh_per_kg", "Times 1000, "
-                              "refined as it is."))
+            own = float(C["minerals"][C["minerals"]["name"] == row]
+                        .iloc[0]["refining_kwh_per_kg"])
+            S.step(short, "e_ref,%s" % name, "%s refining energy" % name,
+                   "e_kWh * 1000", "%s * 1000" % P(own), value, "Wh/kg",
+                   [kwh(row, own)], "refined as it is, in Wh")
         return short
 
     rows, keys = [], []
@@ -6030,40 +6068,208 @@ def check_substitutions(sheet, tol=1e-9):
 
 
 def origins(sheet):
-    """(inputs with an origin, inputs without one).
+    """(inputs with an origin, [(tag, symbol, why) without one]).
 
     THE ONE PROMISE THE PAGE MAKES THAT NOTHING ELSE CHECKS.  Every input is
     supposed to say where it came from, and an input that arrives with an
     empty citation reads exactly like one that arrives with a good one:
     the cell is just blank, in a table of two hundred rows nobody scans.
-    Condensing the sheet is precisely the edit that could drop one, so the
-    promise is asserted rather than trusted.
 
-    A bare file name is not an origin either.  A citation has to name the
-    ROW or the FIELD the number sits in, or a reader cannot go and look, so
-    an origin with no `row`, `column`, `field` or `<i>` in it is a finding.
+    🚨  AND NAMING A PLACE IS NOT THE SAME AS THE VALUE BEING THERE.  The
+    first version passed any citation with a row or a field in it, so a page
+    citing "operational_costs.csv, row X" from a run that read a frozen set,
+    or "spacecost 0.23.0's operational_costs.csv", a file that does not
+    exist, passed.  Now every input either opens with the exact place it was
+    read from (`read_from`), and that place is OPENED: the file exists, the
+    row and column are in it and the cell holds the value on the page (or is
+    blank where the page says it reads a blank), the line exists and defines
+    the field or constant it names; or it says it was derived on this page,
+    and any place it names is opened the same way.  A citation that points
+    at another repository in prose rather than at a file is refused too.
     """
     good, bad = [], []
+    rows = getattr(sheet, "rows", None) or {}
     for part in sheet.parts:
         for row in part["rows"]:
             if row[0] != "input":
                 continue
-            tag, symbol, source = row[1], row[2], row[6] or ""
-            enough = ("<i>" in source
-                      or "Derived on this page" in source)
-            (good if source.strip() and enough else bad).append((tag, symbol))
+            tag, symbol, value, source = row[1], row[2], row[4], row[6] or ""
+            why = origin_problem(source, value, rows)
+            (bad.append((tag, symbol, why)) if why else good.append((tag, symbol)))
     return good, bad
+
+
+# Prose that points at a repository or a package instead of at a file.  Read
+# in the page's own words only: a reference row's quoted notes (`src` and
+# `now` spans) say what they say.
+_ELSEWHERE = re.compile(
+    r"\b(?:spacecost|spacevalue|AsteroidCatalog|samebytes)(?: [0-9][0-9.]*)?'s\b"
+    r"|\bin (?:spacecost|spacevalue|AsteroidCatalog)\b"
+    r"|\b(?:spacevalue|asteroid_catalog)/\w+\.py\b")
+_KEY_COLUMNS = ("category", "name", "designation", "segment")
+
+
+def origin_problem(source, value, rows=None):
+    """Why `source` is not an origin a reader could follow to `value`, or ''."""
+    if not source.strip():
+        return "no citation at all"
+    own = re.sub(r"<span class='(?:src|now)'>.*?</span>", "", source, flags=re.S)
+    own = re.sub(r'<code class="loc">[^<]*</code>', "", own)
+    hit = _ELSEWHERE.search(re.sub(r"<[^>]+>", "", own))
+    if hit:
+        return "points at another repository in prose (%r), not at a file" \
+            % hit.group(0)
+    locs = parse_locs(source)
+    derived = re.sub(r"<[^>]+>", "", source).lstrip().startswith(
+        "Derived on this page")
+    if not derived and not (locs and locs[0]["primary"]):
+        return "does not open with the exact place it was read from"
+    for n, loc in enumerate(locs):
+        why = location_problem(loc, value if (n == 0 and not derived) else None,
+                               rows or {})
+        if why:
+            return "%s: %s" % (loc["path"] + (":%d" % loc["line"]
+                                              if loc["line"] else ""), why)
+    return ""
+
+
+_CHECK_TABLES = {}
+
+
+def check_table(path):
+    """One cited table, as the check reads it: its own parse, not the page's."""
+    key = os.path.normcase(os.path.abspath(path))
+    if key not in _CHECK_TABLES:
+        _CHECK_TABLES[key] = pd.read_csv(path, low_memory=False)
+    return _CHECK_TABLES[key]
+
+
+def held_row(rows, path, name):
+    """The row `name` of a file the page holds rather than re-reads, or None."""
+    for held, by_key in rows.items():
+        if same_file(held, path):
+            hit = by_key.get(str(name))
+            return hit if hit is not None else False
+    return None
+
+
+def _numbers_in(text):
+    """Every number written in a text cell (a JSON phase list, say)."""
+    out = []
+    for word in re.findall(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", str(text)):
+        try:
+            out.append(float(word))
+        except ValueError:
+            pass
+    return out
+
+
+def cell_holds(cell, value):
+    """Whether a table cell IS `value`: the same float, or, for a text cell,
+    a number written in it."""
+    if value is None:
+        return True
+    try:
+        want = float(value)
+    except (TypeError, ValueError):
+        return str(cell) == str(value)
+    try:
+        got = float(cell)
+        if got == want:
+            return True
+        # A text cell parsed by the C parser can sit one unit in the last
+        # place from Python's own reading of the same digits.
+        return math.isfinite(got) and abs(got - want) <= 2 * math.ulp(want)
+    except (TypeError, ValueError):
+        return want in _numbers_in(cell)
+
+
+def location_problem(loc, value, rows):
+    """Why one location does not hold up when opened, or ''."""
+    path = loc["file"]
+    if not os.path.exists(path):
+        return "no such file"
+    if loc["line"]:
+        _tree, lines = _py_tree(path)
+        if not 1 <= loc["line"] <= len(lines):
+            return "no line %d" % loc["line"]
+        text = lines[loc["line"] - 1]
+        name = loc.get("field") or loc.get("constant")
+        if name and not re.search(r"\b%s\b\s*[:=]" % re.escape(name), text):
+            return "line %d does not define %s" % (loc["line"], name)
+        entry = loc.get("entry")
+        if entry:
+            keys = re.findall(r"\['([^']+)'\]", entry)
+            if keys and keys[-1] not in text:
+                return "line %d is not the entry %s" % (loc["line"], entry)
+            if not keys and not line_in_def(path, loc["line"], entry):
+                return "line %d is not inside %s" % (loc["line"], entry)
+        return ""
+    if loc.get("row") is None:
+        return ""
+    held = held_row(rows, path, loc["row"])
+    if held is False:
+        return "the page holds no row %s of it" % loc["row"]
+    if held is not None:
+        get = getattr(held, "get", None)
+        if loc.get("column") and (get is None or loc["column"] not in held):
+            return "the row has no column %s" % loc["column"]
+        cell = held[loc["column"]] if loc.get("column") else None
+    else:
+        table = check_table(path)
+        hits = None
+        for key in _KEY_COLUMNS:
+            if key in table.columns:
+                found = table[table[key].astype(str) == str(loc["row"])]
+                if len(found):
+                    hits = found
+                    break
+        if hits is None:
+            return "no row %s" % loc["row"]
+        if not loc.get("column"):
+            return ""
+        if loc["column"] not in table.columns:
+            return "no column %s" % loc["column"]
+        cell = hits.iloc[0][loc["column"]]
+    if loc.get("entry") is not None:
+        import json
+        try:
+            cell = json.loads(str(cell)).get(loc["entry"])
+        except (ValueError, AttributeError):
+            return "column %s is not a keyed list" % loc.get("column")
+    if "blank" in loc:
+        if present(cell) and str(cell).strip() not in ("", "nan"):
+            return "the cell is not blank: it holds %r" % (cell,)
+        if value is not None and float(value) != float(loc["blank"]):
+            return "a blank is read as %s, the page says %r" % (loc["blank"],
+                                                                value)
+        return ""
+    if value is not None and loc.get("column") and not cell_holds(cell, value):
+        return "row %s, column %s holds %r, the page says %r" % (
+            loc["row"], loc["column"], cell, value)
+    return ""
+
+
+def line_in_def(path, line, name):
+    """Whether `line` of `path` lies inside the function `name`."""
+    import ast
+    tree, _lines = _py_tree(path)
+    for node in ast.walk(tree):
+        if (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == name):
+            return node.lineno <= line <= node.end_lineno
+    return False
 
 
 def report_origins(sheet, quiet=False):
     """Print the origin check, and return the number of inputs without one."""
     good, bad = origins(sheet)
     if not quiet:
-        print("  origins    %d of %d inputs name a file and a row or field, "
-              "%d do NOT" % (len(good), len(good) + len(bad), len(bad)))
-        for tag, symbol in bad:
-            print("     ! %-5s %s has no origin a reader could follow"
-                  % (tag, symbol))
+        print("  origins    %d of %d inputs open on the exact file and the row "
+              "and column, or the line, they were read from, and the value is "
+              "there; %d do NOT" % (len(good), len(good) + len(bad), len(bad)))
+        for tag, symbol, why in bad:
+            print("     ! %-5s %s: %s" % (tag, symbol, why))
     return len(bad)
 
 
@@ -7651,14 +7857,16 @@ def footer(out, sheet):
                % (len(loose), D.esc(", ".join(t for t, _w in loose))),
                reruns, "table is" if reruns == 1 else "tables are"))
     good, missing = origins(sheet)
-    bits.append("<p>Every input is cited to the file and the row or field it "
-                "came from, and that is asserted rather than claimed: "
-                "<span class='ok'>%d of %d</span> name one%s.</p>"
+    bits.append("<p>Every input is cited to the exact file and the row and "
+                "column, or the line, it was read from, and that is asserted "
+                "rather than claimed: each place was opened and "
+                "<span class='ok'>%d of %d</span> hold the value printed "
+                "beside them%s.</p>"
                 % (len(good), len(good) + len(missing),
                    "" if not missing else
                    ", and %d DO NOT: %s"
                    % (len(missing),
-                      D.esc(", ".join(t for t, _s in missing)))))
+                      D.esc(", ".join(t for t, _s, _w in missing)))))
     flags = getattr(sheet, "backing", {})
     need = sorted((t for t, s in flags.items() if s == "needs"),
                   key=lambda t: (t[0], int(t[1:])))
