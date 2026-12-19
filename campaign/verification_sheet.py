@@ -90,10 +90,9 @@ def exact(value):
 # at were in part 8.  One section's identity written down twice is the defect
 # CLAUDE.md records for the narrative document next door; a cross-reference is
 # `ref(key)` now, so inserting a part renumbers every mention of every part.
-PART_KEYS = ("constants", "dials", "body", "prices", "transfer", "ratios",
-             "plant", "fixed_point", "settled", "stack", "clock", "hold",
-             "market", "searches", "reliability", "cost", "answer", "checks",
-             "backing")
+PART_KEYS = ("constants", "dials", "body", "prices", "context", "transfer",
+             "ratios", "fixed_point", "settled", "stack", "clock", "market",
+             "reliability", "cost", "answer", "searches", "checks", "backing")
 
 
 def part_no(key):
@@ -1783,6 +1782,7 @@ def part_body(S, out):
                "the mass", "2 ^ 1.5, because D goes as 1 / sqrt(p_V) and m as "
                "D cubed, so m goes as p_V to the power of minus one and a half",
                "2 ^ 1.5", 2.0 ** 1.5, "x", ["pV", "m"], reach)
+    orbit_inputs(S, out)
 
 
 # -------------------------------------------- 2. what a kilogram is worth
@@ -2987,12 +2987,7 @@ def part_transfer(S, out):
     S.part("transfer", "Getting there and back",
            "A patched conic.  Distances in AU, speeds in multiples of "
            "Earth's orbital velocity until the last line of each block.")
-    a = S.put("a", "a", "semi-major axis", C["a_au"], "AU",
-              cite_body(C, "semi_major_axis_au"))
-    e = S.put("e", "e", "eccentricity", C["e"], "-",
-              cite_body(C, "eccentricity"))
-    inc = S.put("inc", "i", "inclination", C["inc"], "deg",
-                cite_body(C, "inclination_deg"))
+    a, e, inc = C["a_au"], C["e"], C["inc"]
     S.step("Q", "Q", "aphelion", "a (1 + e)",
            "%s * (1 + %s)" % (P(a), P(e)), DV["Q_au"], "AU", ["a", "e"])
     S.step("q", "q", "perihelion", "a (1 - e)",
@@ -3213,7 +3208,7 @@ def part_ratios(S, out):
               "<b>Derived on this page</b>: " + first_src)
         S.put("stay_wait", "t_wait", "the launch-window wait", wait, "yr",
               "<b>Derived on this page</b>: half the synodic period, worked "
-              "out in %s" % ref("clock"))
+              "out in %s" % ref("context"))
         S.step("stay_hold", "t_stay,est", "the stay the converging pass "
                "assumed", "%s + t_wait" % first_sym,
                "%s + %s" % (P(first), P(wait)), M["boiloff_stay_yr"], "yr",
@@ -3256,16 +3251,16 @@ def part_ratios(S, out):
 
 
 # ---------------------------------------------------- 5. the plant's rating
-def part_plant_rating(S, out):
+def plant_rating_steps(S, out):
     """Specific power for a plant that stands in the body's shadow.
 
     Payload-independent, so it is settled before the fixed point rather than
     inside it: only the DRAW moves as the loop iterates, not the W/kg.
     """
     C = out["C"]
-    S.part("plant", "What a watt of plant weighs",
-           "None of this depends on the payload, so it is settled before "
-           "the fixed point; only the draw moves as the loop iterates.")
+    S.prose("<b>What a watt of plant weighs.</b>  None of this depends on "
+            "the payload, so it is settled before the fixed point; only the "
+            "draw moves as the loop iterates.")
     # 🚨  THE SOLAR CHAIN IS WORKED OUT ON AN RTG MISSION TOO.  The RTG
     # branch used to return before it, printing the radioisotope figure
     # beside the SOLAR derate as its value (5 against 1.457 on 2006 UE63),
@@ -3369,7 +3364,7 @@ def rtg_plant(S, C):
 
 
 # ------------------------------------------------------ 6. the fixed point
-def part_fixed_point(S, out):
+def fixed_point_steps(S, out):
     """The payload solve, which is circular and is iterated to a fixed point."""
     C, M, B = out["C"], out["M"], out["B"]
     cas, R = M["cascade"], M["R"]
@@ -3377,9 +3372,6 @@ def part_fixed_point(S, out):
            "Payload is solved for, not specified, and the solve is "
            "circular: payload sets feed, feed sets the draw, the draw sets "
            "the plant, and the plant comes out of the payload budget.")
-    S.put("m_rig", "m_rig", "mining hardware mass",
-          C["cfg"].mining_hardware_kg, "kg",
-          cite_config("mining_hardware_kg"))
     S.put("d0", "d_0", "return-vehicle dry-mass floor",
           C["cfg"].return_vehicle_dry_kg, "kg",
           cite_config("return_vehicle_dry_kg"))
@@ -3876,13 +3868,87 @@ def home_share_steps(S, C, M):
            "it rides the return burn, so it is in the return stack below")
 
 
-# ------------------------------------------------- 7. the settled mission
-def part_settled(S, out):
-    """Feed, water, the seal, the power draw, the plant and the EP stage."""
-    C, M, B = out["C"], out["M"], out["B"]
-    cas = M["cascade"]
-    S.part("settled", "The feed, the water and the power it takes",
-           "Settled on the payload the last solve produced.")
+def orbit_inputs(S, out):
+    """The body's orbit, off its Stage 1 row: read before the context, the
+    transfer and the clock use it."""
+    C = out["C"]
+    S.put("a", "a", "semi-major axis", C["a_au"], "AU",
+          cite_body(C, "semi_major_axis_au"))
+    S.put("e", "e", "eccentricity", C["e"], "-",
+          cite_body(C, "eccentricity"))
+    S.put("inc", "i", "inclination", C["inc"], "deg",
+          cite_body(C, "inclination_deg"))
+
+
+def window_steps(S, out):
+    """The wait for a departure window: a property of the body and the
+    destination, fixed before any mission (`asteroid_context`)."""
+    C, DV = out["C"], out["DV"]
+    S.prose("<b>The launch window.</b>  A window recurs at the synodic "
+            "period between the body and the orbit the destination rides, "
+            "and the expected wait is half of it; it lands in the stay.")
+    S.step("T_ast", "T_ast", "orbital period of the body", "a ^ 1.5",
+           "%s ^ 1.5" % P(C["a_au"]), DV["t_ast"], "yr", ["a"],
+           "Kepler's third law in AU and years, where the constant is 1")
+    S.put("a_dest", "a_dest", "the orbit %s is phased against"
+          % C["destination"], DV["a_dest"], "AU",
+          "%s.  <span class='src'>A launch window recurs at the synodic period between the asteroid "
+          "and the body the cargo is delivered to: everything in Earth's "
+          "system rides Earth's orbit, and a Mars delivery waits on "
+          "Earth-Mars alignment.%s</span>"
+          % (read_from(calc_path(),
+                       line=W_dict_line("DELIVERY_ARCHITECTURES",
+                                        C["destination"], "window_phasing_au"),
+                       entry="DELIVERY_ARCHITECTURES['%s']['window_phasing_au']"
+                       % C["destination"]),
+             # Earth's orbit is 1 au to every figure NASA publishes for it
+             # (read 2026-10-19).  calc's Mars figure is not the fact
+             # sheet's J2000 value to five places; it is JPL TR 32-77's
+             # 1950.0 mean element exactly (General_Research rc-603).
+             "  Earth's semi-major axis: NASA's Earth Fact Sheet (NSSDCA) "
+             "gives 149.598 million km, 1 au to the figures it publishes."
+             if DV["a_dest"] == 1.0 else
+             "  Mars's semi-major axis: Source: JPL Technical Report 32-77 "
+             "(NASA-CR-70154), Table 2-1, p. 12, the 1950.0-epoch mean "
+             "element 1.523679 AU.  NASA's Mars Fact Sheet (NSSDCA) gives "
+             "1.52366231 AU for J2000; the 1950.0 figure is the one calc "
+             "keeps."
+             if DV["a_dest"] == W.A_MARS_AU else ""))
+    S.step("T_dest", "T_dest", "the orbit the destination is phased against",
+           "a_dest ^ 1.5", "%s ^ 1.5" % P(DV["a_dest"]), DV["t_dest"], "yr",
+           ["a_dest"])
+    # The model caps the period at ten years (a co-orbital body's windows
+    # never come round, and a real mission takes a worse transfer instead),
+    # and answers one year for a geometry the term cannot speak about.  The
+    # cap BINDS on every near-Earth body whose period is within ~10% of the
+    # destination's, so a formula without it is wrong exactly there.
+    if not (0.05 < C["a_au"] < 100.0) or DV["a_dest"] <= 0:
+        S.step("synodic", "S_syn", "synodic period",
+               "1: a = %s AU lies outside 0.05 < a < 100 AU, the geometry "
+               "calc's synodic term covers, and it answers one year there"
+               % P(C["a_au"]), "1", DV["synodic"], "yr", ["a"])
+    else:
+        S.step("synodic", "S_syn", "synodic period",
+               "min(1 / |1 / T_ast - 1 / T_dest|, 10)",
+               "min(1 / |1 / %s - 1 / %s|, 10)"
+               % (exact(DV["t_ast"]), exact(DV["t_dest"])),
+               DV["synodic"], "yr", ["T_ast", "T_dest"],
+               "capped at ten years: a body whose period nearly matches "
+               "the destination's would otherwise wait for ever")
+    S.step("t_win", "t_win", "expected wait for a departure window",
+           "S_syn / 2" if C["windows"] else "0: windows are not modelled",
+           ("%s / 2" % P(DV["synodic"])) if C["windows"] else "0",
+           DV["window_wait"], "yr", ["synodic"],
+           "this punishes near-Earth bodies hardest: their periods are "
+           "near Earth's, so the windows are years apart")
+
+
+def throughput_steps(S, out):
+    """What the rig can dig in the longest stay: a per-body constant."""
+    C, M = out["C"], out["M"]
+    S.put("m_rig", "m_rig", "mining hardware mass",
+          C["cfg"].mining_hardware_kg, "kg",
+          cite_config("mining_hardware_kg"))
     rate_rig = S.put("gamma", "gamma", "mining rate per kg of rig",
                      C["cfg"].mining_rate_kg_per_day_per_kg_rig,
                      "kg/day per kg of rig",
@@ -3897,6 +3963,283 @@ def part_settled(S, out):
            "rate * t_dig,max",
            "%s * %s" % (P(C["rate_kg_yr"]), P(t_max)),
            M["throughput"], "kg", ["rate", "t_max"])
+
+
+def ep_stage_steps(S, out):
+    """The electric stage, sized on the converging pass's propellant: the
+    last thing the fixed point's last pass does."""
+    C, M = out["C"], out["M"]
+    cas = M["cascade"]
+    S.prose("<b>The stage the last pass sized.</b>  The loop sizes the "
+            "electric stage on each pass's own propellant, and the mission "
+            "flies the one its last pass sized.")
+    if not C["electric"]:
+        S.step("m_EP", "m_EP", "electric stage", "chemical: there is none",
+               "0", 0.0, "kg", ["s_tps"])
+    else:
+        ep = M["ep"]
+        S.prose("Sized on the converging pass's propellant load.  Array "
+                "and power train scale with POWER; the thruster scales "
+                "with THRUST, which owes nothing to efficiency.")
+        S.put("t_burn_yr", "t_burn", "thrust time the stage is sized for",
+              C["cfg"].ep_target_thrust_yr, "yr",
+              cite_config("ep_target_thrust_yr"))
+        S.put("eta_thr", "eta", "thruster efficiency", C["thruster_eff"], "-",
+              cite_table_row(C["pro"], "propellants.csv",
+                             C["pro"].raw("name"), (),
+                             column="thruster_efficiency"))
+        S.put("sig_thr", "sigma_thr", "thruster specific mass",
+              C["thruster_kg_per_n"], "kg/N",
+              cite_table_row(C["pro"], "propellants.csv",
+                             C["pro"].raw("name"), ("thrust_scaling",),
+                             column="thruster_kg_per_n"))
+        S.put("sig_ppu", "sigma_PPU", "power processing unit specific mass",
+              C["ppu_kg_per_kw"], "kg/kW",
+              cite_ops(C, "Power processing unit specific mass"))
+        # The converging pass's closed form, carried on to its propellant.
+        # This step printed the two loads and derived neither.
+        R_ = M["R"]
+        homed = "hw_cf" in S.tag
+        hw_tag, hw_sym = (("hw_cf", "m_hw,cf") if homed
+                          else ("hw_solved", "m_hw,solved"))
+        d_tag, d_sym = ("d_ret", "d_ret") if homed else ("d0", "d_0")
+        dry = cas["m_pay"] * (1.0 + cas["struct_frac"]) + cas["d0"]
+        S.step("dry_cf", "dry_cf", "the returning stack the closed form "
+               "solved", "m_pay,cf (1 + f_solved) + %s" % d_sym,
+               "%s * (1 + %s) + %s" % (P(cas["m_pay"]),
+                                       P(cas["struct_frac"]), P(cas["d0"])),
+               dry, "kg", ["m_pay_cf", "f_solved", d_tag])
+        S.step("after_cf", "m_after,cf", "post-burn, at that pass",
+               "k_ret * s_TPS * dry_cf",
+               "%s * %s * %s" % (P(R_["k_ret"]), P(cas["s_tps"]), P(dry)),
+               cas["m_after"], "kg", ["k_ret", "s_tps", "dry_cf"])
+        S.step("rprop_cf", "m_rprop,cf", "return propellant, at that pass",
+               "m_after,cf (R_ret - 1)",
+               "%s * (%s - 1)" % (P(cas["m_after"]), P(R_["R_ret"])),
+               cas["m_rprop"], "kg", ["after_cf", "R_ret"])
+        S.step("at_cf", "m_at,cf", "at the asteroid, at that pass",
+               hw_sym + " + " + d_sym + " + f_solved m_pay,cf + tps_frac "
+               "dry_cf + t m_rprop,cf" + ("" if C["isru"] else " + m_rprop,cf"),
+               "%s + %s + %s * %s + %s * %s + %s * %s%s"
+               % (P(cas["hardware_kg"]), P(cas["d0"]),
+                  P(cas["struct_frac"]), P(cas["m_pay"]), P(C["tps_frac"]),
+                  P(dry), P(R_["t"]), P(cas["m_rprop"]),
+                  "" if C["isru"] else " + " + P(cas["m_rprop"])),
+               cas["m_at"], "kg",
+               [hw_tag, d_tag, "f_solved", "m_pay_cf", "tps_frac",
+                "dry_cf", "tank_frac", "rprop_cf"])
+        S.step("oprop_cf", "m_oprop,cf", "outbound propellant, at that pass",
+               "m_at,cf k_out (R_out - 1)",
+               "%s * %s * (%s - 1)" % (P(cas["m_at"]), P(R_["k_out"]),
+                                       P(R_["R_out"])),
+               cas["m_oprop"], "kg", ["at_cf", "k_out", "R_out"])
+        if C["isru"]:
+            # calc's ISRU cascade hands the stage sizing a PLACEHOLDER: the
+            # empty stack's outbound load and no return propellant.  The
+            # page shows the load the model used, and says that it is not
+            # the load flown.
+            empty = cas["hardware_kg"] + R_["k_ret"] * cas["s_tps"] * cas["d0"]
+            S.step("empty_cf", "m_empty", "the stack with no payload, as the "
+                   "ISRU cascade states it",
+                   "%s + k_ret * s_TPS * %s" % (hw_sym, d_sym),
+                   "%s + %s * %s * %s" % (P(cas["hardware_kg"]),
+                                          P(R_["k_ret"]), P(cas["s_tps"]),
+                                          P(cas["d0"])),
+                   empty, "kg", [hw_tag, "k_ret", "s_tps", d_tag])
+            S.step("m_prop_ep", "m_prop", "the load the stage is sized on",
+                   "m_empty * k_out * R_out - m_empty",
+                   "%s * %s * %s - %s" % (P(empty), P(R_["k_out"]),
+                                          P(R_["R_out"]), P(empty)),
+                   cas["m_prop_ep"], "kg", ["empty_cf", "k_out", "R_out"],
+                   "NOT the load flown, which is m_oprop,cf + m_rprop,cf = "
+                   + P(cas["m_prop"]) + " kg: calc's ISRU cascade returns "
+                   "the empty stack's outbound propellant and no return "
+                   "propellant as a placeholder, and its _ep_stage_kg sizes "
+                   "the stage off that")
+            S.claim("%s + %s" % (P(cas["m_oprop"]), P(cas["m_rprop"])),
+                    cas["m_prop"], "the load flown at that pass",
+                    ["oprop_cf", "rprop_cf"])
+        else:
+            S.step("m_prop_ep", "m_prop", "the load the stage is sized on",
+                   "m_oprop,cf + m_rprop,cf",
+                   "%s + %s" % (P(cas["m_oprop"]), P(cas["m_rprop"])),
+                   cas["m_prop_ep"], "kg", ["oprop_cf", "rprop_cf"],
+                   "the converging pass's propellant: the stage flown is the "
+                   "one that pass sized")
+        secs = C["cfg"].ep_target_thrust_yr * 365.25 * 24.0 * 3600.0
+        S.step("t_burn_s", "t_burn (s)", "thrust time, in seconds",
+               "t_burn * 365.25 * 24 * 3600",
+               "%s * 365.25 * 24 * 3600" % P(C["cfg"].ep_target_thrust_yr),
+               secs, "s", ["t_burn_yr"])
+        units = ep.get("units")
+        pair = ep.get("flew") == "pair"
+        sh = units["shared"] if pair else ep
+        x, xs = ("_sh", ",shared") if pair else ("", "")
+        S.step("P_ep" + x, "P_EP" + xs, "electric power",
+               "m_prop v_e v_e / (2 eta t)",
+               "%s * %s * %s / (2 * %s * %s)"
+               % (P(cas["m_prop_ep"]), P(C["ve"]), P(C["ve"]),
+                  P(C["thruster_eff"]), P(secs)),
+               sh["power"], "W",
+               ["m_prop_ep", "ve", "eta_thr", "t_burn_s"])
+        S.step("T_ep" + x, "T" + xs, "thrust", "m_prop v_e / t",
+               "%s * %s / %s" % (P(cas["m_prop_ep"]), P(C["ve"]), P(secs)),
+               sh["thrust"], "N", ["m_prop_ep", "ve", "t_burn_s"])
+        S.step("ep_array" + x, "array" + xs, "the cruise array",
+               "P_EP%s / w_bare" % xs,
+               "%s / %s" % (P(sh["power"]), P(C["w_bare"])),
+               sh["array"], "kg", ["P_ep" + x, "w_bare"],
+               "the BARE figure: a cruise array is in permanent sunlight, "
+               "and it is the PROCESSING plant that stands in shadow")
+        S.step("ep_ppu" + x, "PPU" + xs, "power processing",
+               "(P_EP%s / 1000) * sigma_PPU" % xs,
+               "%s / 1000 * %s" % (P(sh["power"]), P(C["ppu_kg_per_kw"])),
+               sh["ppu"], "kg", ["P_ep" + x, "sig_ppu"])
+        S.step("ep_thr" + x, "thruster" + xs, "the thruster",
+               "T%s * sigma_thr" % xs,
+               "%s * %s" % (P(sh["thrust"]), P(C["thruster_kg_per_n"])),
+               sh["thruster"], "kg", ["T_ep" + x, "sig_thr"])
+        S.step("m_EP" + x, "m_EP" + xs,
+               "the one stage, sized for both legs" if units
+               else "electric stage", "array + PPU + thruster",
+               "%s + %s + %s" % (P(sh["array"]), P(sh["ppu"]),
+                                 P(sh["thruster"])),
+               sh["mass"], "kg", ["ep_array" + x, "ep_ppu" + x, "ep_thr" + x])
+        if units:
+            ep_unit_steps(S, C, M, units)
+        home_share_steps(S, C, M)
+
+
+def hold_walk(S, out):
+    """The fractional knapsack that decides what comes home."""
+    C, M = out["C"], out["M"]
+    S.prose("<b>The hold.</b>  A fractional knapsack: with a fixed mass "
+            "budget and divisible per-kilogram-priced phases, greedy by $/kg "
+            "is provably optimal.")
+    if C["beneficiated"]:
+        S.prose("Supply is <b>feed x f_c x eps_rec</b>; the walk takes "
+                "<b>min(supply, hold left)</b> in descending price "
+                "order.")
+        frac = dict((n, f) for n, f, _p in C["phases"])
+        rows = []
+        for n, w in enumerate(M["load"]["walk"], 1):
+            supply = S.claim("%s * %s * %s"
+                             % (P(M["feed"]), P(frac[w["phase"]]),
+                                P(C["recovery"])), w["supply"],
+                             "%s supply" % w["phase"])
+            take = S.claim("min(%s, %s)" % (P(w["supply"]), P(w["hold"])),
+                           w["take"], "%s taken" % w["phase"])
+            rows.append([ordinal(n), D.esc(w["phase"]), "$" + P(w["price"]),
+                         P(frac[w["phase"]]), supply, P(w["supply"]),
+                         P(w["hold"]), take, P(w["take"]),
+                         "hold full" if w["take"] <= 0
+                         else ("hold ran out" if w["take"] < w["supply"]
+                               else "all the feed had")])
+        S.block(D.table(["#", "phase", "$/kg", "f_c", "supply worked out",
+                         "supply (kg)", "hold left (kg)", "taken worked out",
+                         "taken (kg)", "what stopped it"], rows, "wide"))
+    else:
+        S.prose("Run-of-mine ore is not sorted: the hold carries the body's "
+                "own blend, phase by phase in its own proportions, "
+                "normalised by the sum of the fractions.")
+        fracs = [(n, f) for n, f, _p in C["phases"]]
+        f_sum = sum(f for _n, f in fracs)
+        rows = []
+        for name, f in fracs:
+            kg = M["load"]["mix"][name]
+            work = S.claim("%s * %s / %s" % (P(M["m_pay"]), P(f), P(f_sum)),
+                           kg, "%s in the raw hold" % name)
+            rows.append([D.esc(name), P(f), work, P(kg)])
+        S.block(D.table(["phase", "f_c", "kg worked out (m_pay f_c / sum f)",
+                         "kg"], rows))
+    S.step("hold_value", "V_hold", "what the load is worth, unbounded",
+           "sum over phases of taken * P_c",
+           " + ".join("%s * %s" % (P(v), P(dict(
+               (n, p) for n, _f, p in C["phases"])[k]))
+               for k, v in M["load"]["mix"].items()),
+           M["load"]["value"], "$",
+           ["m_pay", "feed"] + phase_price_keys(S, C, M["load"]["mix"]))
+    S.step("hold_per_kg", "V_hold/kg", "blended value of the hold",
+           "V_hold / m_pay",
+           "%s / %s" % (P(M["load"]["value"]), P(M["m_pay"])),
+           M["load"]["usd_per_kg"], "$/kg", ["hold_value", "m_pay"],
+           "a factor of %s on the body's own blend, which is %s / %s"
+           % (P(M["load"]["usd_per_kg"] / C["bulk"], 4),
+              P(M["load"]["usd_per_kg"]), P(C["bulk"])))
+    S.claim("%s / %s" % (P(M["load"]["usd_per_kg"]), P(C["bulk"])),
+            M["load"]["usd_per_kg"] / C["bulk"], "the enrichment factor")
+
+
+def cargo_volume(S, out):
+    """The volume the hold flown occupies, held to the fairing after the
+    stack is built (`model_cargo_volume`)."""
+    C, M = out["C"], out["M"]
+    dens = C.get("phase_density") or {}
+    if C["beneficiated"] and M["load"]["mix"] and dens:
+        # calc 1.45.0 (`model_cargo_volume`): a concentrate is measured at
+        # its phases' own densities, unpacked; a phase the Stage 2 table
+        # states no density for takes the body's.
+        uses = ["m_pay"]
+        for name in M["load"]["mix"]:
+            if name in dens:
+                key = "rho_" + name.replace(" ", "_").replace("-", "_")
+                if key not in S.tag:
+                    S.put(key, "rho_" + name, "density of %s" % name,
+                          dens[name], "g/cm3",
+                          cite_column(C, name, "density_gcm3"))
+                uses.append(key)
+            elif "rho" not in uses:
+                uses.append("rho")
+        S.step("ret_vol", "V_ret", "volume the cargo occupies",
+               "sum over phases of kg / rho_phase, / 1000",
+               "(%s) / 1000" % " + ".join(
+                   "%s / %s" % (P(kg), P(dens.get(name, C["rho"])))
+                   for name, kg in M["load"]["mix"].items()),
+               M["ret_vol"], "m3", uses,
+               "each phase at its own density; one with none stated takes "
+               "the body's")
+    else:
+        S.step("ret_vol", "V_ret", "volume the cargo occupies",
+               "m_pay / rho / 1000",
+               "%s / %s / 1000" % (P(M["m_pay"]), P(C["rho"])),
+               M["ret_vol"], "m3", ["m_pay", "rho"])
+def part_context(S, out):
+    """What the body fixes before any mission is tried: `asteroid_context`
+    works these out once per body, ahead of every candidate."""
+    S.part("context", "What the body fixes before any mission is tried",
+           "The model works these out once for the body, before it tries a "
+           "single vehicle, propellant or ratio: what the rig can dig in the "
+           "longest stay, how long a window takes to come round, and what a "
+           "watt of plant weighs on this body.")
+    throughput_steps(S, out)
+    window_steps(S, out)
+    plant_rating_steps(S, out)
+
+
+def part_fixed_point(S, out):
+    """The closed form the loop solves, its last pass, and the stage that
+    pass sized."""
+    fixed_point_steps(S, out)
+    ep_stage_steps(S, out)
+
+
+def part_stack(S, out):
+    """The launch stack on the settled hardware, then the cargo's volume."""
+    stack_steps(S, out)
+    cargo_volume(S, out)
+
+
+# ------------------------------------------------- 7. the settled mission
+def part_settled(S, out):
+    """Feed, water, the seal, the power draw, the plant and the EP stage."""
+    C, M, B = out["C"], out["M"], out["B"]
+    cas = M["cascade"]
+    S.part("settled", "The mission settled: payload, hold, return stack "
+           "and power",
+           "Settled on the payload the last solve produced, in the model's "
+           "own order: the payload and the feed, the hold they fill, the "
+           "water it carries and its seal, the return stack, then the dig "
+           "and the plant that powers it.")
     S.put("V_fair", "V_fair", "fairing volume", C["fairing_m3"], "m3",
           (cite_code(calc_path(), "DEFAULT_FAIRING_VOLUME_M3")
            + ", the model's default, because the vehicle's own cell, "
@@ -4036,9 +4379,9 @@ def part_settled(S, out):
                "feed / m_pay",
                "%s / %s" % (P(M["feed"]), P(pay)),
                M["ratio"], "-", ["feed", "m_pay"], why)
-        water_note = ("the water the knapsack in %s loads; it is the "
-                      "concentrate's own water, not the body's fraction"
-                      % ref("hold"))
+        hold_walk(S, out)
+        water_note = ("the water the knapsack above loads; it is the "
+                      "concentrate's own water, not the body's fraction")
         S.step("water", "water", "water in the hold",
                "the water phase of the hold's mix" if M["water"] else
                "0: the hold's mix has no water phase", P(M["water"]),
@@ -4048,6 +4391,7 @@ def part_settled(S, out):
                P(pay), M["feed"], "kg", ["m_pay"],
                "not concentrating means the feed and the payload are the "
                "same rock")
+        hold_walk(S, out)
         S.step("water", "water", "water in the hold", "m_pay * f_water",
                "%s * %s" % (P(pay), P(C["ice_frac"])),
                M["water"], "kg", ["m_pay", "f_water"])
@@ -4074,6 +4418,10 @@ def part_settled(S, out):
                "%s * %s" % (P(M["isru_prop"]), P(C["isru_feed_per_kg_prop"])),
                M["isru_feed"], "kg", ["m_rprop", "k_feed"],
                "re-settled on the stack actually flown")
+    else:
+        S.prose("<b>The return stack</b>, sized on the payload flown before "
+                "the dig and the plant, as the model sizes it.")
+        return_stack_steps(S, out)
     S.put("t_floor", "t_floor", "station-keeping floor on the stay",
           C["cfg"].station_keeping_floor_yr, "yr",
           cite_config("station_keeping_floor_yr"))
@@ -4195,141 +4543,6 @@ def part_settled(S, out):
            "%s / %s" % (P(M["draw"]), P(C["plant_w_per_kg"])),
            M["plant"], "kg", ["draw", "w_plant"])
 
-    if not C["electric"]:
-        S.step("m_EP", "m_EP", "electric stage", "chemical: there is none",
-               "0", 0.0, "kg", ["m_plant"])
-    else:
-        ep = M["ep"]
-        S.prose("Sized on the converging pass's propellant load.  Array "
-                "and power train scale with POWER; the thruster scales "
-                "with THRUST, which owes nothing to efficiency.")
-        S.put("t_burn_yr", "t_burn", "thrust time the stage is sized for",
-              C["cfg"].ep_target_thrust_yr, "yr",
-              cite_config("ep_target_thrust_yr"))
-        S.put("eta_thr", "eta", "thruster efficiency", C["thruster_eff"], "-",
-              cite_table_row(C["pro"], "propellants.csv",
-                             C["pro"].raw("name"), (),
-                             column="thruster_efficiency"))
-        S.put("sig_thr", "sigma_thr", "thruster specific mass",
-              C["thruster_kg_per_n"], "kg/N",
-              cite_table_row(C["pro"], "propellants.csv",
-                             C["pro"].raw("name"), ("thrust_scaling",),
-                             column="thruster_kg_per_n"))
-        S.put("sig_ppu", "sigma_PPU", "power processing unit specific mass",
-              C["ppu_kg_per_kw"], "kg/kW",
-              cite_ops(C, "Power processing unit specific mass"))
-        # The converging pass's closed form, carried on to its propellant.
-        # This step printed the two loads and derived neither.
-        R_ = M["R"]
-        homed = "hw_cf" in S.tag
-        hw_tag, hw_sym = (("hw_cf", "m_hw,cf") if homed
-                          else ("hw_solved", "m_hw,solved"))
-        d_tag, d_sym = ("d_ret", "d_ret") if homed else ("d0", "d_0")
-        dry = cas["m_pay"] * (1.0 + cas["struct_frac"]) + cas["d0"]
-        S.step("dry_cf", "dry_cf", "the returning stack the closed form "
-               "solved", "m_pay,cf (1 + f_solved) + %s" % d_sym,
-               "%s * (1 + %s) + %s" % (P(cas["m_pay"]),
-                                       P(cas["struct_frac"]), P(cas["d0"])),
-               dry, "kg", ["m_pay_cf", "f_solved", d_tag])
-        S.step("after_cf", "m_after,cf", "post-burn, at that pass",
-               "k_ret * s_TPS * dry_cf",
-               "%s * %s * %s" % (P(R_["k_ret"]), P(cas["s_tps"]), P(dry)),
-               cas["m_after"], "kg", ["k_ret", "s_tps", "dry_cf"])
-        S.step("rprop_cf", "m_rprop,cf", "return propellant, at that pass",
-               "m_after,cf (R_ret - 1)",
-               "%s * (%s - 1)" % (P(cas["m_after"]), P(R_["R_ret"])),
-               cas["m_rprop"], "kg", ["after_cf", "R_ret"])
-        S.step("at_cf", "m_at,cf", "at the asteroid, at that pass",
-               hw_sym + " + " + d_sym + " + f_solved m_pay,cf + tps_frac "
-               "dry_cf + t m_rprop,cf" + ("" if C["isru"] else " + m_rprop,cf"),
-               "%s + %s + %s * %s + %s * %s + %s * %s%s"
-               % (P(cas["hardware_kg"]), P(cas["d0"]),
-                  P(cas["struct_frac"]), P(cas["m_pay"]), P(C["tps_frac"]),
-                  P(dry), P(R_["t"]), P(cas["m_rprop"]),
-                  "" if C["isru"] else " + " + P(cas["m_rprop"])),
-               cas["m_at"], "kg",
-               [hw_tag, d_tag, "f_solved", "m_pay_cf", "tps_frac",
-                "dry_cf", "tank_frac", "rprop_cf"])
-        S.step("oprop_cf", "m_oprop,cf", "outbound propellant, at that pass",
-               "m_at,cf k_out (R_out - 1)",
-               "%s * %s * (%s - 1)" % (P(cas["m_at"]), P(R_["k_out"]),
-                                       P(R_["R_out"])),
-               cas["m_oprop"], "kg", ["at_cf", "k_out", "R_out"])
-        if C["isru"]:
-            # calc's ISRU cascade hands the stage sizing a PLACEHOLDER: the
-            # empty stack's outbound load and no return propellant.  The
-            # page shows the load the model used, and says that it is not
-            # the load flown.
-            empty = cas["hardware_kg"] + R_["k_ret"] * cas["s_tps"] * cas["d0"]
-            S.step("empty_cf", "m_empty", "the stack with no payload, as the "
-                   "ISRU cascade states it",
-                   "%s + k_ret * s_TPS * %s" % (hw_sym, d_sym),
-                   "%s + %s * %s * %s" % (P(cas["hardware_kg"]),
-                                          P(R_["k_ret"]), P(cas["s_tps"]),
-                                          P(cas["d0"])),
-                   empty, "kg", [hw_tag, "k_ret", "s_tps", d_tag])
-            S.step("m_prop_ep", "m_prop", "the load the stage is sized on",
-                   "m_empty * k_out * R_out - m_empty",
-                   "%s * %s * %s - %s" % (P(empty), P(R_["k_out"]),
-                                          P(R_["R_out"]), P(empty)),
-                   cas["m_prop_ep"], "kg", ["empty_cf", "k_out", "R_out"],
-                   "NOT the load flown, which is m_oprop,cf + m_rprop,cf = "
-                   + P(cas["m_prop"]) + " kg: calc's ISRU cascade returns "
-                   "the empty stack's outbound propellant and no return "
-                   "propellant as a placeholder, and its _ep_stage_kg sizes "
-                   "the stage off that")
-            S.claim("%s + %s" % (P(cas["m_oprop"]), P(cas["m_rprop"])),
-                    cas["m_prop"], "the load flown at that pass",
-                    ["oprop_cf", "rprop_cf"])
-        else:
-            S.step("m_prop_ep", "m_prop", "the load the stage is sized on",
-                   "m_oprop,cf + m_rprop,cf",
-                   "%s + %s" % (P(cas["m_oprop"]), P(cas["m_rprop"])),
-                   cas["m_prop_ep"], "kg", ["oprop_cf", "rprop_cf"],
-                   "the converging pass's propellant: the stage flown is the "
-                   "one that pass sized")
-        secs = C["cfg"].ep_target_thrust_yr * 365.25 * 24.0 * 3600.0
-        S.step("t_burn_s", "t_burn (s)", "thrust time, in seconds",
-               "t_burn * 365.25 * 24 * 3600",
-               "%s * 365.25 * 24 * 3600" % P(C["cfg"].ep_target_thrust_yr),
-               secs, "s", ["t_burn_yr"])
-        units = ep.get("units")
-        pair = ep.get("flew") == "pair"
-        sh = units["shared"] if pair else ep
-        x, xs = ("_sh", ",shared") if pair else ("", "")
-        S.step("P_ep" + x, "P_EP" + xs, "electric power",
-               "m_prop v_e v_e / (2 eta t)",
-               "%s * %s * %s / (2 * %s * %s)"
-               % (P(cas["m_prop_ep"]), P(C["ve"]), P(C["ve"]),
-                  P(C["thruster_eff"]), P(secs)),
-               sh["power"], "W",
-               ["m_prop_ep", "ve", "eta_thr", "t_burn_s"])
-        S.step("T_ep" + x, "T" + xs, "thrust", "m_prop v_e / t",
-               "%s * %s / %s" % (P(cas["m_prop_ep"]), P(C["ve"]), P(secs)),
-               sh["thrust"], "N", ["m_prop_ep", "ve", "t_burn_s"])
-        S.step("ep_array" + x, "array" + xs, "the cruise array",
-               "P_EP%s / w_bare" % xs,
-               "%s / %s" % (P(sh["power"]), P(C["w_bare"])),
-               sh["array"], "kg", ["P_ep" + x, "w_bare"],
-               "the BARE figure: a cruise array is in permanent sunlight, "
-               "and it is the PROCESSING plant that stands in shadow")
-        S.step("ep_ppu" + x, "PPU" + xs, "power processing",
-               "(P_EP%s / 1000) * sigma_PPU" % xs,
-               "%s / 1000 * %s" % (P(sh["power"]), P(C["ppu_kg_per_kw"])),
-               sh["ppu"], "kg", ["P_ep" + x, "sig_ppu"])
-        S.step("ep_thr" + x, "thruster" + xs, "the thruster",
-               "T%s * sigma_thr" % xs,
-               "%s * %s" % (P(sh["thrust"]), P(C["thruster_kg_per_n"])),
-               sh["thruster"], "kg", ["T_ep" + x, "sig_thr"])
-        S.step("m_EP" + x, "m_EP" + xs,
-               "the one stage, sized for both legs" if units
-               else "electric stage", "array + PPU + thruster",
-               "%s + %s + %s" % (P(sh["array"]), P(sh["ppu"]),
-                                 P(sh["thruster"])),
-               sh["mass"], "kg", ["ep_array" + x, "ep_ppu" + x, "ep_thr" + x])
-        if units:
-            ep_unit_steps(S, C, M, units)
-        home_share_steps(S, C, M)
     if M.get("isru_plant", 0.0) > 0:
         S.step("m_hw", "m_hw", "hardware, as flown",
                "m_rig + m_plant + m_EP + m_ref + m_iplant",
@@ -4465,7 +4678,7 @@ def part_refinery(S, C, M, hrs):
                # The kilograms are the knapsack's, which is laid out later:
                # it fills this same payload, so it is a table, not a step.
                "each phase's kilograms are what the hold's walk takes, in "
-               "the TAKEN column of %s" % ref("hold"))
+               "the TAKEN column of the hold above")
     else:
         S.step("e_raw", "e_raw", "refining energy per kg of ore",
                "sum over phases of f * e_ref",
@@ -4551,7 +4764,7 @@ def return_stack_steps(S, out):
            "made at the asteroid" if C["isru"] else "")
 
 
-def part_stack(S, out):
+def stack_steps(S, out):
     """The stack rebuilt on settled hardware, and what closes it."""
     C, M, B = out["C"], out["M"], out["B"]
     R, cas = M["R"], M["cascade"]
@@ -4561,8 +4774,11 @@ def part_stack(S, out):
            "difference is the whole launch margin." % ref("settled"))
     if "m_rprop" in S.tag:
         S.prose("The return vehicle, its heat shield and the return "
-                "propellant were sized in %s, because this mission makes "
-                "that propellant from the rock." % ref("settled"))
+                "propellant were sized in %s, before the dig and the plant, "
+                "%s."
+                % (ref("settled"),
+                   "because this mission makes that propellant from the rock"
+                   if C["isru"] else "as the model sizes them"))
     return_stack_steps(S, out)
     S.step("m_tank_ret", "m_tank,ret", "return tankage", "t * m_rprop",
            "%s * %s" % (P(R["t"]), P(M["m_rprop"])),
@@ -4682,60 +4898,6 @@ def part_clock(S, out):
            "Extraction is rate-limited, so the dig reaches the duration, "
            "the ops cost and the cadence.  The duration is the LONGER of "
            "two clocks.")
-    S.step("T_ast", "T_ast", "orbital period of the body", "a ^ 1.5",
-           "%s ^ 1.5" % P(C["a_au"]), DV["t_ast"], "yr", ["a"],
-           "Kepler's third law in AU and years, where the constant is 1")
-    S.put("a_dest", "a_dest", "the orbit %s is phased against"
-          % C["destination"], DV["a_dest"], "AU",
-          "%s.  <span class='src'>A launch window recurs at the synodic period between the asteroid "
-          "and the body the cargo is delivered to: everything in Earth's "
-          "system rides Earth's orbit, and a Mars delivery waits on "
-          "Earth-Mars alignment.%s</span>"
-          % (read_from(calc_path(),
-                       line=W_dict_line("DELIVERY_ARCHITECTURES",
-                                        C["destination"], "window_phasing_au"),
-                       entry="DELIVERY_ARCHITECTURES['%s']['window_phasing_au']"
-                       % C["destination"]),
-             # Earth's orbit is 1 au to every figure NASA publishes for it
-             # (read 2026-10-19).  calc's Mars figure is not the fact
-             # sheet's J2000 value to five places; it is JPL TR 32-77's
-             # 1950.0 mean element exactly (General_Research rc-603).
-             "  Earth's semi-major axis: NASA's Earth Fact Sheet (NSSDCA) "
-             "gives 149.598 million km, 1 au to the figures it publishes."
-             if DV["a_dest"] == 1.0 else
-             "  Mars's semi-major axis: Source: JPL Technical Report 32-77 "
-             "(NASA-CR-70154), Table 2-1, p. 12, the 1950.0-epoch mean "
-             "element 1.523679 AU.  NASA's Mars Fact Sheet (NSSDCA) gives "
-             "1.52366231 AU for J2000; the 1950.0 figure is the one calc "
-             "keeps."
-             if DV["a_dest"] == W.A_MARS_AU else ""))
-    S.step("T_dest", "T_dest", "the orbit the destination is phased against",
-           "a_dest ^ 1.5", "%s ^ 1.5" % P(DV["a_dest"]), DV["t_dest"], "yr",
-           ["a_dest"])
-    # The model caps the period at ten years (a co-orbital body's windows
-    # never come round, and a real mission takes a worse transfer instead),
-    # and answers one year for a geometry the term cannot speak about.  The
-    # cap BINDS on every near-Earth body whose period is within ~10% of the
-    # destination's, so a formula without it is wrong exactly there.
-    if not (0.05 < C["a_au"] < 100.0) or DV["a_dest"] <= 0:
-        S.step("synodic", "S_syn", "synodic period",
-               "1: a = %s AU lies outside 0.05 < a < 100 AU, the geometry "
-               "calc's synodic term covers, and it answers one year there"
-               % P(C["a_au"]), "1", DV["synodic"], "yr", ["a"])
-    else:
-        S.step("synodic", "S_syn", "synodic period",
-               "min(1 / |1 / T_ast - 1 / T_dest|, 10)",
-               "min(1 / |1 / %s - 1 / %s|, 10)"
-               % (exact(DV["t_ast"]), exact(DV["t_dest"])),
-               DV["synodic"], "yr", ["T_ast", "T_dest"],
-               "capped at ten years: a body whose period nearly matches "
-               "the destination's would otherwise wait for ever")
-    S.step("t_win", "t_win", "expected wait for a departure window",
-           "S_syn / 2" if C["windows"] else "0: windows are not modelled",
-           ("%s / 2" % P(DV["synodic"])) if C["windows"] else "0",
-           DV["window_wait"], "yr", ["synodic"],
-           "this punishes near-Earth bodies hardest: their periods are "
-           "near Earth's, so the windows are years apart")
     S.step("stay", "t_stay", "time at the asteroid", "t_dig + t_win",
            "%s + %s" % (P(M["dig_yr"]), P(DV["window_wait"])),
            M["stay"], "yr", ["t_dig", "t_win"])
@@ -4826,94 +4988,6 @@ def part_clock(S, out):
 
 
 # ------------------------------------------------------------ 10. the hold
-def part_hold(S, out):
-    """The fractional knapsack that decides what comes home."""
-    C, M = out["C"], out["M"]
-    S.part("hold", "The hold",
-           "A fractional knapsack: with a fixed mass budget and divisible "
-           "per-kilogram-priced phases, greedy by $/kg is provably "
-           "optimal.")
-    if C["beneficiated"]:
-        S.prose("Supply is <b>feed x f_c x eps_rec</b>; the walk takes "
-                "<b>min(supply, hold left)</b> in descending price "
-                "order.")
-        frac = dict((n, f) for n, f, _p in C["phases"])
-        rows = []
-        for n, w in enumerate(M["load"]["walk"], 1):
-            supply = S.claim("%s * %s * %s"
-                             % (P(M["feed"]), P(frac[w["phase"]]),
-                                P(C["recovery"])), w["supply"],
-                             "%s supply" % w["phase"])
-            take = S.claim("min(%s, %s)" % (P(w["supply"]), P(w["hold"])),
-                           w["take"], "%s taken" % w["phase"])
-            rows.append([ordinal(n), D.esc(w["phase"]), "$" + P(w["price"]),
-                         P(frac[w["phase"]]), supply, P(w["supply"]),
-                         P(w["hold"]), take, P(w["take"]),
-                         "hold full" if w["take"] <= 0
-                         else ("hold ran out" if w["take"] < w["supply"]
-                               else "all the feed had")])
-        S.block(D.table(["#", "phase", "$/kg", "f_c", "supply worked out",
-                         "supply (kg)", "hold left (kg)", "taken worked out",
-                         "taken (kg)", "what stopped it"], rows, "wide"))
-    else:
-        S.prose("Run-of-mine ore is not sorted: the hold carries the body's "
-                "own blend, phase by phase in its own proportions, "
-                "normalised by the sum of the fractions.")
-        fracs = [(n, f) for n, f, _p in C["phases"]]
-        f_sum = sum(f for _n, f in fracs)
-        rows = []
-        for name, f in fracs:
-            kg = M["load"]["mix"][name]
-            work = S.claim("%s * %s / %s" % (P(M["m_pay"]), P(f), P(f_sum)),
-                           kg, "%s in the raw hold" % name)
-            rows.append([D.esc(name), P(f), work, P(kg)])
-        S.block(D.table(["phase", "f_c", "kg worked out (m_pay f_c / sum f)",
-                         "kg"], rows))
-    S.step("hold_value", "V_hold", "what the load is worth, unbounded",
-           "sum over phases of taken * P_c",
-           " + ".join("%s * %s" % (P(v), P(dict(
-               (n, p) for n, _f, p in C["phases"])[k]))
-               for k, v in M["load"]["mix"].items()),
-           M["load"]["value"], "$",
-           ["m_pay", "feed"] + phase_price_keys(S, C, M["load"]["mix"]))
-    S.step("hold_per_kg", "V_hold/kg", "blended value of the hold",
-           "V_hold / m_pay",
-           "%s / %s" % (P(M["load"]["value"]), P(M["m_pay"])),
-           M["load"]["usd_per_kg"], "$/kg", ["hold_value", "m_pay"],
-           "a factor of %s on the body's own blend, which is %s / %s"
-           % (P(M["load"]["usd_per_kg"] / C["bulk"], 4),
-              P(M["load"]["usd_per_kg"]), P(C["bulk"])))
-    S.claim("%s / %s" % (P(M["load"]["usd_per_kg"]), P(C["bulk"])),
-            M["load"]["usd_per_kg"] / C["bulk"], "the enrichment factor")
-    dens = C.get("phase_density") or {}
-    if C["beneficiated"] and M["load"]["mix"] and dens:
-        # calc 1.45.0 (`model_cargo_volume`): a concentrate is measured at
-        # its phases' own densities, unpacked; a phase the Stage 2 table
-        # states no density for takes the body's.
-        uses = ["m_pay"]
-        for name in M["load"]["mix"]:
-            if name in dens:
-                key = "rho_" + name.replace(" ", "_").replace("-", "_")
-                if key not in S.tag:
-                    S.put(key, "rho_" + name, "density of %s" % name,
-                          dens[name], "g/cm3",
-                          cite_column(C, name, "density_gcm3"))
-                uses.append(key)
-            elif "rho" not in uses:
-                uses.append("rho")
-        S.step("ret_vol", "V_ret", "volume the cargo occupies",
-               "sum over phases of kg / rho_phase, / 1000",
-               "(%s) / 1000" % " + ".join(
-                   "%s / %s" % (P(kg), P(dens.get(name, C["rho"])))
-                   for name, kg in M["load"]["mix"].items()),
-               M["ret_vol"], "m3", uses,
-               "each phase at its own density; one with none stated takes "
-               "the body's")
-    else:
-        S.step("ret_vol", "V_ret", "volume the cargo occupies",
-               "m_pay / rho / 1000",
-               "%s / %s / 1000" % (P(M["m_pay"]), P(C["rho"])),
-               M["ret_vol"], "m3", ["m_pay", "rho"])
 
 
 # ---------------------------------------------------------- 11. the market
@@ -7996,10 +8070,10 @@ def build_sheet(out):
     _HERE["files"] = dict(out["C"].get("files") or {})
     _HERE["rows"] = page_rows(out)
     builders = {"constants": part_constants, "body": part_body,
-                "prices": part_prices, "transfer": part_transfer,
-                "ratios": part_ratios, "plant": part_plant_rating,
+                "prices": part_prices, "context": part_context,
+                "transfer": part_transfer, "ratios": part_ratios,
                 "fixed_point": part_fixed_point, "settled": part_settled,
-                "stack": part_stack, "clock": part_clock, "hold": part_hold,
+                "stack": part_stack, "clock": part_clock,
                 "market": part_market, "searches": part_searches,
                 "reliability": part_reliability, "cost": part_cost,
                 "answer": part_answer, "checks": part_checks}
