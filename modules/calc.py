@@ -1417,7 +1417,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.9"
+    pipeline_version: str = "1.49.10"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -1663,7 +1663,7 @@ print(f"    Market         : {CONFIG.market_model}"
 # ─────────────────────────────────────────────────────────────────────────────
 # CATALOG LOADER  (reads Module 1, 2, 3 CSVs)
 # ─────────────────────────────────────────────────────────────────────────────
-def _load_csv(path: str, label: str) -> pd.DataFrame:
+def _load_csv(path: str, label: str, cache: bool = False) -> pd.DataFrame:
     """Read a CSV with friendly error reporting.
 
     ⚠️  v1.17.7: `low_memory=False`, and it is about DETERMINISM rather than
@@ -1683,14 +1683,191 @@ def _load_csv(path: str, label: str) -> pd.DataFrame:
     value**.  A dtype change here would propagate into the mass cascade, which
     is exactly the class of "harmless cleanup" this file keeps declining, so
     if the catalog's schema changes, re-measure before assuming it still holds.
+
+    `cache` (the asteroid catalog only): read through `_read_catalog_csv`,
+    which serves the same frame from `ECONOMICSPACE_CATALOG_CACHE` when set.
     """
     if not os.path.exists(path):
         raise FileNotFoundError(
             f"{label} not found at {path}: has the upstream module been run?"
         )
-    df = pd.read_csv(path, low_memory=False)
+    if cache:
+        df, how = _read_catalog_csv(path)
+    else:
+        df, how = pd.read_csv(path, low_memory=False), ""
     print(f"       {label:28s} {len(df):>7,} rows  <-  {path}")
+    if how:
+        print(f"       {'':28s} {how}")
     return df
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# master v1.99.9: the parsed asteroid catalog, cached between runs (opt-in)
+# ─────────────────────────────────────────────────────────────────────────────
+# At calc 1.49.9 parsing the 2.5 GB catalog was about 41 s of every cell, in
+# the parent before the pool starts, and every cell of a campaign parses the
+# same file.  With `ECONOMICSPACE_CATALOG_CACHE` naming a directory, the frame
+# `pd.read_csv(path, low_memory=False)` returned is pickled there, and the next
+# run unpickles it while a thread hashes the CSV: about 8 s in all.
+#
+# 🚨  THE FRAME IS THE CONTRACT, NOT THE FILE: a pickle round-trips every
+# float bit for bit and every Python object as its own type, so a hit hands
+# the loader exactly the frame `read_csv` would.  An entry is trusted only
+# when its record names the CSV's sha256 NOW and the pickle's own sha256 as
+# read, under the same pandas, numpy and Python (a pickle is not portable
+# across them: pandas 3 parses text as `str`, pandas 2 as `object`); anything
+# else reads the CSV and rewrites the entry.  The record is removed before an
+# entry is rewritten and written after it, so a pickle a crash left behind is
+# never trusted.  `campaign/catalog_cache_check.py` holds all of this.
+#
+# Off unless the variable is set.  Point it at a LOCAL directory you own: an
+# entry is about 1.6 GB under pandas 2 and 3.3 GB under pandas 3 (it pickles
+# text as `str`), and it is unpickled, so never at a shared or synced
+# one.  Each catalog's older entries are deleted when a new one is written.
+_CATALOG_CACHE_ENV = "ECONOMICSPACE_CATALOG_CACHE"
+_CATALOG_CACHE_FORMAT = 1       # bump when what an entry holds changes
+
+
+def _file_sha256(path: str) -> str:
+    """The sha256 of a file, read 16 MB at a time."""
+    import hashlib  # noqa: PLC0415  (only here)
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 24), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+class _HashingFile:
+    """A binary file that hashes every byte read or written through it (the
+    methods pickle calls; no `peek`, so no byte is seen twice)."""
+
+    def __init__(self, fh, h):
+        """Wrap `fh`; `h` is the hashlib object every byte goes through."""
+        self._fh, self.h = fh, h
+
+    def read(self, n=-1):
+        """`fh.read`, hashed."""
+        b = self._fh.read(n)
+        self.h.update(b)
+        return b
+
+    def readline(self, n=-1):
+        """`fh.readline`, hashed."""
+        b = self._fh.readline(n)
+        self.h.update(b)
+        return b
+
+    def readinto(self, buf):
+        """`fh.readinto`, hashed."""
+        n = self._fh.readinto(buf)
+        self.h.update(memoryview(buf).cast("B")[:n])
+        return n
+
+    def write(self, b):
+        """`fh.write`, hashed."""
+        self.h.update(b)
+        return self._fh.write(b)
+
+
+def _catalog_cache_prefix(path: str) -> str:
+    """Every entry of one CSV starts with this: its name and a hash of its
+    full path, so two catalogs of one name in two folders keep apart."""
+    import hashlib  # noqa: PLC0415  (only here)
+    where = os.path.normcase(os.path.abspath(path)).encode("utf-8")
+    return "%s.%s." % (os.path.basename(path),
+                       hashlib.sha256(where).hexdigest()[:12])
+
+
+def _catalog_cache_stem(path: str, cache_dir: str) -> str:
+    """The cache entry's path without its suffix: the CSV's name, folder,
+    size and mtime, and the versions a pickle of its frame depends on."""
+    st = os.stat(path)
+    return os.path.join(cache_dir, "%s%d.%d.pandas-%s.numpy-%s.py%d%d.f%d" % (
+        _catalog_cache_prefix(path), st.st_size, st.st_mtime_ns,
+        pd.__version__, np.__version__, sys.version_info[0],
+        sys.version_info[1], _CATALOG_CACHE_FORMAT))
+
+
+def _read_catalog_csv(path: str) -> Tuple[pd.DataFrame, str]:
+    """`pd.read_csv(path, low_memory=False)`, from the cache where it holds it.
+
+    Returns the frame and a line saying where it came from ("" with the cache
+    off).  A cache that cannot be read or written costs a parse, never a run.
+    """
+    import hashlib  # noqa: PLC0415  (only here)
+    import pickle  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    cache_dir = os.environ.get(_CATALOG_CACHE_ENV, "").strip()
+    if not cache_dir:
+        return pd.read_csv(path, low_memory=False), ""
+    stem = _catalog_cache_stem(path, cache_dir)
+    box: Dict[str, Any] = {}
+
+    def _hash() -> None:
+        """The CSV's sha256 into `box`, or the exception that stopped it."""
+        try:
+            box["sha"] = _file_sha256(path)
+        except BaseException as exc:          # re-raised below, on this thread
+            box["err"] = exc
+
+    hasher = threading.Thread(target=_hash, name="catalog-sha256")
+    hasher.start()
+    df = record = got = None
+    try:
+        with open(stem + ".sha256", encoding="ascii") as fh:
+            record = fh.read().split()
+        with open(stem + ".pkl", "rb") as fh:
+            hf = _HashingFile(fh, hashlib.sha256())
+            df = pickle.load(hf)
+            if fh.read(1) == b"":                 # every byte was the pickle's
+                got = hf.h.hexdigest()
+    except Exception:                         # absent, partial or unreadable
+        df = None
+    hasher.join()
+    if "err" in box:
+        raise box["err"]
+    sha = box["sha"]
+    if (isinstance(df, pd.DataFrame) and got is not None
+            and record == ["csv", sha, "pkl", got]):
+        return df, f"parsed copy from {_CATALOG_CACHE_ENV} (csv sha256 {sha[:16]})"
+    df = pd.read_csv(path, low_memory=False)
+    try:
+        _write_catalog_cache(path, stem, df, sha)
+        how = f"parsed and saved to {_CATALOG_CACHE_ENV} (csv sha256 {sha[:16]})"
+    except OSError as exc:
+        how = f"parsed; {_CATALOG_CACHE_ENV} not written ({exc})"
+    return df, how
+
+
+def _write_catalog_cache(path: str, stem: str, df: pd.DataFrame,
+                         sha: str) -> None:
+    """Write one entry (record removed, pickle, record), each file through a
+    rename, and delete this CSV's other entries (other sizes or mtimes)."""
+    import hashlib  # noqa: PLC0415  (only here)
+    import pickle  # noqa: PLC0415
+    cache_dir = os.path.dirname(stem)
+    os.makedirs(cache_dir, exist_ok=True)
+    if os.path.exists(stem + ".sha256"):
+        os.remove(stem + ".sha256")
+    tmp = "%s.pkl.%d.tmp" % (stem, os.getpid())
+    with open(tmp, "wb") as fh:
+        hf = _HashingFile(fh, hashlib.sha256())
+        pickle.dump(df, hf, protocol=5)
+    os.replace(tmp, stem + ".pkl")
+    tmp = "%s.sha256.%d.tmp" % (stem, os.getpid())
+    with open(tmp, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("csv %s\npkl %s\n" % (sha, hf.h.hexdigest()))
+    os.replace(tmp, stem + ".sha256")
+    st = os.stat(path)
+    mine = _catalog_cache_prefix(path)
+    keep = "%s%d.%d." % (mine, st.st_size, st.st_mtime_ns)
+    for name in os.listdir(cache_dir):
+        if name.startswith(mine) and not name.startswith(keep):
+            try:
+                os.remove(os.path.join(cache_dir, name))
+            except OSError:
+                pass
 
 
 def _parse_minerals_list(cell):
@@ -1775,7 +1952,7 @@ def load_all_catalogs(config: CalcConfig) -> Dict[str, pd.DataFrame]:
     catalogs = {
         "asteroids": _load_csv(
             os.path.join(config.input_dir, config.asteroid_catalog_file),
-            "Module 1 asteroid catalog",
+            "Module 1 asteroid catalog", cache=True,
         ),
         "minerals": _load_csv(
             os.path.join(config.input_dir, config.mineral_catalog_file),

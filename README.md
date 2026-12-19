@@ -252,7 +252,7 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 | 1 | `modules/catalog.py` | 1.13.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE + AKARI AcuA + Gaia DR4, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
 | 2 | `modules/mineral_value.py` | 1.23.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
 | 3 | `modules/transportation.py` | 1.31.1 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](MODEL.md#the-propulsion-and-storage-catalog) |
-| 4 | `modules/calc.py` | 1.49.9 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
+| 4 | `modules/calc.py` | 1.49.10 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
@@ -602,6 +602,16 @@ serial in the parent process (the catalog load, and building, sorting and
 writing the result frame), a third of a raw cell. The record is
 [`campaign/logs/run11_cislunar_calc-1.49.8.progress.json`](campaign/logs/run11_cislunar_calc-1.49.8.progress.json),
 written up in [master v1.99.7](versions.md#master-v1997).
+
+Two of those serial steps are shorter since. es_core writes the result CSV
+(master v1.99.8: about 85 s to about 6.5 s a cell), and a campaign need not
+parse the catalog for every cell: with `ECONOMICSPACE_CATALOG_CACHE` naming a
+local directory (never a synced one: an entry is 1.6 GB or more, and it is
+unpickled), each run after the first loads a pickle of the parsed frame in
+about 8 s instead of about 41 s, trusted only while the CSV's and the
+pickle's sha256 still match
+([master v1.99.9](versions.md#master-v1999--calc-v14910)). Neither has been
+timed on a full cell.
 
 On a host without the Rust extensions Stage 4 runs in Python. Three of these
 cells (`geo` raw at both settings, and beneficiated at N = 1) were also run in

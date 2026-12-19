@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.9`, master `1.99.8` (checked by `verify_docs.py` check 2; the master
+calc `1.49.10`, master `1.99.9` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -465,6 +465,11 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
   it a new one needs `rust/es_core/csv_ab.py` on frames that carry it, under
   both pandas 2 and 3 (pandas 3 builds text columns as `str`).
+- **`ECONOMICSPACE_CATALOG_CACHE`** (calc 1.49.10, off unless set) hands Stage 4
+  a pickle of the parsed catalog, trusted only while the CSV's and the
+  pickle's sha256 match under the same pandas, numpy and Python. Never a
+  synced or shared folder (it is unpickled); a change to `_read_catalog_csv`
+  re-runs `campaign/catalog_cache_check.py` under both pandas versions.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.
