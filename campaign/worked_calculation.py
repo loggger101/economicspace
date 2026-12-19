@@ -888,6 +888,21 @@ def dials_in_force(C):
                                   "1.32.0) is derived with no plant, which is "
                                   "what that run flew either way"),
         "isru_processing_usd_per_kg": (C["isru_opex"], C["isru_opex_how"]),
+        # calc 1.47.0: each term adds a column, and an older row's run flew
+        # without it whatever this process's config says.
+        "separate_ep_units": (C["ep_units"], "on only where the row carries "
+                              "<i>ep_return_unit_kg</i> (calc 1.47.0 and "
+                              "later) and the config allows it; that column "
+                              "is compared"),
+        "scale_tps_with_entry_speed": (C["tps_scaled"], "on only where the "
+                                       "row carries <i>tps_frac</i> (calc "
+                                       "1.47.0 and later) and the config "
+                                       "allows it; that column is compared"),
+        "carry_ep_home": (C["carry_ep_home"], "the row's calc stamp, %s: "
+                          "the flag dates from calc 1.39.0, and from it this "
+                          "process's config is read, which "
+                          "<i>ep_return_unit_kg</i> holds to the run where "
+                          "the row carries it" % terms["stamp"]),
     }
     # calc v1.45.0: no column settles these, so the row's stamp does.
     for flag in GR_FLAGS:
@@ -2889,6 +2904,11 @@ def context(body, archived, tables):
         dig_wh=(val("Drilling / excavation energy")
                 + (val("Regolith handling & transfer energy")
                    if "Regolith handling & transfer energy" in rows else 0.0)),
+        # The same rows apart, for the page to show each: read without
+        # logging, since the sum above already logged them.
+        dig_parts=[(name, val(name, used=False)) for name in
+                   ("Drilling / excavation energy",
+                    "Regolith handling & transfer energy") if name in rows],
         benef_wh=val("Beneficiation / on-site processing energy"),
         water_wh=val("Water liberation energy (bound water)"),
         contain_per_kg=val("Volatile cargo containment"),
@@ -3351,6 +3371,7 @@ def tps_for_entry(C, DV):
     cfg = C["cfg"]
     flat = cfg.heat_shield_frac_of_payload
     out = dict(flat=flat, scaled=False, v_inf=None, v_esc_sq=None, v_e=None,
+               mu=MU_EARTH, r_ei=R_ENTRY_INTERFACE,
                ref=cfg.tps_reference_entry_km_s,
                exponent=cfg.tps_entry_speed_exponent)
     if not C["aero"]:
@@ -3576,6 +3597,10 @@ def _ep_units(C, cas, R):
     ret = _ep_leg_unit(C, m_ret, t_ret)
     pair_kg = out["mass"] + ret["mass"]
     units = dict(out=out, ret=ret, a_out=a_out, a_ret=a_ret, w_ret=w_ret,
+                 t_out=t_out, t_ret=t_ret,
+                 # The shared stage it was weighed against, for the page.
+                 shared={k: shared[k] for k in ("power", "thrust", "array",
+                                                "ppu", "thruster", "mass")},
                  pair_kg=pair_kg, shared_cost=w_ret * shared["mass"],
                  pair_cost=out["mass"] + w_ret * ret["mass"])
     if units["shared_cost"] <= units["pair_cost"]:
@@ -3832,7 +3857,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         over = {"kind": "feed_budget", "where": where, "m_pay": payload_kg,
                 "fuel_feed": fuel_feed, "feed_per_payload": feed_per_payload,
                 "f_str": f_str, "budget": budget, "per_load": per_load,
-                "ceiling": ceiling}
+                "ceiling": ceiling, "dry": dry}
         return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
                               damped0 + damped)
 
@@ -4176,7 +4201,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                 # it: the attempt that overshot, and the solve at its hardware.
                 over = {"m_pay": m_pay, "hw": hw, "f_eff": f_eff,
                         "m_launch": m_launch, "refit": refit,
-                        "budget": R["budget"]}
+                        "budget": R["budget"], "carried": carried}
                 return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
                                       damped0 + damped)
         return refuse("the launch stack exceeds the vehicle's capacity to LEO")
