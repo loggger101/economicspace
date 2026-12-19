@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.8`, master `1.99.7` (checked by `verify_docs.py` check 2; the master
+calc `1.49.9`, master `1.99.8` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -460,6 +460,11 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   `_evaluate_combo_at_ratio` or anything under it sees only hand-backs.
   check 8 reads `_ES_FRAME_HOOK`; `calc._NATIVE_FRAME = False` or
   `ECONOMICSPACE_RUST=0` restores the Python path.
+- **Stage 4's CSV is written by `es_core.write_csv`** (calc 1.49.9), byte-identical
+  to `to_csv(index=False, lineterminator="\r\n")`. A dtype or an object cell
+  `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
+  it a new one needs `rust/es_core/csv_ab.py` on frames that carry it, under
+  both pandas 2 and 3 (pandas 3 builds text columns as `str`).
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.

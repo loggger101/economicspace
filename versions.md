@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499)
 - [master v1.99.7](#master-v1997)
 - [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498)
 - [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497)
@@ -162,8 +163,8 @@ one that does not say is not to be used.
 | 1 | `modules/catalog.py` | **1.13.0** | v1.13.0, `data-2026-12-03`: AKARI AcuA and Gaia DR4 as fifth and sixth sources, 23,904 bodies typed from a Gaia spectrum, two provenance labels and 31 columns added; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.11.0, `data-2026-11-13`: an identity read by its grammar, a sigma kept with the value it came from, an orbit taken whole from one source, NEOWISE fits pooled once, the diameter floor applied last; two columns added (`orbit_provider`, `element_epoch_timescale`); see [master v1.76.0](#master-v1760--catalog-v1110). v1.10.0, `data-2026-10-21b`: the S complex, Q, K and L carry PGM factors computed from CI bulk over their metal fraction (1.9.0), D, Z, T and P Tagish Lake's carbon (1.10.0), and Eros, Vesta and Bennu their spacecraft shape volumes; no column added. The stamp is [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog)'s data contract; since master v1.34.0 Stage 1 installs a published release of that catalog and checks the contract rather than stamping it |
 | 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.31.1** | v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
-| 4 | `modules/calc.py` | **1.49.8** | v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.99.7** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| 4 | `modules/calc.py` | **1.49.9** | v1.49.9, Stage 4's CSV is written by es_core, byte-identical, and no number moves; see [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499). v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
+| - | `master.py` | **1.99.8** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -178,7 +179,7 @@ so the stamp is the only way to tell which code produced a given catalog.
 bumping. Bumping does not mean a number changed.** Reading a version as
 evidence that a result moved is the mistake the table below exists to prevent.
 
-Forty-nine stamps so far have moved without moving a number:
+Fifty stamps so far have moved without moving a number:
 
 | stamp | why it moved | what a re-run gives |
 |---|---|---|
@@ -231,6 +232,7 @@ Forty-nine stamps so far have moved without moving a number:
 | calc `1.49.6` | performance only | bit-identical, verified |
 | calc `1.49.7` | performance only | bit-identical, verified |
 | calc `1.49.8` | performance only | bit-identical, verified |
+| calc `1.49.9` | performance only | bit-identical, verified (and the CSV byte-identical) |
 
 ⚠️  **Read the module, not just the number.** `1.7.1` and `1.17.1` are different
 modules and unrelated releases, and so are `1.13.0` and `1.18.0`, which shipped
@@ -274,6 +276,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499) | 2026-12-19 | **Stage 4's CSV written by es_core, byte for byte**: about 85 s to about 6.5 s a cell, in the parent after the pool; the writer pandas-identical on four whole cells, both pandas versions; no number moves |
 | [master v1.99.7](#master-v1997) | 2026-12-19 | **the cislunar 2x2 re-measured at calc 1.49.8**: 531 / 586 / 1,945 / 2,221 s, 7.0-15.8x less than at calc 1.48.0 with no arithmetic moved; `MEASURED_CELL_SECONDS`, the banners and the launcher menus follow; about three minutes of every cell is now serial in the parent; no stamp moves |
 | [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498) | 2026-12-11 | **`evaluate_asteroid`'s combo loop in Rust** (L2 of the combo-loop plan): one `es_core.LoopGrid.run` per body, with the Python loop's order, caches and comparisons; about 19% off a beneficiated searched body and 53% off a raw searched one; every row byte-identical |
 | [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497) | 2026-12-11 | **A body's search handles built once, not once per combo**: dict keys read as cached interned strings (M11), and every combo's `M3fHandle` after a body's first derived from it (L1 of the combo-loop plan); per asteroid about -8.5% (benef/search) and -21% (raw/search), every answer identical |
@@ -391,6 +394,46 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.99.8 / calc v1.49.9
+
+**Stage 4's result CSV written by es_core, byte for byte.** run11 (master
+v1.99.7) found about 130 s of every cell serial in the parent after the
+pool, and timing those steps on the default cell's 803,331 rows put 84 s of
+it in `df.to_csv` and 24 s in building the frame from the workers' dicts.
+LESSONS.md declined "a faster CSV writer" because every one tried changed the
+formatting, which is the contract. This one writes pandas' bytes.
+
+- **`es_core.write_csv`** (`rust/es_core/src/csv_out.rs`) writes the frame
+  as `to_csv(index=False, lineterminator="\r\n")` does under pandas 2 and 3:
+  Python's `repr` for a float (NaN as empty), the digits for an int,
+  `True`/`False` for a bool, and the csv module's minimal quoting for every
+  field and the header. The rows are formatted on every core, in batches of
+  65,536, and written in order.
+- **`repr` needed one correction.** Rust's `{:e}` gives the shortest digits
+  that read back to the double, but where several strings of that length do,
+  not always the one CPython picks (the closest). Fuzzing found 8,089 of
+  9,000,149 values differing, all at 16 or 17 digits; the writer now takes the
+  correctly rounded string of the shortest length whenever it reads back, and
+  the same 9,000,149 values then matched `repr` exactly, as did 180,000,298
+  more over two further seeds.
+- **calc decides what es_core may write** (`_native_csv_columns`): float64,
+  int64 and bool buffers, and the text of an object or pandas-3 `str` column
+  built in Python (missing as empty, str as is, float by `repr`, int and bool
+  by `str`). Any other dtype, or any other kind of cell, hands the whole frame
+  to pandas. `_NATIVE_CSV = False` or `ECONOMICSPACE_RUST=0` writes with pandas.
+- **The plant.** `planted_csv_defect` writes an integral float without its
+  `.0`; `csv_ab.py --expect-defect` catches it on all 9 synthetic frames.
+
+Measured 2026-12-19 on this host:
+
+| check | result |
+|---|---|
+| `csv_ab.py synth`: frames built to reach every branch (random bit patterns, every decade, NaN, +/-inf, -0.0, subnormals, the int64 limits, bools, object cells mixing str with commas, quotes, CR, LF and non-ASCII, float, int, bool, None and NaN; a frame built from records, as the pipeline builds one), 446,621 rows in 9 frames | byte-identical under pandas 3.0.5 (venv) and pandas 2.3.3 (the checkout's interpreter); every frame written by es_core |
+| `csv_ab.py archive` on the four run11 cells (3,185,026 rows, 155 columns) | byte-identical under both pandas versions; pandas 345.1 s and 332.2 s for the four, es_core 28.3 s and 24.1 s, so a cell's write falls from about 85 s to about 6.5 s, Python's share of the object columns included |
+| `csv_ab.py pipeline` on 2,000 cislunar rows, benef/search, raw/search and benef/N = 1 | the frame Stage 4 wrote byte-identical to pandas' in all three |
+| `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH, check 2 MATCH on every cell, check 8 0 violations; every count and every hash as at master v1.99.6 |
+%CSVGATE%
 
 ## master v1.99.7
 
@@ -14496,6 +14539,11 @@ high-inclination arrival. No config field or output column moved, and
 - **No number moves.**
 - calc passes `sale_terms`, `surplus_frac`, `engineered` and `sale_hook` to `ProgrammeLadder.run`, and seeds `cap_by_programme` with the winner's native sale; new module global `_ES_SALE_HOOK` (verify.py check 8 only).
 - **No new config field, function or output column.** Pairs with an `es_core` built at this commit.
+
+**`1.49.9`  Stage 4's CSV is written by es_core.** Full write-up: [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499).
+- **No number moves, and the file's bytes do not either.**
+- New functions `write_stage4_csv`, `_native_csv_columns`; module global `_NATIVE_CSV`. Without an `es_core` that has `write_csv` (or with `ECONOMICSPACE_RUST=0`) pandas writes the file, as before.
+- **No new config field or output column.** Pairs with an `es_core` built at this commit.
 
 **`1.49.8`  `evaluate_asteroid`'s combo loop runs in Rust.** Full write-up: [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498).
 - **No number moves.**

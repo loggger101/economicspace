@@ -22,6 +22,7 @@
 
 mod combo_loop;
 mod cost;
+mod csv_out;
 mod evaluator;
 mod frame;
 mod prefilter;
@@ -553,6 +554,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_sec_m3c2a")
         || cfg!(feature = "planted_sec_m3c2b")
         || cfg!(feature = "planted_sec_m3d")
+        || cfg!(feature = "planted_csv_defect")
 }
 
 /// The keywords `mission_cost_prologue` reads (M2; the replay's adapter,
@@ -1483,6 +1485,8 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<sizing::SizingLoop>()?;
     m.add_class::<ladder::ProgrammeLadder>()?;
     m.add_function(wrap_pyfunction!(log_many, m)?)?;
+    m.add_function(wrap_pyfunction!(csv_out::write_csv, m)?)?;
+    m.add_function(wrap_pyfunction!(csv_out::float_reprs, m)?)?;
     m.add_function(wrap_pyfunction!(exp_many, m)?)?;
     m.add_function(wrap_pyfunction!(planted_defect, m)?)?;
     m.add_function(wrap_pyfunction!(mission_cost_prologue, m)?)?;
