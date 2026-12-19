@@ -323,9 +323,9 @@ case "$ACTION" in
     echo
     echo "  THE PIPELINE DEFAULTS: every row of the catalog,"
     echo "  beneficiated, with the programme search on.  This preset overrides"
-    echo "  nothing; it is what a configure-nothing run does.  Measured"
-    echo "  2026-12 on the reference host: Stage 4 alone is"
-    echo "  9.0 h at cislunar and 12.3 h at earth_surface.  Ctrl-C is safe;"
+    echo "  nothing; it is what a configure-nothing run does.  Stage 4 alone is"
+    echo "  0.6 h at cislunar (2026-12-19, calc 1.49.8) and was"
+    echo "  12.3 h at earth_surface when last measured (calc 1.48.0).  Ctrl-C is safe;"
     echo "  each stage writes its CSV before the next one starts."
     echo
     exec "$PY" run_pipeline.py --preset full --destination "$DEST" $YES

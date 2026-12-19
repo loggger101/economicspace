@@ -304,7 +304,7 @@ semantics, so `./run.sh quick leo` does what `run.bat quick leo` does:
 ./run.sh quick     400-row sample, all four stages
 ./run.sh rerun     Stage 4 only, against the catalogs already on disk
 ./run.sh standard  20,000-row sample, Stage 4 only
-./run.sh full      THE PIPELINE DEFAULTS (9.0 h at cislunar, 12.3 h at earth_surface)
+./run.sh full      THE PIPELINE DEFAULTS (0.6 h at cislunar; 12.3 h at earth_surface at calc 1.48.0)
 ./run.sh verify    verify_stage1.py, then verify.py against the newest baseline
 ./run.sh campaign  the resumable measurement queue
 ./run.sh ui        the dashboard, in the foreground, reachable over the network
@@ -345,7 +345,7 @@ run.bat ui         open the dashboard (hands off to _START HERE.vbs, then
 run.bat quick      400-row sample, all four stages
 run.bat rerun      Stage 4 only, against the catalogs already on disk
 run.bat standard   20,000-row sample, Stage 4 only
-run.bat full       THE PIPELINE DEFAULTS (9.0 h at cislunar, 12.3 h at earth_surface)
+run.bat full       THE PIPELINE DEFAULTS (0.6 h at cislunar; 12.3 h at earth_surface at calc 1.48.0)
 run.bat verify     verify_stage1.py, then verify.py against the baseline
 run.bat help       run_pipeline.py --help
 ```
@@ -548,11 +548,12 @@ full `master.py` at least once, or run stages 1-3 individually first.
   A re-run at the same pin downloads nothing and takes ~30 s, the checksum and
   the CSV read.
 - **Stage 4 is the long pole by far**, because `eval_row_cap` defaults to `0`
-  (evaluate everything), "everything" is 1.58 M rows, and both beneficiation
-  and the programme search are on by default. The thirty-two measured cells
-  are tabulated below: at cislunar the default cell is **9.0 h**, and the other
-  seven destinations span **0.71-3.06×** that, `lunar_surface` being the one
-  that runs FASTER rather than slower. Set `eval_row_cap` for anything
+  (evaluate everything), "everything" is 1.60 M rows, and both beneficiation
+  and the programme search are on by default. At cislunar the default cell
+  takes **2,221 s (0.6 h)** at calc 1.49.8 (measured 2026-12-19, below). The
+  thirty-two cells tabulated below are calc 1.48.0, when it took 9.0 h; there
+  the other seven destinations span **0.71-3.06×** cislunar, `lunar_surface`
+  being the one that runs FASTER rather than slower. Set `eval_row_cap` for anything
   interactive: as of calc v1.13.0 a capped run is an evenly-spaced sample of
   the whole belt rather than the innermost N bodies, so it is actually
   representative.
@@ -587,6 +588,20 @@ is committed in
 [`campaign/logs/run10_2x2_calc-1.48.0.progress.json`](campaign/logs/run10_2x2_calc-1.48.0.progress.json),
 and the campaign is written up in
 [master v1.88.0](versions.md#master-v1880).
+
+**At calc 1.49.8 the four cislunar cells take 531 s, 586 s, 1,945 s and
+2,221 s** (raw N = 1, raw searched, benef N = 1, benef + searched; master
+v1.99.6, `data-2026-12-03`, the same host and 12 workers, 2026-12-19), 7.0-15.8×
+less than the cislunar row above. No arithmetic moved between the two:
+the inputs did (master v1.89.0's repin), and they move the 795,364 bodies both
+runs evaluated by a paired median of 0.0007%, so the drop is the Rust work of
+master v1.90.0 to v1.99.6. The other seven destinations have not been
+re-measured. Beneficiation now costs 3.79× the raw path and the programme
+search 1.10× on raw ore, partly because about three minutes of every cell is
+serial in the parent process (the catalog load, and building, sorting and
+writing the result frame), a third of a raw cell. The record is
+[`campaign/logs/run11_cislunar_calc-1.49.8.progress.json`](campaign/logs/run11_cislunar_calc-1.49.8.progress.json),
+written up in [master v1.99.7](versions.md#master-v1997).
 
 On a host without the Rust extensions Stage 4 runs in Python. Three of these
 cells (`geo` raw at both settings, and beneficiated at N = 1) were also run in
@@ -1097,22 +1112,28 @@ question downstream.
 
 ### What a configure-nothing run answers today
 
-**4.9024x, and still zero viable missions.** The default cell (`cislunar`,
+**4.9030x, and still zero viable missions.** The default cell (`cislunar`,
 concentrate, programme search on) was run over every row of
-`data-2026-11-13` on master v1.87.1 (calc 1.48.0, spacecost `v0.19.0`,
-spacevalue `v0.8.7`, `prices-2026-11-20`) on 2026-12-04/05, 12 workers, Stage 4
-in Rust, 32,574 s:
+`data-2026-12-03` on master v1.99.6 (calc 1.49.8, spacecost `v0.23.0`,
+spacevalue `v0.9.0`, `prices-2026-12-02b`) on 2026-12-19, 12 workers, Stage 4
+in Rust, 2,221 s:
 
 | | |
 |---|---|
-| best case | **2018 DT (M), 4.9024x**: New Glenn on iodine Hall thrusters, one ship flying 3 missions, concentrated 1.95x |
-| next | 2021 CX5 (D) 5.0065x, 2016 GS2 (D) 5.1128x, 2010 CE55 (X) 5.1636x, 2005 QP87 (X) 5.1643x |
-| evaluable bodies | 795,944 of 1,580,321 |
-| median body | 31.7599x |
+| best case | **2018 DT (M), 4.9030x**: New Glenn on iodine Hall thrusters, one ship flying 3 missions, concentrated 1.95x |
+| next | 2021 CX5 (D) 5.0076x, 2016 GS2 (D) 5.1139x, 2005 QP87 (X) 5.1643x, 2010 CE55 (X) 5.1644x |
+| evaluable bodies | 803,331 of 1,596,878 |
+| median body | 31.7741x |
 
-🚨  **THE WINNER DID NOT MOVE AND THE POPULATION DID**, against the last full
-default cell (calc 1.46.0, 2026-11-14): 2018 DT is 4.9027x there and 4.9024x
-here, while **601,713 of the 1,397,657 bodies that closed at 1.46.0 no longer
+Against the same cell at calc 1.48.0 on the inputs before master v1.89.0's
+repin (4.9024x, median 31.7599x, 795,944 bodies), the 795,364 bodies both
+evaluated moved by a paired median of 0.0007% (1st to 99th percentile 1.0000x
+to 1.0004x), and the catalog's update added 7,967 evaluable bodies and dropped
+580. The tables below are still the calc 1.48.0 campaign.
+
+🚨  **AT CALC 1.48.0 THE WINNER DID NOT MOVE AND THE POPULATION DID**, against
+the last full default cell before it (calc 1.46.0, 2026-11-14): 2018 DT is
+4.9027x there and 4.9024x at 1.48.0, while **601,713 of the 1,397,657 bodies that closed at 1.46.0 no longer
 close**, and the 795,944 that still do are worse by a paired median of
 **1.59x**. The release that removes bodies is calc 1.47.0, whose electric stage
 flies home instead of being left behind uncounted (its sample kept 57 of 106
@@ -1124,7 +1145,7 @@ paired comparison at every destination is in
 
 All thirty-two cells (eight destinations, both ore states, both programme
 settings) were run on the same inputs from 2026-11-23 to 2026-12-05, so the
-table below is the answer to "where is it best to deliver" at this release. The
+table below is the answer to "where is it best to deliver" at calc 1.48.0. The
 default cell:
 
 | destination | cost / revenue | winner | median body |
