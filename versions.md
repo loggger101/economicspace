@@ -426,7 +426,7 @@ alongside):
 | the same on 400 raw/search rows | master v1.99.4 1.993 / 1.984 / 1.884 s, this release 1.526 / 1.562 / 1.535 s: about 21% off |
 | `M3fHandle.search` replayed on the 4,971 combos of 60 benef/search rows (`m7_micro.py`), handles built as calc builds them | every one of the 4,971 answers identical to master v1.99.4's, floats compared by bits |
 | `verify.py check` (Rust mode, baseline calc 1.49.0) | ALL CHECKS PASSED: the four cells MATCH, check 2 MATCH on every cell, check 8 0 violations; every count and every hash as at master v1.99.4 |
-%L1GATE%
+| `gate/gate_all.sh` on the whole release (no new steps: L1 adds no feature gate and no plant), which re-runs the replay and the e2e catalogs above on it | 91 steps, 0 bad: `m3f_live` (benef, raw, dials, engineered) and every `e2e_*` catalog as required; every plant still hits, the same counts as at master v1.99.4 (key-only winner 70 keys, loser 10,925, the audit's tail 226,414) |
 
 ## master v1.99.4
 
