@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.10`, master `1.99.10` (checked by `verify_docs.py` check 2; the master
+calc `1.49.10`, master `1.99.11` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -416,6 +416,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   measured at the print stylesheet's width (`report_paper`); if the page count
   does not move with `--font`, the browser is shrinking an overflow. Never edit
   the file while a sweep runs.
+- A sheet input opens with `read_from`: the file the run read, its row and
+  column, or `file:line`; `origins` opens it and finds the value. Never cite a
+  package or repository in prose, and put a cell on the page as the cell
+  holds it (a unit change or a sum of rows is a step).
 
 ## Code traps a reader will re-introduce
 
