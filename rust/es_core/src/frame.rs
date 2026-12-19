@@ -95,7 +95,7 @@ const MAX_FRAMES: u64 = 256;
 /// calc's `_LOAD_RESIZE_TRIES`: how many smaller loads the resize tries.
 pub(crate) const LOAD_RESIZE_TRIES: usize = 4;
 
-fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
+pub(crate) fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
     match k {
         None => (f64::NEG_INFINITY, f64::NEG_INFINITY),
         Some(k) => {
@@ -816,23 +816,58 @@ fn render<'py>(py: Python<'py>, ans: Ans, n: u64, trace: Option<Vec<Ev>>) -> PyR
             None => PyTuple::new(py, [s("none")?, nf])?.into_any(),
         },
         Ok(Some(k)) => {
-            let d = PyDict::new(py);
-            #[cfg(feature = "planted_sec_m3f")]
-            let k = Key { payload: f64::from_bits(k.payload.to_bits() ^ 1), ..k };
-            d.set_item("profit_usd", k.profit)?;
-            d.set_item("gross_value_usd", k.gross)?;
-            d.set_item("total_cost_usd", k.total)?;
-            d.set_item("settle_repairs", k.settle_repairs)?;
-            d.set_item("sizing_damped", k.sizing_damped)?;
-            d.set_item("max_payload_kg", k.payload)?;
-            d.set_item("_target_ratio", k.target_ratio)?;
-            d.set_item("_beneficiate", k.beneficiate)?;
+            let d = key_dict(py, &k)?;
             match ev {
                 Some(e) => PyTuple::new(py, [s("key")?, d.into_any(), nf, e])?.into_any(),
                 None => PyTuple::new(py, [s("key")?, d.into_any(), nf])?.into_any(),
             }
         }
     })
+}
+
+/// A key as Python reads it (`render`'s, and L2's winner).
+pub(crate) fn key_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    #[cfg(feature = "planted_sec_m3f")]
+    let k = &Key { payload: f64::from_bits(k.payload.to_bits() ^ 1), ..*k };
+    d.set_item("profit_usd", k.profit)?;
+    d.set_item("gross_value_usd", k.gross)?;
+    d.set_item("total_cost_usd", k.total)?;
+    d.set_item("settle_repairs", k.settle_repairs)?;
+    d.set_item("sizing_damped", k.sizing_damped)?;
+    d.set_item("max_payload_kg", k.payload)?;
+    d.set_item("_target_ratio", k.target_ratio)?;
+    d.set_item("_beneficiate", k.beneficiate)?;
+    Ok(d)
+}
+
+impl M3fHandle {
+    /// L2 of COMBO_LOOP.md: `.bound(cand)` for a candidate already read.
+    pub(crate) fn bound_native(&self, x: &evaluator::Cand) -> Option<(f64, f64)> {
+        match &self.p {
+            Ok(p) => p.bound(x),
+            Err(_) => None,
+        }
+    }
+
+    /// L2: `.search(cand)` for a candidate already read, untraced: the
+    /// answer (`Err` a handback) and the candidates it evaluated.
+    pub(crate) fn search_native(&self, py: Python<'_>, x: evaluator::Cand) -> PyResult<(Ans, u64)> {
+        let p = match &self.p {
+            Err(why) => return Ok((Err(*why), 0)),
+            Ok(p) => p,
+        };
+        let Some(sp) = &p.search else { return Ok((Err("not_exact"), 0)) };
+        let t = Tally { frames: 0, trace: None };
+        let mut sv = Solver { py, p, x, t, candidates: 0 };
+        let a = search(&mut sv, sp)?;
+        Ok((a, sv.candidates))
+    }
+
+    /// L2: the selection objective this handle was parsed with.
+    pub(crate) fn on_profit(&self) -> Option<bool> {
+        self.p.as_ref().ok().map(|p| p.on_profit)
+    }
 }
 
 #[pymethods]

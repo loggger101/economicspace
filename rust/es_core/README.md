@@ -87,6 +87,10 @@ Two rules keep it the default:
    exactly. L1 of [COMBO_LOOP.md](COMBO_LOOP.md) (master v1.99.5, calc
    1.49.7): a body's handles after its first are derived from it
    (`M3fHandle.with_combo`), parsing again only what differs by combo.
+   L2 (master v1.99.6, calc 1.49.8): `evaluate_asteroid`'s combo loop is
+   one `es_core.LoopGrid.run` per body (`src/combo_loop.rs`), asking Python
+   for whatever it cannot answer exactly; it runs only while every function
+   the loop calls is calc's own (`loop_ab.py` shadows it).
    In the ladder, `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are computed natively since master

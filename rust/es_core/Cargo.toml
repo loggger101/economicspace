@@ -66,6 +66,9 @@ planted_sec_m3f = []
 planted_search_defect = []
 planted_prefilter_defect = []
 planted_bound_defect = []
+# ...and in the native combo loop (L2): each body's first Delta-v option is
+# never flown, so `loop_ab.py` must see winners move.
+planted_loop_skip = []
 
 [profile.release]
 # No fast-math, no FMA contraction: rustc never fuses a*b+c unless asked, and
