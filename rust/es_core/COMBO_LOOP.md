@@ -2,11 +2,22 @@
 
 | | |
 |---|---|
-| status | **L0 measured; L1 built and wired (calc 1.49.7, master v1.99.5).** See "Progress" below; the rest of this file is the plan as written before any code |
+| status | **L0 measured; L1 built and wired (calc 1.49.7, master v1.99.5); L2 built and wired (calc 1.49.8, master v1.99.6).** See "Progress" below; the rest of this file is the plan as written before any code |
 | goal | `evaluate_asteroid`'s loop over (vehicle x propellant x Delta-v option x ISRU x power source) in one native call per body, bit-identical |
 | follows | [RATIO_SEARCH.md](RATIO_SEARCH.md), which put each combo's ratio search, its bound and the pre-filter's second stage in Rust (M0-M11) |
 
 ## Progress (newest first)
+
+### L2, master v1.99.6 / calc v1.49.8 (2026-12-11)
+
+`es_core.LoopGrid` (`src/combo_loop.rs`): the run's grid parsed once, and
+`run` one body's loop with Python callbacks for whatever it cannot answer
+exactly. It runs only while every name the loop calls is calc's own, so
+check 8 and every plant get the Python loop they wrap. About 19% off a beneficiated searched body and 53% off a raw searched one; every
+row byte-identical. The gate gains `loop_shadow_benef`, `loop_shadow_raw` and
+the plant `planted_loop_skip` (a body's first Delta-v option never flown; the
+last was unfailable, since the options come best first). Next: L3 only if a
+profile ranks the per-body setup.
 
 ### L1, master v1.99.5 / calc v1.49.7 (2026-12-11)
 

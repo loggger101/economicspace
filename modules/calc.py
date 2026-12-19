@@ -1414,7 +1414,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.7"
+    pipeline_version: str = "1.49.8"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -10474,12 +10474,14 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
         isru_modes.append(modes)
 
     def handle(ci, isru):
+        """The combo's search handle, built by `_m3f_handle` as the Python loop builds it."""
         vehicle, propellant = combos[ci]
         return _m3f_handle(asteroid_row, vehicle, propellant, bulk_value,
                            ops_df, config, phases, markets, isru, ctx,
                            market_mode, refinery)
 
     def stage1(ci, di, isru):
+        """Stage 1 of the pre-filter in Python, for a case Rust hands back (a zero divisor or an overflow)."""
         vehicle, propellant = combos[ci]
         _i, dv_out, dv_ret, dv_tps, _a, _ap, _c = dv_resolved[di]
         terms = _combo_close_terms(
@@ -10489,6 +10491,7 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
             vehicle[_VEHICLE_CONSTS_KEY][1], terms)
 
     def stage2(ci, di, isru):
+        """Stage 2 of the pre-filter (`_closes_stage2`), as the Python loop calls it."""
         vehicle, propellant = combos[ci]
         _i, dv_out, dv_ret, dv_tps, _a, _ap, _c = dv_resolved[di]
         return _closes_stage2(
@@ -10498,6 +10501,7 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
             isru, config)
 
     def bound(ci, di, isru):
+        """The combo's bound (`_bound_key`), as the Python loop calls it."""
         vehicle, propellant = combos[ci]
         _i, dv_out, dv_ret, dv_tps, dv_aero, _ap, dv_capture = dv_resolved[di]
         return _bound_key(
@@ -10506,6 +10510,7 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
             markets, refinery, dv_capture)
 
     def combo(ci, di, isru, pm):
+        """One candidate through `evaluate_combo` (key only), as the Python loop evaluates it."""
         vehicle, propellant = combos[ci]
         _i, dv_out, dv_ret, dv_tps, dv_aero, dv_apsis, dv_capture = dv_resolved[di]
         result = evaluate_combo(
