@@ -91,6 +91,9 @@ Two rules keep it the default:
    one `es_core.LoopGrid.run` per body (`src/combo_loop.rs`), asking Python
    for whatever it cannot answer exactly; it runs only while every function
    the loop calls is calc's own (`loop_ab.py` shadows it).
+   master v1.99.8 (calc 1.49.9): Stage 4's result CSV is written by
+   `es_core.write_csv` (`src/csv_out.rs`), byte-identical to pandas'
+   `to_csv` (`csv_ab.py` compares the bytes).
    In the ladder, `_mission_cost_tail(totals_only=True)`
    is ported line for line. The memoised helpers (calendar, learning curve,
    mining reliability, fleet refinement) are computed natively since master

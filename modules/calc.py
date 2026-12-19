@@ -1417,7 +1417,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.8"
+    pipeline_version: str = "1.49.9"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -11231,6 +11231,84 @@ def result_manifest_path(csv_path: str) -> str:
     return os.path.splitext(csv_path)[0] + ".manifest.json"
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# master v1.99.8: Stage 4's result CSV written by es_core, byte for byte
+# ─────────────────────────────────────────────────────────────────────────────
+# At calc 1.49.8 `to_csv` was about 84 s of every cell, in the parent after the
+# pool has finished (versions.md master v1.99.7), and nearly all of it the
+# float columns.  `es_core.write_csv` writes the same bytes: Python's `repr`
+# for a float, the decimal digits for an int, True/False for a bool, and the
+# csv module's minimal quoting, with the rows formatted on every core.
+#
+# 🚨  THE FILE'S TEXT IS THE CONTRACT (LESSONS.md, "a faster CSV writer"), so
+# this writes only what it can name exactly and hands the whole frame to
+# pandas otherwise: a dtype other than float64, int64, bool, object or str
+# (pandas 3's text dtype), or a text cell that is not exactly str, float,
+# int, bool or a missing value.
+# The proof is a byte comparison against pandas (rust/es_core/csv_ab.py and
+# the gate's `csv_*` steps), not this comment.  `_NATIVE_CSV = False` or
+# `ECONOMICSPACE_RUST=0` writes with pandas.
+_NATIVE_CSV = True
+
+
+def _native_csv_columns(df: pd.DataFrame):
+    """`es_core.write_csv`'s columns for `df`, or None to write with pandas.
+
+    Each column is `(kind, data)`: a contiguous float64 / int64 buffer, a
+    uint8 view of a bool buffer, or, for an object or `str` column, every cell's text
+    as `df.to_csv` writes it (missing -> "", str as is, float -> repr, int and
+    bool -> str); quoting is es_core's.
+    """
+    cols = []
+    for j in range(df.shape[1]):
+        s = df.iloc[:, j]
+        dt = s.dtype
+        if dt == np.float64:
+            cols.append(("f", np.ascontiguousarray(s.to_numpy())))
+        elif dt == np.int64:
+            cols.append(("i", np.ascontiguousarray(s.to_numpy())))
+        elif dt == np.bool_:
+            cols.append(("b", np.ascontiguousarray(s.to_numpy()).view(np.uint8)))
+        elif dt == object or isinstance(dt, pd.StringDtype):
+            # pandas 3 reads and builds text columns as `str` (a StringDtype);
+            # to_csv writes them as it writes an object column of str.
+            vals = s.to_numpy(dtype=object)
+            miss = pd.isna(vals)
+            text = []
+            for v, m in zip(vals.tolist(), miss.tolist()):
+                t = type(v)
+                if m:
+                    text.append("")
+                elif t is str:
+                    text.append(v)
+                elif t is float:
+                    text.append(repr(v))
+                elif t is int or t is bool:
+                    text.append(str(v))
+                else:
+                    return None
+            cols.append(("s", text))
+        else:
+            return None
+    return cols
+
+
+def write_stage4_csv(df: pd.DataFrame, out_path: str) -> str:
+    """`df.to_csv(out_path, index=False)` with CRLF line ends, natively when it can.
+
+    Returns which writer wrote the file, `"es_core"` or `"pandas"`.
+    """
+    native = (_ES_CORE is not None and _NATIVE_CSV and len(df) > 0
+              and hasattr(_ES_CORE, "write_csv")
+              and all(type(c) is str for c in df.columns))
+    cols = _native_csv_columns(df) if native else None
+    if cols is None:
+        df.to_csv(out_path, index=False, lineterminator="\r\n")
+        return "pandas"
+    _ES_CORE.write_csv(out_path, list(df.columns), cols, len(df), "\r\n")
+    return "es_core"
+
+
 def write_result_manifest(csv_path: str, df: pd.DataFrame) -> str:
     """Write the identifiers a quoted Stage 4 result needs, beside its CSV.
 
@@ -11453,7 +11531,7 @@ def build_profitability_catalog(config: CalcConfig = CONFIG) -> pd.DataFrame:
     # which makes a catalog written on Linux differ from the same catalog
     # written on Windows in every line, for no model reason.  CRLF is the
     # existing Windows output, so pinning it changes nothing here.
-    df.to_csv(out_path, index=False, lineterminator="\r\n")
+    write_stage4_csv(df, out_path)
     print(f"\n       Profitability catalog -> {out_path}  ({len(df):,} rows)")
     write_result_manifest(out_path, df)
 
