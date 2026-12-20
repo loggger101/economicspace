@@ -320,8 +320,9 @@ def preset_blurb(name: str) -> str:
     cheap = min(tbl, key=lambda d: tbl[d][3])
     dear = max(tbl, key=lambda d: tbl[d][3])
     # The span is the campaign's, which can be releases behind the code
-    # (cislunar alone was re-measured at calc 1.49.8, 14.7x faster), so it
-    # names the release that measured it rather than reading as today's cost.
+    # (run10 at calc 1.48.0 sat under calc 1.49.8 code that ran 14.7x
+    # faster), so it names the release that measured it rather than reading
+    # as today's cost.
     m = _loaded_master()
     return "%s (%.1f h at %s to %.1f h at %s, measured at calc %s)" % (
         blurb, tbl[cheap][3] / 3600.0, cheap, tbl[dear][3] / 3600.0, dear,

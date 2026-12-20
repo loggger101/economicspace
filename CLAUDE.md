@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.10`, master `1.99.12` (checked by `verify_docs.py` check 2; the master
+calc `1.49.10`, master `1.99.13` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -379,7 +379,7 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   (`ep_return_unit_kg`, `tps_frac`). Write a power as calc does, `m ve ve`,
   a square `v * v`, and a running `+=` where spacevalue keeps one: each was a
   last bit the gap hid.
-- **Derive from what the run read, as it read it** (master v1.99.12): the
+- **Derive from what the run read, as it read it** (master v1.99.13): the
   catalog body parsed by Stage 4's plain `read_csv` (`read_exact` is for the
   archived row), its `estimated_mass_kg` and not the sphere, a raw hold as
   payload times blend, and a sale no ceiling binds reported whole, as calc's
@@ -689,6 +689,8 @@ cheap items; the ranking changes. Each of these looks like a win and is closed:
 | an exhaustive fleet ladder | declined; the combo bound below prunes instead |
 | memoising `_hold_refining` | bit-identical, and no wall-clock gain: its repeated calls are the cheap early returns |
 | ordering combos by their bound | a few points of combo time, and it would make ties depend on the order |
+| remembering `programme_options` and the fleet ladder per (trips, dials) in es_core | bit-identical, and no wall-clock gain on a 4,000-row searched sample; a native profile charged them about 5%, which identical-code folding misattributes |
+| refusing a search that finds nothing before its candidates run | its candidates are refused for not converging near a fixed point a few kilograms above zero, not for being infeasible, so no certificate predicts the refusal |
 
 **Branch-and-bound over combos is in** (calc 1.41.0, `_combo_key_bound`,
 `prune_dominated_combos`). It is exact only while the bound is admissible, and

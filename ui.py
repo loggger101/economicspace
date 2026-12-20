@@ -660,8 +660,8 @@ def _stage_minutes(key: str) -> float:
     _SECONDS_PER_ROW = {k: v / _CELL_ROWS
                         for k, v in master.MEASURED_CELL_SECONDS.items()}
     # Measured at CISLUNAR, which is the second-cheapest destination to RUN and
-    # not the cheapest: in the campaign at calc 1.48.0 `lunar_surface` takes
-    # 0.68-0.80x these figures and every other destination 1.18-3.06x, so this
+    # not the cheapest: in the campaign at calc 1.49.10 `lunar_surface` takes
+    # 0.73-0.88x these figures and every other destination 1.20-2.40x, so this
     # prior reads HIGH at lunar_surface and LOW at the other six rather than low
     # everywhere.  It does not try to model that, because it is a prior and the
     # stage bar replaces it with measured progress within the first minute; the
