@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.10`, master `1.99.11` (checked by `verify_docs.py` check 2; the master
+calc `1.49.10`, master `1.99.12` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -377,8 +377,13 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   every later solve and repair carries it there. It and the entry-speed
   shield are settled off the row by their compared columns
   (`ep_return_unit_kg`, `tps_frac`). Write a power as calc does, `m ve ve`,
-  and a running `+=` where spacevalue keeps one: each was a last bit the gap
-  hid.
+  a square `v * v`, and a running `+=` where spacevalue keeps one: each was a
+  last bit the gap hid.
+- **Derive from what the run read, as it read it** (master v1.99.12): the
+  catalog body parsed by Stage 4's plain `read_csv` (`read_exact` is for the
+  archived row), its `estimated_mass_kg` and not the sphere, a raw hold as
+  payload times blend, and a sale no ceiling binds reported whole, as calc's
+  fast path reports it. Each was a last bit, and each a step the page showed.
 - **The row decides the run, never this process.** Destination, ore state,
   market tier, depletion cap, prices, Stage 2 epoch and Stage 3 tables are read
   off the row or the file it came from (`run_setting`, `dials_in_force`,
@@ -417,7 +422,9 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   does not move with `--font`, the browser is shrinking an overflow. Never edit
   the file while a sweep runs.
 - A sheet input opens with `read_from`: the file the run read, its row and
-  column, or `file:line`; `origins` opens it and finds the value. Never cite a
+  column, or `file:line`; `origins` opens it and finds the value there (a
+  constant evaluated in its module, a literal read off its line), and a
+  constant is cited where calc assigns it. Never cite a
   package or repository in prose, and put a cell on the page as the cell
   holds it (a unit change or a sum of rows is a step).
 

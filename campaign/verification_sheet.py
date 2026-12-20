@@ -5566,10 +5566,20 @@ def part_market(S, out):
            "every kilogram cleared, at a lower price: the model reports a "
            "clearing of 1 and the haircut in saturation_multiplier"
            if mode == "elasticity" else "")
-    S.step("delivered", "V_del", "delivered value per kilogram flown",
-           "Rev / m_pay",
-           "%s / %s" % (P(rev["capped"]["value"]), P(M["m_pay"])),
-           rev["delivered"], "$/kg", ["Rev", "m_pay"])
+    if rev.get("binds") is False:
+        # calc's fast path reports `delivered_base`, the load's own value
+        # per kilogram, not the revenue over the payload: the same number to
+        # the rounding and not to the bit.
+        S.step("delivered", "V_del", "delivered value per kilogram flown",
+               "V_hold/kg: no ceiling binds",
+               P(M["load"]["usd_per_kg"]), rev["delivered"], "$/kg",
+               ["hold_per_kg", "Rev"],
+               "the load reported whole, at its own value per kilogram")
+    else:
+        S.step("delivered", "V_del", "delivered value per kilogram flown",
+               "Rev / m_pay",
+               "%s / %s" % (P(rev["capped"]["value"]), P(M["m_pay"])),
+               rev["delivered"], "$/kg", ["Rev", "m_pay"])
 
 
 # --------------------------------------------------------- 12. the searches
@@ -6404,7 +6414,9 @@ def origins(sheet):
     read from (`read_from`), and that place is OPENED: the file exists, the
     row and column are in it and the cell holds the value on the page (or is
     blank where the page says it reads a blank), the line exists and defines
-    the field or constant it names; or it says it was derived on this page,
+    the field or constant it names, and holds the value (a constant evaluated
+    in the module that defines it, a literal read off the line); or it says
+    it was derived on this page,
     and any place it names is opened the same way.  A citation that points
     at another repository in prose rather than at a file is refused too.
     """
@@ -6849,8 +6861,9 @@ def origins_self_test(sheet, quiet=False):
     citation can be wrong is planted in turn on a real input and must come
     back as a finding: the cell holds another value, the citation names a
     file with no directory, it points at a repository in prose, the line it
-    names defines something else, the file does not exist, and the row is
-    not in it.  Returns the number of plants that went unnoticed.
+    names defines something else, the file does not exist, the row is not
+    in it, the constant on the line holds another value, and the line types
+    no such literal.  Returns the number of plants that went unnoticed.
     """
     inputs = [(part, n, row) for part in sheet.parts
               for n, row in enumerate(part["rows"]) if row[0] == "input"]
