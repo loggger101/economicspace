@@ -2132,9 +2132,21 @@ def part_prices(S, out):
                       "the hydrolox reference price the chain buys the "
                       "tug's propellant at", row)
                   if row is not None else
+                  # The constant that HOLDS the price the run paid: a run
+                  # before spacecost v0.16.0 or v0.21.0 paid the earlier
+                  # price spacecost keeps beside today's, and citing today's
+                  # line put 1.709 under a 1.6 (a calc 1.23.0 archive).
                   cite_code(spacecost_delivery_path(),
-                            "TUG_PROPELLANT_USD_PER_KG",
-                            "The hydrolox row's reference price."))
+                            next((name for name in (
+                                "TUG_PROPELLANT_USD_PER_KG",
+                                "TUG_PROPELLANT_USD_PER_KG_BEFORE_V0210",
+                                "TUG_PROPELLANT_USD_PER_KG_BEFORE_V0160")
+                                if getattr(sd, name, None)
+                                == rates["propellant"]),
+                                 "TUG_PROPELLANT_USD_PER_KG"),
+                            "The hydrolox row's reference price, as the "
+                            "spacecost release this run's tables were "
+                            "priced by charged it."))
         if any(leg["kind"] != "burn" for leg in steps):
             name = "Heat shield / TPS for Earth return"
             row = stage3_row("operational_costs.csv", "category", name,
@@ -2205,8 +2217,9 @@ def part_prices(S, out):
             # holds it, then the sum the chain flies as one burn.
             parts = []
             for j, r in enumerate(summed):
+                # Lettered, not numbered: "dv_2,2" read as the number 2,2.
                 key = "dv%d_%d" % (n, j + 1)
-                S.put(key, "dv_%d,%d" % (n, j + 1),
+                S.put(key, "dv_%d%s" % (n, "abcdefgh"[j]),
                       "leg %d delta-v, %s" % (n, r["segment"]),
                       float(r["dv_m_per_s"]), "m/s",
                       cite_stage3_row("delta_v_segments.csv", r["segment"],
