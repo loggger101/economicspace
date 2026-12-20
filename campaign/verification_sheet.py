@@ -3233,9 +3233,20 @@ def return_leg_steps(S, out, leg):
                % ("direct one" if S.value[direct] < oberth else "Oberth one"))
         keys.append("capGEO")
     elif name == "ret_geo_aero":
-        const("r_aero", "r_aero", "aerocapture periapsis radius",
-              6378.14 + 100.0, "km", "A_GEO_AEROCAPTURE",
-              "6,378.14 km of Earth radius plus a 100 km pass.")
+        # Two literals calc types inside `_A_GEO_AEROCAPTURE_KM`'s own
+        # assignment, and their sum a step: cited to the constant, the
+        # radius read as the constant's 24,321.14 (the origin check, on the
+        # geo aerocapture sweep mission).
+        if "r_aero" not in S.tag:
+            S.put("R_E_aero", "R_E", "Earth radius under the pass", 6378.14,
+                  "km", cite_typed_in("A_GEO_AEROCAPTURE",
+                                      "6,378.14 km of Earth radius."))
+            S.put("h_aero", "h_aero", "height of the aerocapture pass",
+                  100.0, "km", cite_typed_in("A_GEO_AEROCAPTURE",
+                                             "A 100 km pass."))
+            S.step("r_aero", "r_aero", "aerocapture periapsis radius",
+                   "R_E + h_aero", "%s + %s" % (P(6378.14), P(100.0)),
+                   6378.14 + 100.0, "km", ["R_E_aero", "h_aero"])
         circularise_prep(S)
         a_ae = W.A_GEO_AEROCAPTURE
         S.step("a_aero", "a_aero", "the ellipse drag leaves, apogee at GEO",
@@ -5572,7 +5583,9 @@ def part_market(S, out):
         S.block(D.table(["market", "ceiling (kg/yr)", "allowance worked out",
                          "allowance (kg)"], rows))
         surplus_frac = rev["surplus_frac"]
-        if surplus_frac > 0:
+        # Registered only where a sale runs: with no ceiling binding nothing
+        # sells past one, and the sweep found the fraction spent by no step.
+        if surplus_frac > 0 and rev.get("binds") is not False:
             S.put("surplus", "s", "price fraction past a ceiling",
                   surplus_frac, "-", cite_config("surplus_price_fraction"))
         walk = rev["capped"]["walk"]

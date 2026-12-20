@@ -458,6 +458,14 @@ no stamp moves.
   d0 and f m in turn, and the gto raw winner 2014 UV210 (at calc 1.48.0 and
   1.49.10 alike) held six electric-stage columns one unit in the last place
   off. The page gains the step `m_dry,cf`.
+- **What the all-archive check and the sweep found on the page.** An old
+  run's tug propellant price was cited at today's spacecost constant (1.709
+  under a 1.6): it is cited at whichever of spacecost's kept prices holds
+  it. A summed leg's rows are lettered (`dv_2a`), since `dv_2,2` read as a
+  number. The geo aerocapture radius was cited to the constant that holds
+  the ellipse's semi-major axis: its two literals are inputs and their sum a
+  step. With no ceiling binding, the surplus price fraction is no longer
+  registered for no step to spend.
 - **Every equation names its source beside it.** A step whose relation a
   published work states (the rocket equation, vis-viva, Hohmann's ellipse,
   Kepler's third law, jet power, the inverse-square law of sunlight, the
@@ -490,6 +498,8 @@ v1.99.10:
 | every step re-evaluated from full-precision operands | reproduces its value to the bit, except price steps whose table float the model parsed a unit or two from its working, each noted on the page |
 | the self-tests on 2018 DT, 2020 WU5 and 2021 CX5 | every plant caught, the nine citation plants included |
 | `verify_docs.py` | OK |
+| the sheet's `--check` on every archive in `campaign/cells` (140, every destination, calc 1.17.7 to 1.49.10, run12's 32 included) | 133 hold up. The 7 that do not fail identically at master v1.99.11: four calc 1.26/1.27 archives of the spacecost 0.5.0 era on `bulk_value_usd_per_kg`, a calc 1.21.2 mars_orbit archive whose body the newer catalog moved, and the mars_surface beneficiated searched cell's 2005 QP87 (calc 1.48.0 and 1.49.10), whose derived concentration ratio is not the run's |
+| the mars_surface raw winner and the gto raw winner, at calc 1.49.10 | 96 of 96 bit-exact, from 43 DIFFER and 6 within 1e-12 |
 
 ## master v1.99.11
 
