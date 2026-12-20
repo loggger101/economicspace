@@ -439,6 +439,12 @@ no stamp moves.
   module that defines it, a literal read off the line. It found the tilt's
   citation naming a constant that holds its cosine. `--self-test` plants two
   more wrong citations, nine in all.
+- **Every destination's winner checked.** A lunar surface page, never checked
+  before, cited its first delivery leg to the TLI row alone: the leg is TLI
+  plus LOI, 4,050 m/s against a cell of 3,150. Each row now enters as its
+  cell holds it and the leg is their sum, a step. A column the run recorded
+  (programme size, fleet, campaigns, concentration ratio, re-solves) is cited
+  at the run's own archived row, not by the catalog's name.
 
 Measured 2026-12-19, one derivation per row, the same ten rows as master
 v1.99.10:

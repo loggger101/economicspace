@@ -1661,12 +1661,13 @@ def chain_segments(destination):
 
 
 def summed_dv_rows(names, dv):
-    """Cite a chain leg spacecost flies as the sum of Stage 3 delta-v rows,
+    """The Stage 3 delta-v rows a chain leg spacecost flies as their sum,
     or None.
 
     Only when the rows still add up to the leg on the page, the same
-    equality `stage3_row` holds a single row to.  The arithmetic is printed,
-    and each row's notes are quoted for part 18.
+    equality `stage3_row` holds a single row to.  Each row enters the page
+    as the cell holds it and the leg is their sum, a step: the leg cited to
+    its first row printed 4,050 m/s against a cell of 3,150.
     """
     path = stage3_file("delta_v_segments.csv")
     if not os.path.exists(path):
@@ -1678,21 +1679,10 @@ def summed_dv_rows(names, dv):
         if not len(hit):
             return None
         rows.append(hit.iloc[0])
-    if sum(float(r["dv_m_per_s"]) for r in rows) != float(dv):
-        return None
-    notes = "".join("  <span class='src'>%s</span>" % trim(r.get("notes"))
-                    for r in rows if trim(r.get("notes")))
-    return ("%s, the sum of its rows <i>%s</i>, %s m/s, flown as one burn.  "
-            "The staged chain's leg, not the table's composite row to the "
-            "same place (General_Research rc-697).%s"
-            % (" plus ".join(
-                   read_from(path, row=r["segment"], column="dv_m_per_s")
-                   .replace("<b>Read from</b> ", "") if i else
-                   read_from(path, row=r["segment"], column="dv_m_per_s")
-                   for i, r in enumerate(rows)),
-               "</i> + <i>".join(D.esc(r["segment"]) for r in rows),
-               " + ".join(P(float(r["dv_m_per_s"])) for r in rows)
-               + " = " + P(float(dv)), notes))
+    total = 0.0
+    for r in rows:
+        total += float(r["dv_m_per_s"])
+    return rows if total == float(dv) else None
 
 
 def phase_price_keys(S, C, only=None):
@@ -2103,16 +2093,39 @@ def part_prices(S, out):
             summed = None
             row = (stage3_row("delta_v_segments.csv", "segment", seg,
                               "dv_m_per_s", dv) if seg else None)
-        S.put("dv%d" % n, "dv_%d" % n, "leg %d delta-v" % n, dv, "m/s",
-              (cite_stage3_row("delta_v_segments.csv", seg, "dv_m_per_s",
-                               "the leg " + chain_entry(C["destination"]),
-                               row)
-               if row is not None else summed if summed else
-               chain_entry(C["destination"], primary=True)
-               + ".  <span class='src'>The chain is walked backwards from "
-                 "the payload, stage by stage: collapsing it into one burn "
-                 "throws away staging and overstates the "
-                 "destination.</span>"))
+        if summed:
+            # (General_Research rc-697) the staged chain's leg, not the
+            # table's composite row to the same place: each row as the cell
+            # holds it, then the sum the chain flies as one burn.
+            parts = []
+            for j, r in enumerate(summed):
+                key = "dv%d_%d" % (n, j + 1)
+                S.put(key, "dv_%d,%d" % (n, j + 1),
+                      "leg %d delta-v, %s" % (n, r["segment"]),
+                      float(r["dv_m_per_s"]), "m/s",
+                      cite_stage3_row("delta_v_segments.csv", r["segment"],
+                                      "dv_m_per_s", "one of the rows this "
+                                      "leg adds, "
+                                      + chain_entry(C["destination"])
+                                      .replace("the chain flies, ", ""), r))
+                parts.append(key)
+            S.step("dv%d" % n, "dv_%d" % n, "leg %d delta-v" % n,
+                   "the rows, added",
+                   " + ".join(P(float(r["dv_m_per_s"])) for r in summed),
+                   dv, "m/s", parts,
+                   "flown as one burn: the staged chain's leg, not the "
+                   "table's composite row to the same place")
+        else:
+            S.put("dv%d" % n, "dv_%d" % n, "leg %d delta-v" % n, dv, "m/s",
+                  (cite_stage3_row("delta_v_segments.csv", seg, "dv_m_per_s",
+                                   "the leg " + chain_entry(C["destination"]),
+                                   row)
+                   if row is not None else
+                   chain_entry(C["destination"], primary=True)
+                   + ".  <span class='src'>The chain is walked backwards "
+                     "from the payload, stage by stage: collapsing it into "
+                     "one burn throws away staging and overstates the "
+                     "destination.</span>"))
         # Typed in spacecost, and on purpose: its comment says why it is not
         # the hydrolox row's datasheet figure, and an import assertion holds
         # the gap.  The sentence says so rather than quoting either number.
