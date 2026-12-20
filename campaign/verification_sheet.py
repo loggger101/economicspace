@@ -610,6 +610,13 @@ def page_rows(out):
     return rows
 
 
+def run_cell(out, column):
+    """Where the run wrote `column` for this row: its own archived row, as a
+    location `origins` opens (a clause inside a citation, not its opening)."""
+    return read_from(page_file("output_filename"), row=out["designation"],
+                     column=column).replace("<b>Read from</b> ", "")
+
+
 def cite_code(path, name, what=""):
     """A module-level constant, by the line it is assigned on."""
     where = read_from(path, line=py_line(path, name), constant=name)
@@ -3826,10 +3833,9 @@ def fixed_point_steps(S, out):
           rep["m_launch"], "kg",
           "<b>Derived on this page</b>: %s at the payload the "
           "first solve carried, %s kg, which put the stack over the "
-          "vehicle's %s kg.  The run records how many times it re-solved as "
-          "<b>profitability_catalog</b> &middot; column "
-          "<i>settle_repairs</i>." % (refs("fixed_point", "stack"),
-                                      P(rep["m_pay"]), P(C["leo_cap"])))
+          "vehicle's %s kg.  The run records how many times it re-solved at "
+          "%s." % (refs("fixed_point", "stack"), P(rep["m_pay"]),
+                   P(C["leo_cap"]), run_cell(out, "settle_repairs")))
     S.put("hw_1", "m_hw,1", "the hardware that stack settled on",
           rep["hw"], "kg",
           "<b>Derived on this page</b>: the settled hardware of %s, for "
@@ -4558,8 +4564,7 @@ def part_settled(S, out):
               + ref("searches") + "; not a "
               "setting.  Grade saturates while the costs do not, so the "
               "optimum is interior and is found by pricing the rungs.  The "
-              "run records it as <b>profitability_catalog</b> &middot; "
-              "column <i>concentration_ratio</i>.")
+              "run records it at %s." % run_cell(out, "concentration_ratio"))
         thr = max(0.0, M["throughput"] - loop_feed)
         mine = max(0.0, B["mineable"] - loop_feed)
         S.step("feed", "feed", "rock dug and processed",
@@ -5304,19 +5309,16 @@ def part_market(S, out):
     S.put("N", "N", "programme size", n, "missions",
           "<b>Derived on this page</b>, by the ladder in "
           + ref("searches") + "; the run "
-          "records it as <b>profitability_catalog</b> &middot; column "
-          "<i>programme_missions</i>.")
+          "records it at %s." % run_cell(out, "programme_missions"))
     S.put("F", "F", "fleet", f, "ships",
           "<b>Derived on this page</b>, by the ladder in "
           + ref("searches") + "; recorded "
-          "as <b>profitability_catalog</b> &middot; column "
-          "<i>fleet_ships</i>.")
+          "at %s." % run_cell(out, "fleet_ships"))
     S.put("Wc", "W", "campaigns per ship", w, "-",
           "<b>Derived on this page</b>, by the ladder in "
           + ref("searches") + " and "
-          "bounded by the rig's trips; recorded as "
-          "<b>profitability_catalog</b> &middot; column "
-          "<i>missions_per_ship</i>.")
+          "bounded by the rig's trips; recorded at %s."
+          % run_cell(out, "missions_per_ship"))
     price = dict((name, p) for name, _f, p in C["phases"])
     mix = M["load"]["mix"]
 
