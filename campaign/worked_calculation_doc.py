@@ -3195,15 +3195,27 @@ def s_searches(out):
     C = out["C"]
     if a["beneficiated"]:
         rows = []
-        for kind, ratio, priced in sweep["rungs"]:
+        for (kind, ratio, priced), how in zip(sweep["rungs"], sweep["how"]):
+            # How the rung's ratio was made: the coarse grid, a refinement
+            # half a step either side of a centre, or the grid past purity.
+            if how["kind"] == "coarse":
+                made = "r_max^(%d/%d)" % (how["i"], how["n"])
+            elif how["kind"] == "past":
+                made = "%s * %s^%d" % (prec(how["lo"], 6),
+                                       prec(how["step"], 6), how["i"])
+            else:
+                made = "%s %s sqrt(%s)" % (prec(how["centre"], 6),
+                                           "/" if how["op"] == "/" else "x",
+                                           prec(how["step"], 6))
             if not priced:
-                rows.append([kind, fmt(ratio, 4), "does not close", "", "", "",
-                             ""])
+                rows.append([kind, made, fmt(ratio, 4), "does not close", "",
+                             "", "", ""])
                 continue
             best = priced["ladder"]["best"]
             mark = (" &nbsp;&lt;-- argmin"
                     if priced is sweep["winner"][2] else "")
-            rows.append([kind, fmt(ratio, 4), fmt(priced["M"]["m_pay"], 0),
+            rows.append([kind, made, fmt(ratio, 4),
+                         fmt(priced["M"]["m_pay"], 0),
                          fmt(priced["M"]["feed"], 0),
                          usd(best["rev"]["delivered"], 2),
                          "(%d, %d)" % (best["f"], best["w"]),
@@ -3242,8 +3254,8 @@ def s_searches(out):
              "the coarse ladder is geometric, then refined at +/- half a step"),
         ]))
         html_out.append(table(
-            ["rung", "ratio", "payload (kg)", "feed (kg)", "delivered $/kg",
-             "best (F, W)", "cost / revenue"], rows))
+            ["rung", "made as", "ratio", "payload (kg)", "feed (kg)",
+             "delivered $/kg", "best (F, W)", "cost / revenue"], rows))
         html_out.append(para(
             "The sweep runs to a saturation ratio of %s. The winner is the "
             "rung at %s, and the rig achieves %s to one against it, because "

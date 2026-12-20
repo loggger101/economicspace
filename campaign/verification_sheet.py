@@ -6197,34 +6197,69 @@ def part_searches(S, out):
                "%s ^ (1 / (%s - 1))"
                % (P(sweep["r_max"]), P(C["cfg"].concentration_search_steps)),
                sweep["step"], "-", ["r_max", "r_steps"])
+        if sweep.get("past_step") is not None:
+            # calc v1.38.0 `search_concentration_past_purity`: under ceilings
+            # more feed can still buy the scarcer phases, so the search goes
+            # on past the purity bound to the ceiling on its own grid.
+            S.step("r_lo", "r_lo", "where the stretch past purity starts",
+                   "max(1, r_max)", "max(1, %s)" % P(sweep["r_max"]),
+                   sweep["past_lo"], "-", ["r_max"])
+            S.step("r_past", "step_past", "its geometric step",
+                   "(r_cap / r_lo) ^ (1 / (steps - 1))",
+                   "(%s / %s) ^ (1 / (%s - 1))"
+                   % (P(sweep["top"]), P(sweep["past_lo"]),
+                      P(C["cfg"].concentration_search_steps)),
+                   sweep["past_step"], "-", ["r_cap", "r_lo", "r_steps"],
+                   "<i>search_concentration_past_purity</i>: under market "
+                   "ceilings more feed can still buy the scarcer phases")
         S.prose("A different concentration ratio is a different feed, a "
                 "different payload, a different plant and a different sale, "
                 "so every rung below is a whole mission, and its last "
                 "column is C_tot / E[Rev] computed exactly as %s computes "
-                "it." % ref("answer"))
+                "it.  The coarse rungs are r_max ^ (i / (steps - 1)); the "
+                "search then refines at centre / sqrt(step) and centre x "
+                "sqrt(step) around the best rung, the best rung no repair "
+                "touched and the best rung the loop did not damp (calc "
+                "v1.27.0 and v1.28.0), each where it differs%s.  The second "
+                "column works each ratio out."
+                % (ref("answer"),
+                   "; past purity the grid is r_lo x step_past ^ i, refined "
+                   "the same way around its own best rung"
+                   if sweep.get("past_step") is not None else ""))
         rows = []
-        for kind, ratio, won in sweep["rungs"]:
+        for (kind, ratio, won), how in zip(sweep["rungs"], sweep["how"]):
             mark = " <b>argmin</b>" if (kind, ratio) == (
                 sweep["winner"][0], sweep["winner"][1]) else ""
+            if how["kind"] == "coarse":
+                work = "%s ^ (%d / %d)" % (exact(sweep["r_max"]), how["i"],
+                                          how["n"])
+            elif how["kind"] == "past":
+                work = "%s * %s ^ %d" % (exact(how["lo"]), exact(how["step"]),
+                                         how["i"])
+            else:
+                work = "%s %s %s ^ 0.5" % (exact(how["centre"]), how["op"],
+                                           exact(how["step"]))
+            worked = S.claim(work, ratio, "the %s rung's ratio" % kind)
             if won is None:
                 # A rung where no mission closes: `concentration_sweep`
                 # keeps it and the winner skips it, and indexing it here
                 # crashed the sheet on the first body that had one.
-                rows.append([kind, P(ratio), "-", "-", "-", "-", "-", "-",
-                             "no mission closes at this ratio", "-"])
+                rows.append([kind, worked, P(ratio), "-", "-", "-", "-", "-",
+                             "-", "no mission closes at this ratio", "-"])
                 continue
             best = won["ladder"]["best"]
             obj = S.claim("%s / %s" % (P(best["cost"]["total"]),
                                        P(best["expected"])), best["obj"],
                           "objective at ratio %s" % P(ratio))
-            rows.append([kind, P(ratio), P(won["M"]["m_pay"]),
+            rows.append([kind, worked, P(ratio), P(won["M"]["m_pay"]),
                          P(won["M"]["feed"]),
                          "$" + P(best["rev"]["delivered"]),
                          "(%d, %d)" % (best["f"], best["w"]),
                          P(best["cost"]["total"], 12),
                          P(best["expected"], 12), obj,
                          P(best["obj"]) + mark])
-        S.block(D.table(["rung", "ratio", "payload (kg)", "feed (kg)",
+        S.block(D.table(["rung", "ratio worked out", "ratio",
+                         "payload (kg)", "feed (kg)",
                          "delivered $/kg", "best (F, W)", "total cost $",
                          "expected revenue $", "objective worked out",
                          "cost / revenue"], rows, "wide"),

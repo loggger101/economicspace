@@ -5240,6 +5240,9 @@ def concentration_sweep(C, B, DV):
                          cfg.max_concentration_ratio))
     steps = max(2, int(cfg.concentration_search_steps))
     rungs = [("coarse", r_max ** (i / (steps - 1))) for i in range(steps)]
+    # How each rung's ratio was made, so the page can work it out rather
+    # than print it: in step with `priced` below.
+    how = [dict(kind="coarse", i=i, n=steps - 1) for i in range(steps)]
 
     def at(ratio):
         """One point of the sweep: the cascade, then its own best programme,
@@ -5290,9 +5293,12 @@ def concentration_sweep(C, B, DV):
         centres.append(best_r)
     step = r_max ** (1.0 / (steps - 1))
     for centre in centres:
-        for ratio in (centre / step ** 0.5, centre * step ** 0.5):
+        for op, ratio in (("/", centre / step ** 0.5),
+                          ("*", centre * step ** 0.5)):
             if 1.0 <= ratio <= r_max:
                 priced.append(("refine", ratio, at(ratio)))
+                how.append(dict(kind="refine", centre=centre, op=op,
+                                step=step))
     # calc v1.38.0 `search_concentration_past_purity`: under ceilings more
     # feed can still buy the scarcer phases, so the search goes on from the
     # purity bound to `max_concentration_ratio`, on its own geometric grid,
@@ -5306,18 +5312,25 @@ def concentration_sweep(C, B, DV):
         past = [("past", lo * past_step ** i) for i in range(1, steps)]
         past = [(kind, r, at(r)) for kind, r in past]
         priced.extend(past)
+        how.extend(dict(kind="past", lo=lo, i=i, step=past_step)
+                   for i in range(1, steps))
         live_past = [p for p in past if p[2]]
         if live_past:
             best_past = min(live_past,
                             key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-            for ratio in (best_past / past_step ** 0.5,
-                          best_past * past_step ** 0.5):
+            for op, ratio in (("/", best_past / past_step ** 0.5),
+                              ("*", best_past * past_step ** 0.5)):
                 if lo <= ratio <= top:
                     priced.append(("past refine", ratio, at(ratio)))
+                    how.append(dict(kind="refine", centre=best_past, op=op,
+                                    step=past_step))
     winner = min((p for p in priced if p[2]),
                  key=lambda p: p[2]["ladder"]["best"]["obj"])
+    assert len(how) == len(priced)
     return {"r_max": r_max, "step": step, "rungs": priced, "winner": winner,
-            "past_step": past_step, "top": top}
+            "past_step": past_step, "top": top, "how": how,
+            "centres": centres,
+            "past_lo": max(1.0, r_max) if past_step is not None else None}
 
 
 # ------------------------------------------------- the dial the row refutes
