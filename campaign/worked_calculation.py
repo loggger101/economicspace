@@ -3480,6 +3480,41 @@ def _legs(C, r_target):
     return legs
 
 
+def surface_escape(C):
+    """calc v1.45.0 `gate_surface_escape`: what a surface load still lacks
+    after the body's spin helps (m/s), as `surface_escape_shortfall_m_s`
+    works it, or None where the row carries no mass or no size (calc reads
+    that as zero, so no body is declined for want of them).
+
+    A gate rather than a term: every offer whose return delta-v falls short
+    of it is withdrawn, so the winner passed it, and the page shows the test
+    it passed.  Spherical escape from the mean radius (D x 500, as calc
+    writes it), less the equatorial speed at the body's period, the
+    configured period where the catalog gives none."""
+    import master
+    body = C["body"]
+    try:
+        mass = float(body.get("estimated_mass_kg"))
+        d_km = float(body.get("diameter_km"))
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(mass) and math.isfinite(d_km)
+            and mass > 0 and d_km > 0):
+        return None
+    radius = d_km * 500.0
+    try:
+        period = float(body.get("rotation_period_h"))
+    except (TypeError, ValueError):
+        period = float("nan")
+    if not math.isfinite(period) or period <= 0:
+        period = C["cfg"].default_rotation_period_h
+    escape = math.sqrt(2.0 * master._G_SI * mass / radius)
+    spin = 2.0 * math.pi * radius / (period * 3600.0)
+    return dict(mass=mass, d_km=d_km, radius=radius, period=period,
+                escape=escape, spin=spin, G=master._G_SI,
+                shortfall=max(0.0, escape - spin))
+
+
 def derive_dv(C):
     """Two-impulse patched conic at both apsides; the cheaper round trip wins.
 
@@ -5735,6 +5770,9 @@ def build(archived, label, body=None, run_beneficiated=None):
     check_delivery_pricing(C)
     B = derive_body(C)
     DV = derive_dv(C)
+    # calc v1.45.0 `gate_surface_escape`, for the pages; see `surface_escape`.
+    C["escape"] = (surface_escape(C) if C["gr"]["gate_surface_escape"]
+                   else None)
     DV.update(derive_periods(C))
     # calc 1.47.0: the shield scales with the speed of the entry flown, so
     # it is known only once the apsis is.  See `tps_for_entry`.
@@ -6245,6 +6283,11 @@ BORROWED = {
         "shape", "how far the damped sizing loop backs off before it refuses"),
     "_DAMP_EXTRA_PASSES": (
         "shape", "the passes the sizing loop is given once it has backed off"),
+    "_G_SI": ("data", "the gravitational constant, for the surface-escape "
+                      "gate"),
+    "_LOAD_RESIZE_TRIES": (
+        "shape", "how many of the rungs past the body's budget a smaller load "
+                 "is tried for; each load is priced here"),
 }
 
 

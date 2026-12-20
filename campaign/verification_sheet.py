@@ -3471,6 +3471,74 @@ def part_transfer(S, out):
               P(lam)),
            DV["dv_ret"], "m/s",
            ["dv_ret_raw", "floor_ret", "dv_ceil", "lambda"])
+    if C["gr"].get("gate_surface_escape"):
+        escape_gate(S, out)
+
+
+def rot_input(S, C):
+    """The rotation period, measured or the configured fallback, once."""
+    if "rot" in S.tag:
+        return
+    S.put("rot", "P_rot", "rotation period", C["rot_h"], "h",
+          cite_body(C, "rotation_period_h", "Measured.")
+          if C["rot_measured"] else
+          cite_config("default_rotation_period_h")
+          + "  NOT measured: the body's own cell, "
+          + cite_body(C, "rotation_period_h").replace("<b>Read from</b> ", "")
+          + ", is blank, so the configured fallback is used, a historical "
+            "prior longer than the pinned catalog's median (GR rc-579).")
+
+
+def escape_gate(S, out):
+    """calc v1.45.0 `gate_surface_escape`: the test every return offer is
+    held to, worked for this body, and the margin the flown one passed by.
+    The page never showed it, so a reader could not tell the winner had
+    been held to anything on the way off the surface."""
+    C, DV = out["C"], out["DV"]
+    esc = C["escape"]
+    S.prose("<b>The gate on the return</b> (calc v1.45.0 "
+            "<i>gate_surface_escape</i>): a load leaving the surface needs "
+            "at least the escape speed, less what the body's spin gives it "
+            "at the equator, so the model withdraws every offer whose return "
+            "delta-v falls short of that.  A necessary test, not a launch "
+            "design.")
+    if esc is None:
+        S.prose("This body's row carries no mass or no size, and the model "
+                "reads that as no shortfall, so no offer was withdrawn on "
+                "it.")
+        return
+    if esc["period"] != C["rot_h"]:
+        raise AssertionError("the gate's period %r is not the page's %r"
+                             % (esc["period"], C["rot_h"]))
+    rot_input(S, C)
+    S.put("G_SI", "G", "the gravitational constant", esc["G"],
+          "m3/(kg s2)", cite_code(calc_path(), "_G_SI"))
+    S.step("r_s", "r_s", "the mean radius, as the gate writes it",
+           "D * 500", "%s * 500" % P(esc["d_km"]), esc["radius"], "m", ["D"],
+           "D in km times 1000 / 2, in one product")
+    S.step("v_esc_s", "v_esc,s", "escape speed from the surface",
+           "sqrt(2 G m / r_s)",
+           "sqrt(2 * %s * %s / %s)" % (P(esc["G"]), P(esc["mass"]),
+                                       P(esc["radius"])),
+           esc["escape"], "m/s", ["G_SI", "m", "r_s"])
+    S.step("v_spin", "v_spin", "the equator's speed from the body's spin",
+           "2 pi r_s / (P_rot * 3600)",
+           "2 * pi * %s / (%s * 3600)" % (P(esc["radius"]),
+                                          P(esc["period"])),
+           esc["spin"], "m/s", ["r_s", "rot"])
+    S.step("v_short", "v_short", "what a surface load still lacks",
+           "max(0, v_esc,s - v_spin)",
+           "max(0, %s - %s)" % (exact(esc["escape"]), exact(esc["spin"])),
+           esc["shortfall"], "m/s", ["v_esc_s", "v_spin"])
+    margin = DV["dv_ret"] - esc["shortfall"]
+    if not margin >= 0:
+        raise AssertionError("the flown return %r is short of the surface "
+                             "gate %r" % (DV["dv_ret"], esc["shortfall"]))
+    S.step("gate_margin", "dv_margin", "the margin the flown return passed "
+           "by", "dv_ret - v_short",
+           "%s - %s" % (exact(DV["dv_ret"]), exact(esc["shortfall"])),
+           margin, "m/s", ["dv_ret", "v_short"],
+           "not negative, so the gate let this offer through")
 
 
 # ------------------------------------------- 4. the propellant and the tank
@@ -3711,14 +3779,7 @@ def plant_rating_steps(S, out):
     base = S.put("dark_base", "dark_0", "dark period the 1 AU rating "
                  "already carries", C["baseline_dark_h"], "h",
                  cite_ops(C, "Power-system row baseline dark period"))
-    S.put("rot", "P_rot", "rotation period", C["rot_h"], "h",
-          cite_body(C, "rotation_period_h", "Measured.")
-          if C["rot_measured"] else
-          cite_config("default_rotation_period_h")
-          + "  NOT measured: the body's own cell, "
-          + cite_body(C, "rotation_period_h").replace("<b>Read from</b> ", "")
-          + ", is blank, so the configured fallback is used, a historical "
-            "prior longer than the pinned catalog's median (GR rc-579).")
+    rot_input(S, C)
     S.put("dark_max", "dark_max", "ceiling on the modelled night",
           C["max_dark_h"], "h", cite_config("max_dark_period_h"))
     S.step("dark_h", "dark_h", "the night, as modelled",

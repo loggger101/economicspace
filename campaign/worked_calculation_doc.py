@@ -1525,6 +1525,38 @@ def s_transfer(out):
             "ok", "The return is <strong>propulsive</strong>. Either the "
             "destination has no atmosphere to brake against, or the search "
             "priced the heat shield and declined it."))
+    esc_gate = C.get("escape")
+    if C["gr"].get("gate_surface_escape") and esc_gate:
+        # calc v1.45.0 `gate_surface_escape`: the test every return offer is
+        # held to, and the margin the flown one passed by.
+        html_out += [
+            para("Every return offer is held to one gate: a load leaving the "
+                 "surface needs at least the escape speed, less what the "
+                 "body's spin gives it at the equator, and an offer short of "
+                 "that is withdrawn. A necessary test, not a launch design."),
+            deriv([
+                ("r_s", "= D * 500 = %s * 500 = %s m"
+                 % (prec(esc_gate["d_km"], 12), prec(esc_gate["radius"], 15))),
+                ("v_esc,s", "= sqrt(2 G m / r_s) = sqrt(2 * %s * %s / %s) "
+                            "= %s m/s"
+                 % (prec(esc_gate["G"], 6), prec(esc_gate["mass"], 12),
+                    prec(esc_gate["radius"], 12),
+                    prec(esc_gate["escape"], 15))),
+                ("v_spin", "= 2 pi r_s / (P_rot * 3600) = 2 * pi * %s / "
+                           "(%s * 3600) = %s m/s"
+                 % (prec(esc_gate["radius"], 12),
+                    prec(esc_gate["period"], 12), prec(esc_gate["spin"], 15))),
+                ("v_short", "= max(0, v_esc,s - v_spin) = %s m/s"
+                 % prec(esc_gate["shortfall"], 15),
+                 "against a return of %s m/s, so the gate let it through"
+                 % prec(DV["dv_ret"], 12)),
+            ]),
+        ]
+    elif C["gr"].get("gate_surface_escape"):
+        html_out.append(para(
+            "Every return offer is held to the surface-escape gate, but this "
+            "body's row carries no mass or no size, which the model reads as "
+            "no shortfall."))
     if C["cfg"].model_launch_windows:
         html_out.append(para(
             "Departure needs the target and the destination phased, and those "
