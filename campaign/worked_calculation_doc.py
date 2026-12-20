@@ -2107,11 +2107,13 @@ def s_cascade(out):
         # defect as the cost lines that printed to two significant figures --
         # a number on the page that cannot be checked against the column it
         # came from.  A dense concentrate at an in-space destination is a small
-        # volume, so this is the normal case rather than a corner.
+        # volume, so this is the normal case rather than a corner.  SIX, not
+        # four, because `prec` drops trailing zeros: the mars_surface raw
+        # winner's 17.9957 m3 printed as "18", which pins nothing.
         html_out.append(para(
             "The returned cargo occupies %s m3 against a %s m3 allowance, a "
             "quarter of the %s m3 fairing, so the %s bound the payload."
-            % (prec(M["ret_vol"], 4), fmt(0.25 * C["fairing_m3"], 1),
+            % (prec(M["ret_vol"], 6), fmt(0.25 * C["fairing_m3"], 1),
                fmt(C["fairing_m3"], 1),
                "volume cap" if M["m_pay"] >= M["vol_cap"] * 0.999999
                else "mass budget rather than the volume cap")))

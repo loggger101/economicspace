@@ -8156,7 +8156,10 @@ def references_self_test(sheet, html):
     entry = re.search(r'<tr><td class="cite" id="ref-[a-z0-9-]+">.*?</tr>',
                       html, re.S)
     bib = dict(bibliography())
-    bib["Nobody 1999"] = ("planted", "A Title Nothing Quotes")
+    # Made up at run time: a title typed here would be quoted by this very
+    # file, which is what the register reads for a citation.
+    import uuid
+    bib["Nobody 1999"] = ("planted", "planted-" + uuid.uuid4().hex)
     for what, caught in (
             ("an equation stripped of its source",
              rel and sum(references_findings(
