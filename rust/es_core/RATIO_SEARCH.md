@@ -13,6 +13,41 @@
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
 
+### After run12 (2026-12-20): two candidates measured and declined
+
+run12 (master v1.99.12) timed every destination at calc 1.49.10. A
+beneficiated cell's wall clock follows the count of candidates its
+concentration searches evaluate (the Rust report's `candidates` line: 1.92
+billion on cislunar's default cell, 3.95 billion on `mars_orbit`'s, about 15
+a search), while the sizing-loop, solver and ladder counts barely vary
+between destinations. A native profile of 6,000 `mars_orbit` beneficiated,
+searched rows (py-spy, a debug-symbol build of main) put the sizing loop at
+about 31% of evaluation, the programme ladder (`key_native`) at 29%, rung
+pricing 16%, spacevalue's `hold_refining` 12.5% and the allocator about 14%,
+with no single hot spot.
+
+- **M12, `programme_options` and the fleet ladder remembered per (trips,
+  dials), and `fleet_refinement` per best fleet.** The profile charged them
+  about 5%. Built, bit-identical on 1,500 and 4,000 rows, and no gain:
+  95.1 s against 95.4 s on 4,000 rows with the catalog cache on, builds
+  alternating. Identical-code folding attributes samples to the wrong
+  symbol in this build, so count calls before trusting a profile's ranking.
+  Not merged.
+- **An early refusal for searches that find nothing** (about half of
+  beneficiated search time at run11). Pass-by-pass dumps of refused
+  candidates show the damped loop oscillating around a fixed point a few
+  kilograms above zero (payloads 0.4 to 7 kg in the last viable passes)
+  until the step falls below `_DAMP_MIN_STEP`: the refusal is the loop's
+  failure to converge, not infeasibility, so no bound computed before the
+  loop can predict it exactly. The pre-filter already refuses what the
+  EP-stage floor rules out.
+
+What is left is either arithmetic already in Rust with a flat profile, or
+a model decision this port must not make: the density of the concentration
+and programme grids (`concentration_search_steps`,
+`programme_search_steps`) sets the candidate count, and changing it moves
+numbers.
+
 ### M11 (beyond the plan), master v1.99.5 (2026-12-11)
 
 Every dict read by name built and hashed a new Python string; the keys are
