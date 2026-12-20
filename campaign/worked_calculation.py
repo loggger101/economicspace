@@ -463,7 +463,15 @@ GR_FLAGS = ("model_raw_excavation_power", "model_rig_calendar_cadence",
             "model_cargo_volume", "model_repeat_manifest",
             "price_engineered_hold", "model_isru_feed_budget",
             "search_concentration_past_purity", "refit_rtg_ceiling",
-            "relax_oscillating_sizing")
+            "relax_oscillating_sizing",
+            # The other five of the sixteen, settled the same way.  Until
+            # master v1.99.14 the derivation read the apsis flag off the live
+            # config and modelled none of the other four, and the gto
+            # beneficiated 2014 UV210 sized its return on a delta-v 23 m/s
+            # short of the one its run's coast boil-off charged.
+            "offer_both_apsides", "reclose_volume_capped_hold",
+            "gate_surface_escape", "model_launch_liquid_volume",
+            "model_return_coast_boiloff")
 
 
 def run_calc_at_least(archived, version):
@@ -1129,7 +1137,7 @@ def catalog_body(designation):
     return catalog_bodies([designation])[designation]
 
 
-def catalog_bodies(designations):
+def catalog_bodies(designations, path=None, missing_ok=False):
     """The Stage 1 rows for SEVERAL bodies, in one pass over the full catalog CSV.
 
     🚨  A PASS PER BODY IS THE COST THAT DECIDES WHETHER A SWEEP IS AFFORDABLE.
@@ -1142,7 +1150,7 @@ def catalog_bodies(designations):
     reads better at the call sites and because its docstring carries the dtype
     trap that applies to both.
     """
-    path = os.path.join(ROOT, "asteroid_pipeline", "asteroid_catalog.csv")
+    path = path or os.path.join(ROOT, "asteroid_pipeline", "asteroid_catalog.csv")
     if not os.path.exists(path):
         sys.exit("missing %s; run_pipeline.py --check-inputs explains this" % path)
     wanted = [(str(d), "%s," % str(d)) for d in dict.fromkeys(designations)]
@@ -1165,10 +1173,151 @@ def catalog_bodies(designations):
     for des, _needle in wanted:
         hit = frame[frame["designation"] == des]
         if len(hit) != 1:
+            if missing_ok:
+                out[des] = None
+                continue
             sys.exit("expected one catalog row for %s, found %d"
                      % (des, len(hit)))
         out[des] = hit.iloc[0]
     return out
+
+
+# 🚨  THE CATALOG BUILD A RUN READ IS ON DISK FOR MOST RUNS, AND THE ROW ALONE
+# CANNOT STAND IN FOR IT.  `body_as_the_run_read_it` takes the columns a row
+# carries off the row, but a row carries fifteen of the body's columns and
+# not its phase list: the calc 1.26.0 geo, leo and mars_surface cells and the
+# 1.27.0 lunar_surface cell ran on `data-2026-09-29c`, whose X-complex and
+# D-type phases carried the carbon AsteroidCatalog 1.10.0 later cut (Tagish
+# Lake's 4.1 wt%), so their `bulk_value_usd_per_kg` came out 4.8e-5 to 6.3%
+# off with every other column exact, and a 2026-09 mars_orbit body whose
+# elements moved missed 40 columns.  Every catalog this repository replaced
+# was kept: `asteroid_pipeline/_inputs_backup_<date>*` holds the build in
+# force until <date>, as the CSV Stage 4 read or as the release's own parquet
+# beside its manifest, which names the sha256 that parquet must have.  A run
+# reads the build whose time in force covers its `catalog_date`, the newest
+# first on a day two share, and only if the body there agrees with every
+# body column the row recorded; otherwise the installed catalog and the row's
+# columns, as before, and the page says the build is not on disk.
+_BUILDS = {}
+
+
+def _csv_build_date(path):
+    """The `catalog_date` Stage 1 stamped into a catalog CSV, off its first row."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        rows = list(csv.reader([fh.readline(), fh.readline()]))
+    head, first = rows[0], rows[1]
+    return first[head.index("catalog_date")] if "catalog_date" in head else None
+
+
+def _parquet_matches(path, manifest):
+    """Whether `path` is the bytes its release's manifest names."""
+    import hashlib
+    want = ((manifest.get("files") or {}).get("asteroid_catalog.parquet")
+            or {}).get("sha256")
+    if not want:
+        return False
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 22), b""):
+            digest.update(chunk)
+    return digest.hexdigest() == want
+
+
+def catalog_builds():
+    """[(path, built, until, label)]: every replaced Stage 1 build kept on
+    disk, oldest first.  `built` is the build's own `catalog_date`, `until`
+    the day the backup that holds it was taken, when the next one replaced
+    it.  Two backups of one build keep the later day."""
+    if "all" in _BUILDS:
+        return _BUILDS["all"]
+    import glob
+    base = os.path.join(ROOT, "asteroid_pipeline")
+    found = {}
+    for folder in sorted(glob.glob(os.path.join(base, "_inputs_backup_*"))):
+        day = re.match(r"_inputs_backup_(\d{4}-\d{2}-\d{2})",
+                       os.path.basename(folder))
+        if not day:
+            continue
+        manifest = {}
+        man = os.path.join(folder, "catalog_manifest.json")
+        if os.path.exists(man):
+            with open(man, encoding="utf-8") as fh:
+                manifest = json.load(fh)
+        table = os.path.join(folder, "asteroid_catalog.csv")
+        parquet = os.path.join(folder, "asteroid_catalog.parquet")
+        if os.path.exists(table):
+            path, built = table, _csv_build_date(table)
+        elif os.path.exists(parquet) and manifest:
+            if not _parquet_matches(parquet, manifest):
+                sys.exit("%s is not the parquet its manifest names (sha256 "
+                         "differs); remove it or restore the release's "
+                         "bytes" % parquet)
+            path, built = parquet, manifest.get("catalog_date")
+        else:
+            continue
+        if not built:
+            continue
+        label = (manifest.get("release_tag")
+                 if manifest.get("catalog_date") == built else None) \
+            or "the %s build" % built
+        held = found.get(built)
+        if held is None or day.group(1) > held[2]:
+            found[built] = (path, built, day.group(1), label)
+    _BUILDS["all"] = sorted(found.values(), key=lambda b: b[1])
+    return _BUILDS["all"]
+
+
+def build_body(path, designation):
+    """One body out of a kept build, parsed as Stage 4 parses its CSV, or
+    None when the build has no such body.  A release's parquet holds the
+    frame the CSV was written from, so the row is written out and read back
+    through `read_csv` as Stage 4 read the CSV."""
+    if path.endswith(".csv"):
+        return catalog_bodies([designation], path, missing_ok=True)[designation]
+    import io
+    frame = pd.read_parquet(path, filters=[("designation", "==",
+                                             str(designation))])
+    if len(frame) != 1:
+        return None
+    back = pd.read_csv(io.StringIO(frame.to_csv(index=False)),
+                       dtype={"designation": str}, low_memory=False)
+    return back.iloc[0]
+
+
+def body_agrees(archived, body):
+    """Whether every body column the row recorded is this body's, exactly."""
+    for col in archived.index:
+        if col in _NOT_BODY or col not in body.index:
+            continue
+        value, held = archived[col], body[col]
+        if value is None or (not isinstance(value, str) and pd.isna(value)):
+            continue
+        if isinstance(value, str) or isinstance(held, str):
+            if str(held) != str(value):
+                return False
+        elif pd.isna(held) or float(held) != float(value):
+            return False
+    return True
+
+
+def run_catalog(archived, designation):
+    """(body, path, label) out of the build this row's run read, when the
+    installed catalog postdates the run and that build is kept; else None."""
+    manifest = os.path.join(ROOT, "asteroid_pipeline", "catalog_manifest.json")
+    if (archived is None or not os.path.exists(manifest)
+            or run_could_read(archived, manifest)):
+        return None
+    day = archived.get("catalog_date")
+    if day is None or pd.isna(day):
+        return None
+    day = str(day)
+    for path, built, until, label in reversed(catalog_builds()):
+        if not built <= day <= until:
+            continue
+        body = build_body(path, designation)
+        if body is not None and body_agrees(archived, body):
+            return body, path, label
+    return None
 
 
 def _lines(header, rows):
@@ -1573,20 +1722,17 @@ def reference_tables(dest, archived=None):
         if "frozen" in src:
             print("  %s     %s: this run ended before the live tables were "
                   "written" % (what, src))
-    # ⚠️  STAGE 1 HAS NO FROZEN COPY, so it is disclosed rather than chosen.
-    # The body is read out of the installed catalog release, and an archived
-    # row from before that release was measured on a different catalog: the
-    # 2026-08-11 build under every 2026-09 cell.  Most bodies did not move
-    # (the default cell's winner is the same float on both), but some did, and
-    # a derivation of one of those DIFFERs on its body columns.  Saying so here
-    # is what stops that reading as a defect in the cascade.
+    # ⚠️  STAGE 1'S KEPT BUILDS ARE CHOSEN PER BODY, in `build` (see
+    # `run_catalog`): the build the run read where a backup keeps it and the
+    # body there agrees with the row.  This says when the installed release
+    # postdates the run, so a page read from it is known to be the fallback.
     manifest = os.path.join(cfg.input_dir, "catalog_manifest.json")
     if os.path.exists(manifest) and not run_could_read(archived, manifest):
         with open(manifest, encoding="utf-8") as fh:
             release = json.load(fh).get("release_tag", "?")
-        print("  Stage 1     %s was installed after this run ended: the body is "
-              "read from it, and a body that moved between catalogs will "
-              "DIFFER on its own columns" % release)
+        print("  Stage 1     %s was installed after this run ended: the body "
+              "comes from the build the run read where one is kept, else "
+              "from it with the row's own body columns" % release)
     return {
         # The file each path dial names, as THIS page found it: chosen by the
         # row's provenance, which is not always where the config points.
@@ -3378,12 +3524,20 @@ def derive_dv(C):
     # decides, so a row that disagrees with it there fails the comparison.
     ruled = ("aphelion" if rounds["aphelion"] <= rounds["perihelion"]
              else "perihelion")
-    searched = bool(getattr(C["cfg"], "offer_both_apsides", False))
+    searched = bool(C["gr"]["offer_both_apsides"])
     flown = C.get("apsis") if searched and C.get("apsis") in rounds \
         else ruled
     chosen = aph if flown == "aphelion" else peri
+    # The capture burn at the end of the return, as calc's offer carries it
+    # (`asteroid_dv_options`): the leg less its departure burn, in m/s,
+    # unpenalised.  `model_return_coast_boiloff` stores its fuel through
+    # the cruise home.
+    departure = chosen["mars_depart" if "mars" in key
+                       else "ret_earth_surface_aero"]
+    dv_capture = max(0.0, chosen[key] - departure) * 1_000.0
     return dict(q_au=q_au, Q_au=big_q, aph=aph, peri=peri,
                 apsis=flown, ruled=ruled, both_offered=searched,
+                dv_capture=dv_capture, departure_km=departure,
                 aph_round=rounds["aphelion"] / 1000.0,
                 peri_round=rounds["perihelion"] / 1000.0,
                 # The three terms between a geometry and a flown leg, reported
@@ -3792,8 +3946,18 @@ def repair_ceiling(rep):
     return rep["refit"]["m_pay"] if "refit" in rep else rep["ceiling"]
 
 
+def repair_chain(rep):
+    """Every repair a solve was priced under, the first the model made
+    first: each link's `prev` is the repair the solve it broke ran under."""
+    chain = []
+    while rep:
+        chain.append(rep)
+        rep = rep.get("prev")
+    return chain[::-1]
+
+
 def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
-                   damped0=0, relax=None):
+                   damped0=0, relax=None, resize=True):
     """The coupled sizing loop, then the mission actually flown.
 
     Seven quantities in one ring: payload sets the feed, the feed sets the dig
@@ -3839,7 +4003,25 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     # refused a mission the model flies.  Initialised exactly as the model
     # does, at the floor plus the wait.
     stay_est = cfg.station_keeping_floor_yr + DV["window_wait"]
-    dv_ret_eff = DV["dv_ret"]
+    # calc v1.45.0 `model_return_coast_boiloff`: the fuel left after the
+    # departure burn is B x what capture needs, so R = Rd (1 + B (Rc - 1)),
+    # a storage ratio folded into the return delta-v the loop starts from.
+    # The clock and every physical delta-v stay on `DV["dv_ret"]`.
+    dv_ret_stored = DV["dv_ret"]
+    coast = None
+    if (C["gr"]["model_return_coast_boiloff"] and cfg.model_propellant_boiloff
+            and C["boiloff_pct"] > 0 and DV["dv_capture"] > 0):
+        cruise_yr = max(0.5, TAU_CRUISE_FIT_YR_PER_M_S * DV["dv_ret"])
+        r_capture = math.exp(DV["dv_capture"] * C["dv_penalty"]
+                             / (C["isp"] * G0))
+        b_coast = math.exp(C["boiloff_pct"] / 100.0 * cruise_yr * 365.25)
+        r_coast = (math.exp(DV["dv_ret"] / (C["isp"] * G0)) / r_capture
+                   * (1.0 + math.exp(C["boiloff_pct"] / 100.0 * cruise_yr
+                                     * 365.25) * (r_capture - 1.0)))
+        dv_ret_stored = C["isp"] * G0 * math.log(r_coast)
+        coast = dict(cruise_yr=cruise_yr, r_capture=r_capture,
+                     b_coast=b_coast, r_coast=r_coast, stored=dv_ret_stored)
+    dv_ret_eff = dv_ret_stored
     boiloff_factor = 1.0
     # The hold the LAST pass's boil-off was taken over, kept so the page can
     # write the factor out rather than assert it.
@@ -3915,9 +4097,9 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         over = {"kind": "feed_budget", "where": where, "m_pay": payload_kg,
                 "fuel_feed": fuel_feed, "feed_per_payload": feed_per_payload,
                 "f_str": f_str, "budget": budget, "per_load": per_load,
-                "ceiling": ceiling, "dry": dry}
+                "ceiling": ceiling, "dry": dry, "prev": attempt}
         return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                              damped0 + damped)
+                              damped0 + damped, resize=resize)
 
     def refit_to_plant_ceiling(payload_kg, watts, dig_yr, where):
         """calc v1.38.0 `refit_rtg_ceiling`: the mission again, at the
@@ -3934,9 +4116,10 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         over = {"kind": "rtg_ceiling", "where": where, "m_pay": payload_kg,
                 "watts": watts, "dig_yr": dig_yr, "scale": scale,
                 "p_max": cfg.rtg_max_power_w,
-                "floor": cfg.station_keeping_floor_yr, "ceiling": ceiling}
+                "floor": cfg.station_keeping_floor_yr, "ceiling": ceiling,
+                "prev": attempt}
         return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                              damped0 + damped)
+                              damped0 + damped, resize=resize)
 
     while i < limit:
         i += 1
@@ -3948,7 +4131,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             hold_yr = outbound_yr + stay_est
             boiloff_stay = stay_est
             boiloff_factor = math.exp(C["boiloff_pct"] / 100.0 * hold_yr * 365.25)
-            r_ret_raw = math.exp(DV["dv_ret"] / C["ve"])
+            r_ret_raw = math.exp(dv_ret_stored / C["ve"])
             dv_ret_eff = C["ve"] * math.log(1.0 + (r_ret_raw - 1.0) * boiloff_factor)
         # calc v1.32.0: the ISRU plant, derived from the propellant made and
         # the stay rather than carried, so it moves and blends with them.
@@ -4124,17 +4307,26 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     # mission on the objective is the one priced.  The last pass stays in
     # the running because relaxing can fail where the update is too steep.
     if C["gr"]["relax_oscillating_sizing"] and not settled and relax is None:
+        # Each is the whole candidate, its programme and any resized load
+        # included (`priced_candidate`), as calc compares two full solves.
         pair = []
         for how in (False, True):
             m = mass_and_clock(C, B, DV, ratio, cap, depth, attempt,
-                               damped0 + damped, how)
-            obj = (programme_ladder(C, m)["best"]["obj"] if m is not None
-                   else float("inf"))
-            pair.append((obj, m))
+                               damped0 + damped, how, resize=resize)
+            got = priced_candidate(C, B, DV, ratio, m, resize)
+            pair.append((got["ladder"]["best"]["obj"] if got
+                         else float("inf"), got))
         won = min(pair, key=lambda p: p[0])[1]
-        if won is not None:
-            won["relax_pair"] = [p[0] for p in pair]
-        return won
+        if won is None:
+            return None
+        won["M"]["relax_pair"] = [p[0] for p in pair]
+        # Which solve ran out of passes (the repairs before it, plus one),
+        # and which of the two was flown: a repair inside either re-solve
+        # solves again with no relax rule, as calc's `_solved_under` does,
+        # so the flown solve's own `relaxed` cannot say.
+        won["M"]["relax_depth"] = depth
+        won["M"]["relax_half"] = won is pair[1][1]
+        return won["M"]
 
     # The mission actually flown: the loop's payload, capped by volume, with
     # the plant, the seal and the ISRU books re-settled on it and the stack
@@ -4167,6 +4359,18 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
              else min(demand, vol_cap, ore_throughput))
     if m_pay <= 0:
         return refuse("no payload is left once the rig, the plant and the feed are paid")
+    # calc v1.45.0 `reclose_volume_capped_hold`: a hold the fairing clipped
+    # is solved again with the volume as its ceiling, so the loop closes on
+    # the payload flown.  Where that solve fails the clipped one stands.
+    if (C["gr"]["reclose_volume_capped_hold"] and models_boiloff
+            and not demand <= vol_cap and m_pay == vol_cap and depth < 3):
+        again = mass_and_clock(C, B, DV, ratio, vol_cap, depth + 1,
+                               {"kind": "reclose", "m_pay": demand,
+                                "vol_cap": vol_cap, "ceiling": vol_cap,
+                                "prev": attempt},
+                               damped0 + damped, resize=resize)
+        if again is not None:
+            return again
     feed = (max(min(m_pay * ratio, ore_throughput, ore_mineable), m_pay)
             if C["beneficiated"] else m_pay)
     load = (knapsack(m_pay, feed, phases, C["recovery"])
@@ -4259,10 +4463,44 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                 # it: the attempt that overshot, and the solve at its hardware.
                 over = {"m_pay": m_pay, "hw": hw, "f_eff": f_eff,
                         "m_launch": m_launch, "refit": refit,
-                        "budget": R["budget"], "carried": carried}
+                        "budget": R["budget"], "carried": carried,
+                        "prev": attempt}
                 return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                                      damped0 + damped)
+                                      damped0 + damped, resize=resize)
         return refuse("the launch stack exceeds the vehicle's capacity to LEO")
+    # calc v1.45.0 `model_launch_liquid_volume`: the propellant loaded on
+    # Earth must fit the fairing at its own density.  Both books are affine
+    # in payload at this hardware, so the payload that fits is one step.
+    if C["gr"]["model_launch_liquid_volume"]:
+        liquid = m_oprop + (0.0 if isru else m_rprop)
+        room = C["fairing_m3"] * 1000.0 * float(C["pro"]["density_kg_per_L"]
+                                                or 0.0)
+        if 0.0 < room < liquid:
+            if depth >= 3:
+                return refuse("the propellant does not fit the fairing and "
+                              "the repair depth is spent")
+            per_after = R["k_ret"] * (1.0 + C["tps_frac"]) * (1.0 + f_eff)
+            per_return = per_after * (R["R_ret"] - 1.0)
+            per_out = ((f_eff + C["tps_frac"] * (1.0 + f_eff)
+                        + R["t"] * per_return
+                        + (0.0 if isru else per_return))
+                       * R["k_out"] * (R["R_out"] - 1.0))
+            per_liquid = per_out + (0.0 if isru else per_return)
+            fit = m_pay - (liquid - room) / per_liquid
+            if not fit > 0.0:
+                return refuse("no payload lets the propellant fit the fairing")
+            over = {"kind": "liquid", "m_pay": m_pay, "liquid": liquid,
+                    "room": room, "per_liquid": per_liquid, "fit": fit,
+                    "f_eff": f_eff, "isru": isru, "per_after": per_after,
+                    "per_return": per_return, "per_out": per_out,
+                    "R_ret": R["R_ret"], "R_out": R["R_out"],
+                    "k_ret": R["k_ret"], "k_out": R["k_out"], "t": R["t"],
+                    "m_oprop": m_oprop,
+                    "m_rprop": 0.0 if isru else m_rprop,
+                    "ceiling": fit * (1.0 - 1e-9), "prev": attempt}
+            return mass_and_clock(C, B, DV, ratio, fit * (1.0 - 1e-9),
+                                  depth + 1, over, damped0 + damped,
+                                  resize=resize)
 
     stay = dig_yr + DV["window_wait"]
     t_out = max(0.5, TAU_CRUISE_FIT_YR_PER_M_S * DV["dv_out"])
@@ -4293,6 +4531,23 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     if C["beneficiated"] and load["mix"] and C.get("phase_density"):
         ret_vol = sum(kg / C["phase_density"].get(name, C["rho"])
                       for name, kg in load["mix"].items()) / 1000.0
+        # 🚨  AND A CONCENTRATE THAT OVERFILLS THE HOLD IS SOLVED AGAIN, at the
+        # payload that fills it with a 1e-9 margin, one repair deeper: calc's
+        # `model_cargo_volume` refit.  The rock's density sizes the volume
+        # cap above; the concentrate's own phases can take more room than
+        # that.  Without it the gto beneficiated 2014 UV210 flew 30,737 kg in
+        # 29.731 m3 where its run, refit, flew 30,223 kg: 32 columns moved.
+        usable = 0.25 * C["fairing_m3"]
+        if ret_vol > usable:
+            if depth >= 3:
+                return refuse("the concentrate overfills the hold and the "
+                              "repair depth is spent")
+            ceiling = m_pay * usable / ret_vol * (1.0 - 1e-9)
+            over = {"kind": "volume", "m_pay": m_pay, "ret_vol": ret_vol,
+                    "usable": usable, "fairing": C["fairing_m3"],
+                    "ceiling": ceiling, "prev": attempt}
+            return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
+                                  damped0 + damped, resize=resize)
     return {"R": R, "passes": passes, "cascade": cas, "ep": ep, "m_tps": m_tps,
             # calc 1.47.0: the stage's mass that flies home, and its share.
             "carried_ep": carried, "ep_share": ep_share,
@@ -4323,7 +4578,11 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             "boiloff_hold_yr": hold_yr, "boiloff_stay_yr": boiloff_stay,
             "boiloff_outbound_yr": outbound_yr,
             "dv_ret_eff": dv_ret_eff, "repairs": depth, "payload_cap": cap,
-            "repair": attempt,
+            "repair": attempt, "resize": resize, "coast": coast,
+            "dv_ret_stored": dv_ret_stored,
+            # The return dry mass the loop closed on, electric stage and all:
+            # what calc's resized loads read as `return_dry_kg`.
+            "d_ret": d_ret,
             # calc v1.28.0: the back-offs this solve and any it was repaired
             # from took, and this solve's own, for the page.
             "damped": damped0 + damped, "backoffs": backoffs,
@@ -4830,8 +5089,10 @@ def programme_ladder(C, M):
     # N x (feed + ISRU feed) from the body, so a rung over its whole mass is
     # not priced.  One mission always is.
     max_n = float("inf")
+    over = []
     if C["gr"]["model_body_resource_budget"]:
         max_n = M["body_kg"] / (M["feed"] + M["isru_feed"])
+        over = sorted({p[0] for p in programmes if p[0] > max_n})
         programmes = [p for p in programmes if p[0] == 1 or p[0] <= max_n]
     coarse = [price_programme(C, M, n, f, w) for n, f, w in programmes]
     best = min(coarse, key=lambda p: p["obj"])
@@ -4846,8 +5107,81 @@ def programme_ladder(C, M):
                                           best["w"]))
     everything = coarse + refine
     return {"coarse": coarse, "refine": refine, "fleets": fleets,
-            "max_n": max_n,
+            "max_n": max_n, "over": over,
             "best": min(everything, key=lambda p: p["obj"])}
+
+
+def priced_candidate(C, B, DV, ratio, M, resize=True):
+    """{"M", "ladder"}: a solve's best programme, or a smaller load's.
+
+    calc v1.37.0 `model_body_resource_budget`: a programme takes N x (feed +
+    ISRU feed) from the body, and a rung over its whole mass is not priced.
+    But a SMALLER load may fit it, so calc prices this load and a spread of
+    those (`_LOAD_RESIZE_TRIES` of the rungs over the budget, every
+    len // tries-th), each the payload whose feed fills body / N with a
+    1e-9 margin, by the feed-budget closed form, solved one repair deeper and
+    searching no further; the best on the objective is the candidate.  The
+    2005 QP87 winner of the mars_surface beneficiated searched cell flew a
+    29,231 kg load three times where the derivation, pricing only the full
+    load, flew 45,059 kg twice at another ratio: 49 columns moved.
+    """
+    if M is None:
+        return None
+    if "_priced" in M:
+        return M["_priced"]
+    import master
+    ladder = programme_ladder(C, M)
+    best = {"M": M, "ladder": ladder}
+    over = ladder["over"]
+    if resize and M.get("resize", True) and over:
+        f_str, dry = M["f_eff"], M["d_ret"]
+        per = ratio if C["beneficiated"] else 1.0
+        loads = []
+        for n in over[::max(1, len(over) // master._LOAD_RESIZE_TRIES)]:
+            budget = M["body_kg"] / n * (1.0 - 1e-9)
+            per_load = M["isru_feed"] / (M["m_pay"] * (1.0 + f_str) + dry)
+            ceiling = ((budget - per_load * dry)
+                       / (per + per_load * (1.0 + f_str)))
+            if not 0.0 < ceiling < M["m_pay"] or M["repairs"] >= 3:
+                continue
+            attempt = {"kind": "feed_budget", "where": "body_budget",
+                       "n_over": n, "body_kg": M["body_kg"],
+                       "m_pay": M["m_pay"], "fuel_feed": M["isru_feed"],
+                       "feed_per_payload": per, "f_str": f_str,
+                       "budget": budget, "per_load": per_load,
+                       "ceiling": ceiling, "dry": dry,
+                       "prev": M.get("repair")}
+            m2 = mass_and_clock(C, B, DV, ratio, ceiling, M["repairs"] + 1,
+                                attempt, M["damped"], resize=False)
+            got = priced_candidate(C, B, DV, ratio, m2, False)
+            if got is not None:
+                loads.append(got)
+        if loads:
+            # The full load first, then the resized ones in rung order:
+            # calc's `max` keeps the first best, and `min` here does too.
+            tried = [best] + loads
+            best = min(tried, key=lambda p: p["ladder"]["best"]["obj"])
+            best["M"]["loads_tried"] = [
+                (p["M"].get("repair") or {}).get("n_over") if p is not tried[0]
+                else None for p in tried]
+            best["M"]["loads_obj"] = [p["ladder"]["best"]["obj"]
+                                      for p in tried]
+            best["M"]["loads_pay"] = [p["M"]["m_pay"] for p in tried]
+            # Everything the page needs to show each load rather than
+            # assert it: the rung it was cut for, the body's share, the
+            # ceiling the feed-budget closed form gave, the payload the
+            # solve flew under it and the objective its programme reached.
+            best["M"]["loads"] = [
+                dict(rep=p["M"].get("repair") if p is not tried[0] else None,
+                     m_pay=p["M"]["m_pay"], feed=p["M"]["feed"],
+                     obj=p["ladder"]["best"]["obj"],
+                     n=p["ladder"]["best"]["n"],
+                     cost=p["ladder"]["best"]["cost"]["total"],
+                     expected=p["ladder"]["best"]["expected"],
+                     won=p is best)
+                for p in tried]
+    M["_priced"] = best
+    return best
 
 
 def concentration_sweep(C, B, DV):
@@ -4873,11 +5207,11 @@ def concentration_sweep(C, B, DV):
     rungs = [("coarse", r_max ** (i / (steps - 1))) for i in range(steps)]
 
     def at(ratio):
-        """One point of the sweep: the cascade, then its own best programme."""
-        M = mass_and_clock(C, B, DV, ratio)
-        if M is None:
-            return None
-        return {"M": M, "ladder": programme_ladder(C, M)}
+        """One point of the sweep: the cascade, then its own best programme,
+        and the smaller loads the body's mass makes room for
+        (`priced_candidate`)."""
+        return priced_candidate(C, B, DV, ratio,
+                                mass_and_clock(C, B, DV, ratio))
 
     del REFUSAL[:]
     priced = [(kind, r, at(r)) for kind, r in rungs]
@@ -5242,6 +5576,12 @@ def build(archived, label, body=None, run_beneficiated=None):
     # `catalog_bodies`.  A single document still just asks for its own.
     if body is None:
         body = catalog_body(designation)
+    # The build this row's run read, where it is kept; see `run_catalog`.
+    kept = run_catalog(archived, designation)
+    if kept is not None:
+        body = kept[0]
+        print("  Stage 1     the body is read from %s, the build this run "
+              "read, kept at %s" % (kept[2], os.path.relpath(kept[1], ROOT)))
     # calc v1.26.0: the installed catalog carries both phase columns, and the
     # row's run read one.  Trimmed before anything reads the body.
     body = body_for_run(archived, body)
@@ -5257,6 +5597,9 @@ def build(archived, label, body=None, run_beneficiated=None):
     C["inputs_from"] = (tables["minerals_from"], tables["transport_from"])
     C["provenance"] = tables["provenance"]
     C["files"] = dict(tables["files"])
+    if kept is not None:
+        C["files"]["asteroid_catalog_file"] = kept[1]
+        C["catalog_build"] = kept[2]
     source = (getattr(archived, "attrs", None) or {}).get("path")
     if source:
         C["files"]["output_filename"] = source
