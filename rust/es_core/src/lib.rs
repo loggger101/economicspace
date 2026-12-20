@@ -23,6 +23,7 @@
 mod combo_loop;
 mod cost;
 mod csv_out;
+mod records;
 mod evaluator;
 mod frame;
 mod prefilter;
@@ -546,6 +547,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_prefilter_defect")
         || cfg!(feature = "planted_bound_defect")
         || cfg!(feature = "planted_loop_skip")
+        || cfg!(feature = "planted_records_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")
@@ -1487,6 +1489,7 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(log_many, m)?)?;
     m.add_function(wrap_pyfunction!(csv_out::write_csv, m)?)?;
     m.add_function(wrap_pyfunction!(csv_out::float_reprs, m)?)?;
+    m.add_function(wrap_pyfunction!(records::records_columns, m)?)?;
     m.add_function(wrap_pyfunction!(exp_many, m)?)?;
     m.add_function(wrap_pyfunction!(planted_defect, m)?)?;
     m.add_function(wrap_pyfunction!(mission_cost_prologue, m)?)?;
