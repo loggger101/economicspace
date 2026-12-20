@@ -452,6 +452,12 @@ no stamp moves.
   (43 compared columns moved). It now flies the row's `rendezvous_apsis`
   where both were offered, keeps the rule where they were not, and the page
   says which, citing the row.
+- **The closed form in calc's grouping.** `max_return_payload_kg` forms the
+  dry return mass first and sums the stack at the asteroid as hardware plus
+  that, the shield on payload plus dry mass; the derivation added hardware,
+  d0 and f m in turn, and the gto raw winner 2014 UV210 (at calc 1.48.0 and
+  1.49.10 alike) held six electric-stage columns one unit in the last place
+  off. The page gains the step `m_dry,cf`.
 - **Every equation names its source beside it.** A step whose relation a
   published work states (the rocket equation, vis-viva, Hohmann's ellipse,
   Kepler's third law, jet power, the inverse-square law of sunlight, the

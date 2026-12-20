@@ -4345,17 +4345,36 @@ def ep_stage_steps(S, out):
                "m_after,cf (R_ret - 1)",
                "%s * (%s - 1)" % (P(cas["m_after"]), P(R_["R_ret"])),
                cas["m_rprop"], "kg", ["after_cf", "R_ret"])
-        S.step("at_cf", "m_at,cf", "at the asteroid, at that pass",
-               hw_sym + " + " + d_sym + " + f_solved m_pay,cf + tps_frac "
-               "dry_cf + t m_rprop,cf" + ("" if C["isru"] else " + m_rprop,cf"),
-               "%s + %s + %s * %s + %s * %s + %s * %s%s"
-               % (P(cas["hardware_kg"]), P(cas["d0"]),
-                  P(cas["struct_frac"]), P(cas["m_pay"]), P(C["tps_frac"]),
-                  P(dry), P(R_["t"]), P(cas["m_rprop"]),
-                  "" if C["isru"] else " + " + P(cas["m_rprop"])),
-               cas["m_at"], "kg",
-               [hw_tag, d_tag, "f_solved", "m_pay_cf", "tps_frac",
-                "dry_cf", "tank_frac", "rprop_cf"])
+        if C["isru"]:
+            S.step("at_cf", "m_at,cf", "at the asteroid, at that pass",
+                   hw_sym + " + " + d_sym + " + f_solved m_pay,cf + tps_frac "
+                   "dry_cf + t m_rprop,cf",
+                   "%s + %s + %s * %s + %s * %s + %s * %s"
+                   % (P(cas["hardware_kg"]), P(cas["d0"]),
+                      P(cas["struct_frac"]), P(cas["m_pay"]),
+                      P(C["tps_frac"]), P(dry), P(R_["t"]),
+                      P(cas["m_rprop"])),
+                   cas["m_at"], "kg",
+                   [hw_tag, d_tag, "f_solved", "m_pay_cf", "tps_frac",
+                    "dry_cf", "tank_frac", "rprop_cf"])
+        else:
+            # calc's closed form forms the dry return mass first and sums
+            # onto the hardware in that grouping; see `closed_form`.
+            S.step("mdry_cf", "m_dry,cf", "the dry return vehicle, at that "
+                   "pass", "%s + f_solved m_pay,cf" % d_sym,
+                   "%s + %s * %s" % (P(cas["d0"]), P(cas["struct_frac"]),
+                                     P(cas["m_pay"])),
+                   cas["m_dry"], "kg", [d_tag, "f_solved", "m_pay_cf"])
+            S.step("at_cf", "m_at,cf", "at the asteroid, at that pass",
+                   hw_sym + " + m_dry,cf + tps_frac (m_pay,cf + m_dry,cf) "
+                   "+ t m_rprop,cf + m_rprop,cf",
+                   "%s + %s + %s * (%s + %s) + %s * %s + %s"
+                   % (P(cas["hardware_kg"]), P(cas["m_dry"]),
+                      P(C["tps_frac"]), P(cas["m_pay"]), P(cas["m_dry"]),
+                      P(R_["t"]), P(cas["m_rprop"]), P(cas["m_rprop"])),
+                   cas["m_at"], "kg",
+                   [hw_tag, "mdry_cf", "tps_frac", "m_pay_cf", "tank_frac",
+                    "rprop_cf"])
         S.step("oprop_cf", "m_oprop,cf", "outbound propellant, at that pass",
                "m_at,cf k_out (R_out - 1)",
                "%s * %s * (%s - 1)" % (P(cas["m_at"]), P(R_["k_out"]),

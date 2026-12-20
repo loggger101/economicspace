@@ -3517,11 +3517,16 @@ def _cascade(C, R, hardware_kg, struct_frac, d0=None):
             return None
         m_pay = bracket / denom
         dry = m_pay * (1.0 + struct_frac) + d0
-        m_tps = C["tps_frac"] * dry
+        # 🚨  IN `max_return_payload_kg`'s GROUPING: the dry return mass is
+        # formed first, d0 + f m, and the shield is tps (m + m_dry).  Summed
+        # as hw + d0 + f m, the load sat one or two units in the last place
+        # high on the gto raw winner 2014 UV210, and six electric-stage
+        # columns with it.
+        m_dry = d0 + struct_frac * m_pay
+        m_tps = C["tps_frac"] * (m_pay + m_dry)
         m_after = k_ret * s_tps * dry
         m_rprop = m_after * (R["R_ret"] - 1.0)
-        m_at = (hardware_kg + d0 + struct_frac * m_pay + m_tps
-                + t * m_rprop + m_rprop)
+        m_at = hardware_kg + m_dry + m_tps + t * m_rprop + m_rprop
     m_oprop = m_at * k_out * (R["R_out"] - 1.0)
     # 🚨  THE LOAD THE ELECTRIC STAGE IS SIZED ON IS NOT THE LOAD FLOWN, UNDER
     # ISRU.  calc's ISRU cascade returns a PLACEHOLDER -- the outbound
@@ -3548,6 +3553,7 @@ def _cascade(C, R, hardware_kg, struct_frac, d0=None):
     # expression each in it, which is what makes the two branches one solve
     # rather than two, and it is the line the document shows.
     return dict(m_pay=m_pay, denom=denom, bracket=bracket, m_after=m_after,
+                m_dry=(None if C["isru"] else m_dry),
                 m_rprop=m_rprop, m_at=m_at, m_oprop=m_oprop, m_tps=m_tps,
                 m_prop=m_oprop + m_rprop, m_prop_ep=m_prop_ep,
                 ep_out=ep_out, ep_ret=ep_ret,
