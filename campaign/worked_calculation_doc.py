@@ -871,8 +871,21 @@ def s_body(out):
         ("m", "= rho * V = %s * %s"
          % (prec(C["rho"] * 1000.0, 6), prec(B["vol"], 12)), "kg/m3 x m3"),
         ("", "= %s kg" % prec(B["mass"], 15)),
-        ("m_min", "= phi_min * m = %s * %s"
-         % (prec(C["cfg"].max_mining_fraction, 4), prec(B["mass"], 15))),
+    ]
+    # The model never works the sphere out: it reads the catalog's
+    # estimated_mass_kg, which Stage 1 sized as the sphere above.
+    if B["mass_read"]:
+        steps.append(
+            ("m_cat", "= %s kg" % prec(B["body_kg"], 15),
+             "estimated_mass_kg, the catalog's mass, which the model reads"
+             + ("; the sphere above, to the last bit"
+                if B["body_kg"] == B["mass"] else
+                "; not the sphere above to the last bit, and the bounds "
+                "below spend this one")))
+    steps += [
+        ("m_min", "= phi_min * m%s = %s * %s"
+         % ("_cat" if B["mass_read"] else "",
+            prec(C["cfg"].max_mining_fraction, 4), prec(B["body_kg"], 15))),
         ("", "= %s kg" % prec(B["mineable"], 15),
          # phi_min is a dial, so this gloss derives from it rather than
          # asserting the depletion limit the default no longer imposes.
@@ -899,7 +912,7 @@ def s_body(out):
     dug = out["M"]["feed"] + out["M"]["isru_feed"]
     return "".join([
         sec("body"),
-        outputs([("m", prec(B["mass"], 12, "kg"), "mass of the body"),
+        outputs([("m", prec(B["body_kg"], 12, "kg"), "mass of the body"),
                  ("m_min", prec(B["mineable"], 12, "kg"),
                   "what one mission may take")]),
         para(lead + " Mass follows from the diameter and the bulk density."
