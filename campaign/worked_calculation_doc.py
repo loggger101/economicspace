@@ -871,8 +871,21 @@ def s_body(out):
         ("m", "= rho * V = %s * %s"
          % (prec(C["rho"] * 1000.0, 6), prec(B["vol"], 12)), "kg/m3 x m3"),
         ("", "= %s kg" % prec(B["mass"], 15)),
-        ("m_min", "= phi_min * m = %s * %s"
-         % (prec(C["cfg"].max_mining_fraction, 4), prec(B["mass"], 15))),
+    ]
+    # The model never works the sphere out: it reads the catalog's
+    # estimated_mass_kg, which Stage 1 sized as the sphere above.
+    if B["mass_read"]:
+        steps.append(
+            ("m_cat", "= %s kg" % prec(B["body_kg"], 15),
+             "estimated_mass_kg, the catalog's mass, which the model reads"
+             + ("; the sphere above, to the last bit"
+                if B["body_kg"] == B["mass"] else
+                "; not the sphere above to the last bit, and the bounds "
+                "below spend this one")))
+    steps += [
+        ("m_min", "= phi_min * m%s = %s * %s"
+         % ("_cat" if B["mass_read"] else "",
+            prec(C["cfg"].max_mining_fraction, 4), prec(B["body_kg"], 15))),
         ("", "= %s kg" % prec(B["mineable"], 15),
          # phi_min is a dial, so this gloss derives from it rather than
          # asserting the depletion limit the default no longer imposes.
@@ -899,7 +912,7 @@ def s_body(out):
     dug = out["M"]["feed"] + out["M"]["isru_feed"]
     return "".join([
         sec("body"),
-        outputs([("m", prec(B["mass"], 12, "kg"), "mass of the body"),
+        outputs([("m", prec(B["body_kg"], 12, "kg"), "mass of the body"),
                  ("m_min", prec(B["mineable"], 12, "kg"),
                   "what one mission may take")]),
         para(lead + " Mass follows from the diameter and the bulk density."
@@ -1437,13 +1450,20 @@ def s_transfer(out):
              "transfer with a cheap match burn and an expensive departure; a "
              "perihelion rendezvous is the reverse, and which wins depends on "
              "a and e together. Here %s costs %s km/s round trip against %s "
-             "for %s, so the search took it."
+             "for %s, %s"
              % (esc(a["apsis"]), prec(chosen_r, 8), prec(other_r, 8),
-                "perihelion" if a["apsis"] == "aphelion" else "aphelion")
+                "perihelion" if a["apsis"] == "aphelion" else "aphelion",
+                "so the search took it." if chosen_r <= other_r else
+                "the larger, and the run flew it anyway: calc offers both "
+                "apsides to the mission search (offer_both_apsides), which "
+                "keeps the cheaper mission, and a sum of two burns flown by "
+                "different stages at different masses does not order "
+                "missions.")
              + " That is a factor of %s, and it is priced per asteroid AND "
                "per destination, because the outbound leg is the same either "
                "way and the return is not."
-               % prec(other_r / chosen_r if chosen_r else 0.0, 4)),
+               % prec(max(chosen_r, other_r) / min(chosen_r, other_r)
+                      if min(chosen_r, other_r) else 0.0, 4)),
         h(3, "The transfer geometry"),
         deriv(geometry),
         h(3, "Departure: the hyperbolic excess, and the burn that buys it"),
@@ -2087,11 +2107,13 @@ def s_cascade(out):
         # defect as the cost lines that printed to two significant figures --
         # a number on the page that cannot be checked against the column it
         # came from.  A dense concentrate at an in-space destination is a small
-        # volume, so this is the normal case rather than a corner.
+        # volume, so this is the normal case rather than a corner.  SIX, not
+        # four, because `prec` drops trailing zeros: the mars_surface raw
+        # winner's 17.9957 m3 printed as "18", which pins nothing.
         html_out.append(para(
             "The returned cargo occupies %s m3 against a %s m3 allowance, a "
             "quarter of the %s m3 fairing, so the %s bound the payload."
-            % (prec(M["ret_vol"], 4), fmt(0.25 * C["fairing_m3"], 1),
+            % (prec(M["ret_vol"], 6), fmt(0.25 * C["fairing_m3"], 1),
                fmt(C["fairing_m3"], 1),
                "volume cap" if M["m_pay"] >= M["vol_cap"] * 0.999999
                else "mass budget rather than the volume cap")))

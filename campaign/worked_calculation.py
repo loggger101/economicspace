@@ -1154,7 +1154,13 @@ def catalog_bodies(designations):
                 if needle in line:
                     hits.append(line)
                     break
-    frame = read_exact(_lines(header, hits), dtype={"designation": str})
+    # ⚠️  PARSED AS STAGE 4 PARSES IT, NOT AS A COMPARISON DOES.  The model
+    # reads this file with `pd.read_csv(path, low_memory=False)`, whose C
+    # parser can land a long decimal one unit in the last place from the
+    # round-trip reading; the run spent ITS float.  `read_exact` is for the
+    # archived row the page is compared with, which is the model's output.
+    frame = pd.read_csv(_lines(header, hits), dtype={"designation": str},
+                        low_memory=False)
     out = {}
     for des, _needle in wanted:
         hit = frame[frame["designation"] == des]
@@ -2035,7 +2041,7 @@ def knapsack(payload_kg, feed_kg, phases, recovery, caps=None, keys=None,
             "usd_per_kg": total / loaded if loaded > 0 else 0.0}
 
 
-def raw_hold(payload_kg, phases):
+def raw_hold(payload_kg, phases, bulk):
     """The hold of a run-of-mine mission: the body's own proportions.
 
     Nothing is chosen here, which is the whole difference from the
@@ -2047,16 +2053,22 @@ def raw_hold(payload_kg, phases):
     No `recovery` term appears, and that is not an omission.  Separation
     recovery is the fraction of a phase that reports to CONCENTRATE, and a
     mission that does not concentrate never pays it.
+
+    ⚠️  THE VALUE IS THE PAYLOAD TIMES THE BODY'S BLEND, NOT A SUM OVER THE
+    MIX.  calc prices a run-of-mine hold as `m_payload * bulk_value_per_kg`,
+    the blend a running sum of fraction times price with the residual last
+    (`asteroid_bulk_value_usd_per_kg`); only a market ceiling splits it by
+    phase.  Summing the mix kilograms times their prices is the same number
+    to the rounding and not to the bit.
     """
     frac_sum = sum(f for _n, f, _p in phases)
     if frac_sum <= 0:
         return {"mix": {}, "value": 0.0, "loaded": 0.0, "surplus": 0.0,
                 "usd_per_kg": 0.0}
     mix = {n: payload_kg * f / frac_sum for n, f, _p in phases}
-    value = sum(mix[n] * p for n, _f, p in phases)
+    value = payload_kg * bulk
     return {"mix": mix, "value": value, "loaded": float(payload_kg),
-            "surplus": 0.0,
-            "usd_per_kg": value / payload_kg if payload_kg > 0 else 0.0}
+            "surplus": 0.0, "usd_per_kg": bulk}
 
 
 def raw_sale(load, phases, caps, keys, surplus_frac):
@@ -2470,7 +2482,8 @@ def _delivery_pricing(minerals):
                 "NASA's price, plus what the stages the chain expends cost to "
                 "build" % (stamp, format(_V040_TO_V070_LEO_USD_PER_KG, ",.0f")))
     return (float(master._LEO_USD_PER_KG), True,
-            "Stage 2 %s, priced by spacecost %s: %s to LEO, plus what the "
+            "Stage 2 %s, priced over the delivery chains of the installed "
+            "spacecost/delivery.py (version %s): %s to LEO, plus what the "
             "stages the chain expends cost to build"
             % (stamp or "(unstamped)", spacecost.__version__,
                spacecost.LEO_LAUNCH_VEHICLE))
@@ -2837,6 +2850,8 @@ def context(body, archived, tables):
         # which is what the model itself tests, so this is the same question
         # asked of the same column rather than a name test on the row.
         electric=shape["electric"],
+        # The apsis the run FLEW, which `derive_dv` reads; see there.
+        apsis=shape["apsis"],
         isru=shape["isru"],
         power_source=shape["power"],
         # 🚨  THE PROCESSING PLANT AND THE EP ARRAY DO NOT SHARE A FIGURE.
@@ -3063,6 +3078,11 @@ def derive_body(C):
     mass and a NaN mineable mass.  Nothing raises: the cascade simply fails
     every comparison it makes and the sweep reports that no concentration
     ratio closes, which is a true sentence about a body that closes fine.
+
+    ⚠️  THE MODEL NEVER WORKS THE SPHERE OUT.  It reads the catalog's
+    `estimated_mass_kg` (the mineable bound and the depletion bound), which
+    Stage 1 sized as this sphere.  `mass` is the sphere, a check on Stage 1;
+    `body_kg` is what the run read, and every bound below spends that.
     """
     measured = C.get("d_measured")
     if measured is not None and measured > 0:
@@ -3073,9 +3093,15 @@ def derive_body(C):
     r_m = d_km / 2.0 * 1000.0
     vol = 4.0 / 3.0 * math.pi * r_m ** 3
     mass = C["rho"] * 1000.0 * vol
+    try:
+        read = float(C["body"].get("estimated_mass_kg"))
+    except (TypeError, ValueError):
+        read = float("nan")
+    body_kg = read if math.isfinite(read) and read > 0 else mass
     return dict(d_km=d_km, r_m=r_m, r3=r_m ** 3, vol=vol, mass=mass,
+                body_kg=body_kg, mass_read=math.isfinite(read) and read > 0,
                 diameter_route=route, diameter_source=C.get("d_source"),
-                mineable=C["cfg"].max_mining_fraction * mass)
+                mineable=C["cfg"].max_mining_fraction * body_kg)
 
 
 def _geo_capture(v_inf):
@@ -3097,8 +3123,10 @@ def _geo_capture(v_inf):
     CIRCULARISED into, which costs four times as much and does not fall with
     arrival speed.
     """
-    direct = circularise_at_geo(math.sqrt(V_ESC_GEO ** 2 + v_inf ** 2))
-    oberth = ((math.sqrt(V_ESC_LEO ** 2 + v_inf ** 2) - V_GTO_PERIGEE)
+    direct = circularise_at_geo(math.sqrt(V_ESC_GEO * V_ESC_GEO
+                                          + v_inf * v_inf))
+    oberth = ((math.sqrt(V_ESC_LEO * V_ESC_LEO + v_inf * v_inf)
+               - V_GTO_PERIGEE)
               + DV_GTO_APOGEE_TO_GEO)
     return direct if direct < oberth else oberth
 
@@ -3111,7 +3139,8 @@ def _gto_capture(v_inf):
     depot sits in the 28.5 deg plane its customers are launched into, and an
     arrival can be targeted into any plane containing its asymptote.
     """
-    return max(0.0, math.sqrt(V_ESC_LEO ** 2 + v_inf ** 2) - V_GTO_PERIGEE)
+    return max(0.0, math.sqrt(V_ESC_LEO * V_ESC_LEO + v_inf * v_inf)
+               - V_GTO_PERIGEE)
 
 
 def _mars_legs(C, r_target):
@@ -3142,8 +3171,9 @@ def _mars_legs(C, r_target):
     v_inf_mars = abs(math.sqrt(v_t_at_mars_sq) - v_mars) * V_EARTH
     v_circ = math.sqrt(MU_MARS / R_MARS_PARK)
     v_esc = math.sqrt(2.0) * v_circ
-    capture = math.sqrt(v_esc ** 2 + v_inf_mars ** 2) - v_circ
-    capture_1sol = (math.sqrt(V_ESC_MARS_1SOL ** 2 + v_inf_mars ** 2)
+    capture = math.sqrt(v_esc * v_esc + v_inf_mars * v_inf_mars) - v_circ
+    capture_1sol = (math.sqrt(V_ESC_MARS_1SOL * V_ESC_MARS_1SOL
+                              + v_inf_mars * v_inf_mars)
                     - V_ELL_MARS_1SOL)
     return dict(
         v_inf_mars=v_inf_mars, mars_depart=depart,
@@ -3222,7 +3252,7 @@ def _legs(C, r_target):
     v_inf = math.sqrt(max(v_inf_sq, 0.0)) * V_EARTH
     v_leo = math.sqrt(MU_EARTH / R_LEO)
     v_esc = math.sqrt(2.0) * v_leo
-    v_hyp = math.sqrt(v_esc ** 2 + v_inf ** 2)
+    v_hyp = math.sqrt(v_esc * v_esc + v_inf * v_inf)
     a_ell = (R_LEO + R_MOON) / 2.0
     v_ell = math.sqrt(MU_EARTH * (2.0 / R_LEO - 1.0 / a_ell))
     match = abs(math.sqrt(2.0 / r_target - 1.0 / C["a_au"])
@@ -3336,9 +3366,24 @@ def derive_dv(C):
     rounds = {"aphelion": bounded(aph["out"], 3000.0) + bounded(aph[key], 300.0),
               "perihelion": (bounded(peri["out"], 3000.0)
                              + bounded(peri[key], 300.0))}
-    chosen = aph if rounds["aphelion"] <= rounds["perihelion"] else peri
+    # 🚨  THE SMALLER ROUND TRIP IS A RULE ONLY WHEN THE SEARCH DOES NOT
+    # PRICE BOTH.  With calc's `offer_both_apsides` on (a General_Research
+    # method flag, default since calc 1.45.0) each return mode offers both
+    # apsides and the MISSION search keeps the cheaper mission: two burns
+    # flown by different stages at different masses do not order missions by
+    # their sum.  The 2018 DT winner of the mars_surface raw cell met its
+    # target at the apsis with the LARGER round trip, and taking the smaller
+    # one moved 43 compared columns.  So the row's `rendezvous_apsis` is what
+    # is flown; the rule is kept as `ruled`, and with the flag off it still
+    # decides, so a row that disagrees with it there fails the comparison.
+    ruled = ("aphelion" if rounds["aphelion"] <= rounds["perihelion"]
+             else "perihelion")
+    searched = bool(getattr(C["cfg"], "offer_both_apsides", False))
+    flown = C.get("apsis") if searched and C.get("apsis") in rounds \
+        else ruled
+    chosen = aph if flown == "aphelion" else peri
     return dict(q_au=q_au, Q_au=big_q, aph=aph, peri=peri,
-                apsis=("aphelion" if chosen is aph else "perihelion"),
+                apsis=flown, ruled=ruled, both_offered=searched,
                 aph_round=rounds["aphelion"] / 1000.0,
                 peri_round=rounds["perihelion"] / 1000.0,
                 # The three terms between a geometry and a flown leg, reported
@@ -3350,6 +3395,9 @@ def derive_dv(C):
                 penalty=lam, r_target=(big_q if chosen is aph else q_au),
                 raw_out=chosen["out"] * 1000.0,
                 raw_ret=chosen[key] * 1000.0,
+                # The legs as summed, in km/s: calc multiplies by 1000 inside
+                # the floor (`asteroid_dv_options`), so the page shows that.
+                raw_out_km=chosen["out"], raw_ret_km=chosen[key],
                 floored_out=bounded(chosen["out"], 3000.0),
                 floored_ret=bounded(chosen[key], 300.0),
                 dv_out=lam * bounded(chosen["out"], 3000.0),
@@ -3469,11 +3517,16 @@ def _cascade(C, R, hardware_kg, struct_frac, d0=None):
             return None
         m_pay = bracket / denom
         dry = m_pay * (1.0 + struct_frac) + d0
-        m_tps = C["tps_frac"] * dry
+        # 🚨  IN `max_return_payload_kg`'s GROUPING: the dry return mass is
+        # formed first, d0 + f m, and the shield is tps (m + m_dry).  Summed
+        # as hw + d0 + f m, the load sat one or two units in the last place
+        # high on the gto raw winner 2014 UV210, and six electric-stage
+        # columns with it.
+        m_dry = d0 + struct_frac * m_pay
+        m_tps = C["tps_frac"] * (m_pay + m_dry)
         m_after = k_ret * s_tps * dry
         m_rprop = m_after * (R["R_ret"] - 1.0)
-        m_at = (hardware_kg + d0 + struct_frac * m_pay + m_tps
-                + t * m_rprop + m_rprop)
+        m_at = hardware_kg + m_dry + m_tps + t * m_rprop + m_rprop
     m_oprop = m_at * k_out * (R["R_out"] - 1.0)
     # 🚨  THE LOAD THE ELECTRIC STAGE IS SIZED ON IS NOT THE LOAD FLOWN, UNDER
     # ISRU.  calc's ISRU cascade returns a PLACEHOLDER -- the outbound
@@ -3500,6 +3553,7 @@ def _cascade(C, R, hardware_kg, struct_frac, d0=None):
     # expression each in it, which is what makes the two branches one solve
     # rather than two, and it is the line the document shows.
     return dict(m_pay=m_pay, denom=denom, bracket=bracket, m_after=m_after,
+                m_dry=(None if C["isru"] else m_dry),
                 m_rprop=m_rprop, m_at=m_at, m_oprop=m_oprop, m_tps=m_tps,
                 m_prop=m_oprop + m_rprop, m_prop_ep=m_prop_ep,
                 ep_out=ep_out, ep_ret=ep_ret,
@@ -4116,7 +4170,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     feed = (max(min(m_pay * ratio, ore_throughput, ore_mineable), m_pay)
             if C["beneficiated"] else m_pay)
     load = (knapsack(m_pay, feed, phases, C["recovery"])
-            if C["beneficiated"] else raw_hold(m_pay, phases))
+            if C["beneficiated"] else raw_hold(m_pay, phases, C["bulk"]))
     water = (load["mix"].get("water", 0.0) if C["beneficiated"]
              else m_pay * C["ice_frac"])
     c_frac = C["contain_per_kg"] * min(1.0, water / m_pay)
@@ -4257,7 +4311,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             "refine_wh": refine,
             "m_after": m_after, "m_rprop": m_rprop, "m_tank_ret": m_tank_ret,
             "m_at": m_at, "m_oprop": m_oprop, "m_tank_out": m_tank_out,
-            "m_launch": m_launch, "ret_vol": ret_vol, "body_kg": B["mass"],
+            "m_launch": m_launch, "ret_vol": ret_vol, "body_kg": B["body_kg"],
             "dig_yr": dig_yr, "stay": stay, "chem_fit": chem,
             "electric_floor": electric_floor, "duration": duration,
             "cadence": cadence, "calendar_cap": calendar_cap, "trips": trips,
@@ -4414,7 +4468,16 @@ def revenue(C, M, n_missions, fleet, per_ship=None):
                 for key, kg in pooled.items())
     lost = (0.0 if not binds else capped["unsold"] if "unsold" in capped
             else max(0.0, sum(free["mix"].values()) - capped["loaded"]))
+    if not binds:
+        # ...AND REPORTS THE LOAD WHOLE: `(gross_base, 1.0, 0.0,
+        # delivered_base, 0.0)`, so the sale's own sum is never the answer.
+        # On a raw hold that sum is the mix summed phase by phase, and the
+        # load's value is the payload times the body's blend: one number to
+        # the rounding and two to the bit.
+        capped = dict(capped, value=free["value"], unsold=0.0, surplus=0.0,
+                      usd_per_kg=free["usd_per_kg"])
     return {"window": window, "allow": caps, "capped": capped, "mode": mode,
+            "binds": binds, "pooled": pooled,
             # Which sale ran and on which clock, for the page to say so.
             "reshaped": bool(C["beneficiated"]
                              and not C["gr"]["price_engineered_hold"]),
@@ -4423,7 +4486,9 @@ def revenue(C, M, n_missions, fleet, per_ship=None):
             "gross_base": free["value"], "surplus_frac": frac,
             "clearing": capped["value"] / free["value"] if free["value"] else 1.0,
             "unsold": lost, "surplus": capped.get("surplus", 0.0),
-            "delivered": capped["value"] / M["m_pay"] if M["m_pay"] else 0.0}
+            "delivered": (free["usd_per_kg"] if not binds
+                          else capped["value"] / M["m_pay"] if M["m_pay"]
+                          else 0.0)}
 
 
 def _elastic_sale(C, M, fleet, window):
@@ -4989,7 +5054,9 @@ def comparable(C, B, DV, M, P, ladder):
     """The derived quantities that have a named column in the archived row."""
     rev, rel, cst = P["rev"], P["rel"], P["cost"]
     return {
-        "diameter_km": B["d_km"], "estimated_mass_kg": B["mass"],
+        # The model copies the catalog's mass onto the row; the sphere is
+        # Stage 1's sizing, which the page shows beside it as a check.
+        "diameter_km": B["d_km"], "estimated_mass_kg": B["body_kg"],
         "dv_out_m_s": DV["dv_out"], "dv_ret_m_s": DV["dv_ret"],
         "max_payload_kg": M["m_pay"], "feed_processed_kg": M["feed"],
         "concentration_ratio": M["ratio"], "cargo_water_kg": M["water"],
