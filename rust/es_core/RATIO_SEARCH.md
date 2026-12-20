@@ -13,6 +13,27 @@
 
 ## Progress (newest first; measurements and decisions as each milestone landed)
 
+### After the records frame (2026-12-20): M13, allocation pre-sizing, declined
+
+An allocation census (a counting `GlobalAlloc` around mimalloc, with
+sampled backtraces resolved through the PDB, on 200 and 400 cislunar
+beneficiated searched rows) counted about 31 allocations and 9
+reallocations per candidate, about 6 KB, the reallocations mostly in
+spacevalue's knapsack (`optimal_payload_mix`'s `mix` and `tier_taken`,
+`capped_sale_value`'s `remaining`). M13 sized each of those Vecs once
+(`with_capacity`, so no float moves), plus es_core's
+`fleet_search_ladder`, `fleet_refinement` and `programme_options`, and put
+the sizing loop's per-call phase view on the stack (`smallvec`).
+
+- Bit-identical: the Stage 4 CSV byte-identical on 1,500 and 4,000 rows.
+- No gain: 212.5 s against 213.0 s over four runs each on 4,000 rows
+  (catalog cache on, `--workers 1`, builds in ABBA order in one session).
+  A first A/B on 1,500 rows in AB order showed 7%; it was the session
+  getting faster run by run, which AB order charges to the second build.
+- Not merged. mimalloc (M9) already makes a small allocation cheap; what
+  the profile charges to the allocator is spread across many call sites.
+  Time builds in ABBA order.
+
 ### After run12 (2026-12-20): two candidates measured and declined
 
 run12 (master v1.99.12) timed every destination at calc 1.49.10. A
