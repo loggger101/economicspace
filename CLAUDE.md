@@ -384,6 +384,8 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   archived row), its `estimated_mass_kg` and not the sphere, a raw hold as
   payload times blend, and a sale no ceiling binds reported whole, as calc's
   fast path reports it. Each was a last bit, and each a step the page showed.
+  A choice the search makes (the apsis, under `offer_both_apsides`) is read
+  off the row; a rule reproduces it only when the search did not price both.
 - **The row decides the run, never this process.** Destination, ore state,
   market tier, depletion cap, prices, Stage 2 epoch and Stage 3 tables are read
   off the row or the file it came from (`run_setting`, `dials_in_force`,
@@ -427,6 +429,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   constant is cited where calc assigns it. Never cite a
   package or repository in prose, and put a cell on the page as the cell
   holds it (a unit change or a sum of rows is a step).
+- A source is the published work, not the file: a cited line's comment is
+  quoted where it names one, and an equation a published work states names
+  it on its own row (`RELATIONS`), the work listed in CITATIONS.md section 4,
+  which the page reads for its References part. Add the entry there first.
 
 ## Code traps a reader will re-introduce
 

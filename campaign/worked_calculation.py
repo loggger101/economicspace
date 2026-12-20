@@ -2850,6 +2850,8 @@ def context(body, archived, tables):
         # which is what the model itself tests, so this is the same question
         # asked of the same column rather than a name test on the row.
         electric=shape["electric"],
+        # The apsis the run FLEW, which `derive_dv` reads; see there.
+        apsis=shape["apsis"],
         isru=shape["isru"],
         power_source=shape["power"],
         # 🚨  THE PROCESSING PLANT AND THE EP ARRAY DO NOT SHARE A FIGURE.
@@ -3364,9 +3366,24 @@ def derive_dv(C):
     rounds = {"aphelion": bounded(aph["out"], 3000.0) + bounded(aph[key], 300.0),
               "perihelion": (bounded(peri["out"], 3000.0)
                              + bounded(peri[key], 300.0))}
-    chosen = aph if rounds["aphelion"] <= rounds["perihelion"] else peri
+    # 🚨  THE SMALLER ROUND TRIP IS A RULE ONLY WHEN THE SEARCH DOES NOT
+    # PRICE BOTH.  With calc's `offer_both_apsides` on (a General_Research
+    # method flag, default since calc 1.45.0) each return mode offers both
+    # apsides and the MISSION search keeps the cheaper mission: two burns
+    # flown by different stages at different masses do not order missions by
+    # their sum.  The 2018 DT winner of the mars_surface raw cell met its
+    # target at the apsis with the LARGER round trip, and taking the smaller
+    # one moved 43 compared columns.  So the row's `rendezvous_apsis` is what
+    # is flown; the rule is kept as `ruled`, and with the flag off it still
+    # decides, so a row that disagrees with it there fails the comparison.
+    ruled = ("aphelion" if rounds["aphelion"] <= rounds["perihelion"]
+             else "perihelion")
+    searched = bool(getattr(C["cfg"], "offer_both_apsides", False))
+    flown = C.get("apsis") if searched and C.get("apsis") in rounds \
+        else ruled
+    chosen = aph if flown == "aphelion" else peri
     return dict(q_au=q_au, Q_au=big_q, aph=aph, peri=peri,
-                apsis=("aphelion" if chosen is aph else "perihelion"),
+                apsis=flown, ruled=ruled, both_offered=searched,
                 aph_round=rounds["aphelion"] / 1000.0,
                 peri_round=rounds["perihelion"] / 1000.0,
                 # The three terms between a geometry and a flown leg, reported

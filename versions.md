@@ -445,6 +445,34 @@ no stamp moves.
   cell holds it and the leg is their sum, a step. A column the run recorded
   (programme size, fleet, campaigns, concentration ratio, re-solves) is cited
   at the run's own archived row, not by the catalog's name.
+- **The apsis the search flew.** With `offer_both_apsides` on (default since
+  calc 1.45.0) calc offers both apsides to the mission search, which keeps
+  the cheaper mission; the derivation took the smaller round trip, and the
+  mars_surface raw cell's 2018 DT winner met its target at the larger one
+  (43 compared columns moved). It now flies the row's `rendezvous_apsis`
+  where both were offered, keeps the rule where they were not, and the page
+  says which, citing the row.
+- **Every equation names its source beside it.** A step whose relation a
+  published work states (the rocket equation, vis-viva, Hohmann's ellipse,
+  Kepler's third law, jet power, the inverse-square law of sunlight, the
+  H-to-diameter relation and others) prints the relation and its works on
+  the step's own row, the originating paper first where there is one, and a
+  new last part, References, lists each work in full. The entries are read
+  from CITATIONS.md section 4, which gains Tsiolkovsky (1903), Hohmann
+  (1925), Kepler (1619), Goebel and Katz (2008) and Wertz, Everett and
+  Puschell (2011); a relation naming a work not listed there is refused. The
+  jet-power and thrust patterns had matched nothing since squares became
+  `v * v`.
+- **A constant's citation quotes its line's comment.** Where a value is cited
+  to a line of code, the sentences of that line's comment that name a
+  published source are quoted with it, read off the file (a block shared by
+  a run of constants only where the sentence states this line's literal), so
+  a reviewer reads the source rather than the file. NSSDCA is recognised as
+  a source.
+- **A references check**, in `--check` and the sweep: every step whose
+  relation is published carries its works beside the equation, every work
+  cited inline has its entry, and the register is read both ways (a work
+  named and not listed, an entry nothing cites); `--self-test` plants each.
 
 Measured 2026-12-19, one derivation per row, the same ten rows as master
 v1.99.10:

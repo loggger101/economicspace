@@ -1450,13 +1450,20 @@ def s_transfer(out):
              "transfer with a cheap match burn and an expensive departure; a "
              "perihelion rendezvous is the reverse, and which wins depends on "
              "a and e together. Here %s costs %s km/s round trip against %s "
-             "for %s, so the search took it."
+             "for %s, %s"
              % (esc(a["apsis"]), prec(chosen_r, 8), prec(other_r, 8),
-                "perihelion" if a["apsis"] == "aphelion" else "aphelion")
+                "perihelion" if a["apsis"] == "aphelion" else "aphelion",
+                "so the search took it." if chosen_r <= other_r else
+                "the larger, and the run flew it anyway: calc offers both "
+                "apsides to the mission search (offer_both_apsides), which "
+                "keeps the cheaper mission, and a sum of two burns flown by "
+                "different stages at different masses does not order "
+                "missions.")
              + " That is a factor of %s, and it is priced per asteroid AND "
                "per destination, because the outbound leg is the same either "
                "way and the return is not."
-               % prec(other_r / chosen_r if chosen_r else 0.0, 4)),
+               % prec(max(chosen_r, other_r) / min(chosen_r, other_r)
+                      if min(chosen_r, other_r) else 0.0, 4)),
         h(3, "The transfer geometry"),
         deriv(geometry),
         h(3, "Departure: the hyperbolic excess, and the burn that buys it"),

@@ -378,16 +378,45 @@ cites them.
 
 ### Textbook relations the verification worksheet cites
 
-`campaign/verification_sheet.py`'s backing part names the source of a step
-whose relation is a textbook one (its `RELATIONS` register). Every other step
-is the model's own arithmetic on cited inputs, and nothing here covers it.
+`campaign/verification_sheet.py` prints the source of a step whose relation
+is a published one beside the equation, in its backing part and in full in
+its references part, which it reads from this list (its `RELATIONS` register
+names each work by surnames and year, derived from the entry here; a name
+this list does not give is refused). Where a relation has an originating
+paper it is listed with the textbook a reader would check the form against.
+Every other step is the model's own arithmetic on cited inputs, and nothing
+here covers it.
+
+> Tsiolkovsky, K. E. (1903). Issledovanie mirovykh prostranstv reaktivnymi
+> priborami [The exploration of cosmic space by means of reaction devices].
+> *Nauchnoe Obozrenie* (Scientific Review), no. 5. The rocket equation,
+> first published.
+
+> Hohmann, W. (1925). *Die Erreichbarkeit der Himmelskörper*. Munich: R.
+> Oldenbourg. English translation, *The Attainability of Heavenly Bodies*,
+> NASA TT F-44 (1960). The transfer ellipse tangent to both orbits.
+
+> Kepler, J. (1619). *Harmonices Mundi*, book V, chapter 3. Linz: Johann
+> Planck. The third law: the square of a period is as the cube of the mean
+> distance.
+
+> Goebel, D. M. and Katz, I. (2008). *Fundamentals of Electric Propulsion:
+> Ion and Hall Thrusters*. JPL Space Science and Technology Series. Wiley.
+> The jet power of an electric thruster, the mass flow times the square of
+> the exhaust velocity over twice the efficiency.
+
+> Wertz, J. R., Everett, D. F. and Puschell, J. J. (eds.) (2011). *Space
+> Mission Engineering: The New SMAD*. Space Technology Library 28. Hawthorne,
+> CA: Microcosm Press. A solar array's output falling as the inverse square
+> of its distance from the Sun.
 
 > Sutton, G. P. and Biblarz, O. (2017). *Rocket Propulsion Elements*, 9th
 > ed. Wiley. The rocket equation, exhaust velocity, thrust and jet power.
 
 > Vallado, D. A. (2013). *Fundamentals of Astrodynamics and Applications*,
-> 4th ed. Microcosm Press. Vis-viva, circular and escape speed, the combined
-> plane change, Kepler's third law and the synodic period.
+> 4th ed. Microcosm Press. Vis-viva, the apsides of an ellipse, circular and
+> escape speed, the combined plane change, Kepler's third law and the
+> synodic period.
 
 > Fowler, J. W. and Chillemi, J. R. (1992). IRAS asteroid data processing.
 > In Tedesco, E. F. et al., *The IRAS Minor Planet Survey*, Phillips

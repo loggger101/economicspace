@@ -92,7 +92,8 @@ def exact(value):
 # `ref(key)` now, so inserting a part renumbers every mention of every part.
 PART_KEYS = ("constants", "dials", "body", "prices", "context", "transfer",
              "ratios", "fixed_point", "settled", "stack", "clock", "market",
-             "reliability", "cost", "answer", "searches", "checks", "backing")
+             "reliability", "cost", "answer", "searches", "checks", "backing",
+             "references")
 
 
 def part_no(key):
@@ -617,11 +618,114 @@ def run_cell(out, column):
                      column=column).replace("<b>Read from</b> ", "")
 
 
+# WHAT THE LINE ITSELF SAYS ITS NUMBER RESTS ON.  This repository cites a
+# value's source on the row that carries it (CITATIONS.md section 7): for a
+# constant, the comment written over or beside its assignment.  A page that
+# cited the line and not the comment sent a reviewer to a file to find out
+# whether anything stood behind the number, so the comment's sentences that
+# name a published source are quoted with the line, read off the file as it
+# stands, never retyped here.
+_COMMENTS = {}
+
+
+def _comments(path):
+    """{line: (column, text)} of every comment in a Python file, read once."""
+    path = os.path.abspath(path)
+    if path not in _COMMENTS:
+        import tokenize
+        found = {}
+        with open(path, "rb") as fh:
+            for tok in tokenize.tokenize(fh.readline):
+                if tok.type == tokenize.COMMENT:
+                    found[tok.start[0]] = (tok.start[1],
+                                           tok.string.lstrip("#").strip())
+        _COMMENTS[path] = found
+    return _COMMENTS[path]
+
+
+_ASSIGN = re.compile(r"[A-Za-z_]\w*\s*(?::[^=]*)?=(?!=)")
+
+
+def states(sentence, code):
+    """Whether `sentence` states one of the literals written in `code`, to
+    the places the code writes it ("42,828.37362 ... to two decimals" states
+    42_828.37; DE440's 42,828.375816 does not)."""
+    mine = [w.replace("_", "") for w in re.findall(
+        r"(?<![\w.])\d[\d_]*(?:\.[\d_]+)?", code.split("#")[0])]
+    said = re.findall(r"(?<![\w.])\d+(?:\.\d+)?",
+                      re.sub(r"(?<=\d),(?=\d{3})", "", sentence))
+    for w in mine:
+        places = len(w.split(".")[1]) if "." in w else 0
+        if any(round(float(s), places) == float(w) for s in said):
+            return True
+    return False
+
+
+def line_comment(path, line, group=False):
+    """The comment `line` of `path` carries: the block of whole-line comments
+    directly over it and the comment trailing it.  With `group`, a
+    module-level constant reaches the block over the run of assignments it
+    is written in (`MU_MARS`, `R_MARS_PARK` and `A_MARS_AU` share one); a
+    blank line, or code that is not such an assignment, ends the search."""
+    _tree, lines = _py_tree(path)
+    found = _comments(path)
+    above, n, shared = [], line - 1, False
+    while n >= 1:
+        text = lines[n - 1]
+        indent = len(text) - len(text.lstrip())
+        if not text.strip():
+            break
+        if n in found and found[n][0] == indent:
+            # A section banner ("── Mars ───") heads the section, not this
+            # block, and has no full stop to end it as a sentence.
+            if "──" in found[n][1] or not re.search(r"\w", found[n][1]):
+                break
+            above.append(found[n][1])
+        elif group and not above and _ASSIGN.match(text):
+            shared = True
+        else:
+            break
+        n -= 1
+    # The first of a run shares its block with the lines after it.
+    shared = shared or bool(group and line < len(lines)
+                            and _ASSIGN.match(lines[line]))
+    trailing = found.get(line)
+    own = [trailing[1]] if trailing and trailing[0] > (
+        len(lines[line - 1]) - len(lines[line - 1].lstrip())) else []
+    # Two texts, not one: a trailing label has no full stop to end it, and
+    # joined it ran into the block's last sentence.
+    return [" ".join(reversed(above))] + own, shared
+
+
+def comment_cites(path, line, what="", group=False):
+    """The `src` span quoting what `line`'s comment names as its source, or
+    "" when it names none, or when `what` (the page's own words on the
+    value) already names one: then the two would be one source twice.
+
+    A block shared by a run of assignments is about all of them, so only
+    its sentences that state one of THIS line's literals are quoted: the
+    Mars block's GM sentence is not a source for the semi-major axis."""
+    if what and named_sources(what):
+        return ""
+    texts, shared = line_comment(path, line, group)
+    found = [s for text in texts for s in named_sources(D.esc(text))]
+    if shared:
+        _tree, lines = _py_tree(path)
+        found = [s for s in found if states(s, lines[line - 1])]
+    if not found:
+        return ""
+    return ("  <span class='src'>The comment on that line cites it: "
+            "%s</span>" % quoted(found))
+
+
 def cite_code(path, name, what=""):
-    """A module-level constant, by the line it is assigned on."""
-    where = read_from(path, line=py_line(path, name), constant=name)
-    return "%s.  <span class='src'>%s</span>" % (where, D.esc(what)) if what \
-        else where
+    """A module-level constant, by the line it is assigned on, with the
+    source its comment names."""
+    line = py_line(path, name)
+    where = read_from(path, line=line, constant=name)
+    said = comment_cites(path, line, what, group=True)
+    return ("%s.  <span class='src'>%s</span>%s" % (where, D.esc(what), said)
+            if what else where + said)
 
 
 def literal_line(path, func, needle):
@@ -642,8 +746,10 @@ def literal_line(path, func, needle):
 
 
 def cite_literal(path, func, needle):
-    """A number typed as a literal inside a function, by its line."""
-    return read_from(path, line=literal_line(path, func, needle), entry=func)
+    """A number typed as a literal inside a function, by its line, with the
+    source its comment names."""
+    line = literal_line(path, func, needle)
+    return read_from(path, line=line, entry=func) + comment_cites(path, line)
 
 
 def calc_path():
@@ -3204,8 +3310,18 @@ def part_transfer(S, out):
            "%s, which the search chose" % ("Q" if DV["apsis"] == "aphelion"
                                            else "q"),
            P(DV["r_target"]), DV["r_target"], "AU", ["Q", "q"],
-           "priced both ways, not ruled: %s costs %s km/s round trip "
-           "against %s, a factor of %s"
+           ("priced both ways, not ruled: %s costs %s km/s round trip "
+            "against %s, a factor of %s"
+            if DV["apsis"] == DV.get("ruled", DV["apsis"]) else
+            # The search kept the LARGER round trip; see `derive_dv`.
+            "the larger round trip: %s costs %s km/s against %s, a factor "
+            "of %s, and the run flew it because calc offers both apsides "
+            "to the mission search (<i>offer_both_apsides</i>), which keeps "
+            "the cheaper mission, not the smaller sum of two burns flown by "
+            "different stages; the run recorded it in "
+            # A citation, so the row's designation is read as a name.
+            '<span class="cite">' + run_cell(out, "rendezvous_apsis")
+            + "</span>")
            % (D.esc(DV["apsis"]),
               P(DV["aph_round"] if DV["apsis"] == "aphelion"
                 else DV["peri_round"]),
@@ -7270,7 +7386,7 @@ SOURCE_NAMES = (
     "SpaceX", "Blue Origin", "ULA", "Rocket Lab", "Arianespace",
     "Northrop Grumman", "DARPA", "GAO", "AIAA", "DLA", "Reuters",
     "SpaceNews", "Astronautix", "RocketCEA", "Gallagher", "Damodaran",
-    "Sibanye-Stillwater")
+    "Sibanye-Stillwater", "NSSDCA")
 _MONTHS = ("Jan|Feb|Mar|Apr|May|Jun|June|Jul|July|Aug|Sep|Sept|Oct|Nov|Dec|"
            "Q[1-4]|NET|FY|early|late|mid")
 _LABEL = re.compile(r"\b(?:Anchors?|Sources?|References?|Cited|Citation)\s*:")
@@ -7345,48 +7461,141 @@ COMPOSITION = ("the meteorite analogue the Stage 1 catalog's mineralogy cites fo
                "this taxonomy class; <b>CITATIONS.md</b> section 1, "
                "<i>Mineral composition</i>")
 
-# THE RELATIONS A STEP USES THAT A TEXTBOOK STATES.  Matched on the step's
-# formula, so a return leg written with the same relation is cited the same
-# way.  The references are CITATIONS.md section 4's; a step this does not
-# match is the model's own arithmetic on its cited inputs, which the
-# substitution and the run's row verify and no source could.
+# THE RELATIONS A STEP USES THAT A PUBLISHED WORK STATES.  Matched on the
+# step's formula, so a return leg written with the same relation is cited the
+# same way, and printed BESIDE THE EQUATION as well as in the backing part: a
+# reader checking a line should not have to know that a second table says
+# where its relation comes from.  Each work is named by the short form
+# `bibliography` derives from CITATIONS.md section 4, where the full entry
+# lives once; a name that entry does not give is refused at build, and the
+# references part prints each work the page cites in full.  Where the
+# relation has an originating paper it is named first, then the textbook a
+# reader would check the form against.  A step this does not match is the
+# model's own arithmetic on its cited inputs, which the substitution and the
+# run's row verify and no source could.
+SUTTON = "Sutton and Biblarz 2017"
+VALLADO = "Vallado 2013"
 RELATIONS = (
-    (re.compile(r"^exp\(dv"), "the rocket equation (Tsiolkovsky)",
-     "Sutton and Biblarz, <i>Rocket Propulsion Elements</i>"),
+    (re.compile(r"^exp\(dv"), "the rocket equation",
+     ("Tsiolkovsky 1903", SUTTON)),
     (re.compile(r"^I_sp \* g_0$"), "exhaust velocity from specific impulse",
-     "Sutton and Biblarz, <i>Rocket Propulsion Elements</i>"),
-    (re.compile(r"v_e\^2 / \(2 eta t\)"), "jet power of an electric thruster",
-     "Sutton and Biblarz, <i>Rocket Propulsion Elements</i>"),
-    (re.compile(r"^m_prop v_e / t$"), "thrust as mass flow times exhaust "
-     "velocity", "Sutton and Biblarz, <i>Rocket Propulsion Elements</i>"),
+     (SUTTON,)),
+    # `v_e v_e` because the page writes a square as calc multiplies it; the
+    # `v_e^2` pattern matched nothing from master v1.99.12 until a scan of
+    # every formula on four pages found the jet power uncited.
+    (re.compile(r"v_e(?:\^2| v_e) / \(2 eta t"),
+     "jet power of an electric thruster", ("Goebel and Katz 2008", SUTTON)),
+    (re.compile(r"^m(?:_prop)? v_e / t(?:_\w+)?$"), "thrust as mass flow "
+     "times exhaust velocity", (SUTTON,)),
     # `mu_\w+` and the `[^ ^]*` suffixes because a Mars leg writes the same
     # relation as `mu_M` and `v_inf,M`; an audit over one cell per
     # destination found those spellings matching nothing.
     (re.compile(r"sqrt\((?:mu_\w+ )?\(?2 (?:/|-) "), "the vis-viva equation",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
+     (VALLADO,)),
+    # The same equation for a speed SQUARED, in canonical units, where the
+    # page keeps the square to subtract it.
+    (re.compile(r"^2 / r_t - 1 / a"), "the vis-viva equation", (VALLADO,)),
+    (re.compile(r"^a \(1 [+-] e\)$"), "the apsides of an ellipse",
+     (VALLADO,)),
     (re.compile(r"^sqrt\(mu_\w+ / [rR]"), "circular orbital speed",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
-    (re.compile(r"^sqrt\(2\) \* v_|^sqrt\(2 mu_\w+ / "), "escape speed",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
+     (VALLADO,)),
+    (re.compile(r"^sqrt\(2\) \* v_|^sqrt\(2 mu_\w+ / |^2 mu_\w+ / r"),
+     "escape speed", (VALLADO,)),
     (re.compile(r"^sqrt\(v_esc[^ ^*]*(?:\^2| \* v_esc[^ ^*]*) "
                 r"\+ v_inf[^ ^*]* \* v_inf"),
      "hyperbolic excess "
      "energy at perigee (vis-viva)",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
+     (VALLADO,)),
     (re.compile(r"\+ 1 - 2 v_t cos i$|- 2 v_\w+ v_\w+ cos \w+\)$"
                 r"|- 2 sqrt\(v_\w+\^2 v_\w+\^2\) cos \w+\)"),
      "a combined plane change by the "
      "law of cosines",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
+     (VALLADO,)),
     (re.compile(r"^a(?:_dest)? \^ 1\.5$"), "Kepler's third law",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
+     ("Kepler 1619", VALLADO)),
+    # The ellipse from 1 AU to the apsis, tangent at both ends: the target's
+    # velocity at an apsis is tangential, so this is Hohmann's transfer.
+    # So is the ellipse from the asteroid's apsis to Mars, and a GTO.
+    (re.compile(r"^\((?:1|r_t|r_LEO) \+ (?:r_t|a_Mars|R_GEO)\) / 2$"),
+     "the Hohmann transfer ellipse", ("Hohmann 1925", VALLADO)),
     (re.compile(r"1 / \|1 / T_ast - 1 / T_dest\|"), "the synodic period",
-     "Vallado, <i>Fundamentals of Astrodynamics and Applications</i>"),
+     (VALLADO,)),
     (re.compile(r"^k_D / sqrt\(p_V\)"), "diameter from absolute magnitude "
-     "and albedo", "Fowler and Chillemi 1992"),
+     "and albedo", ("Fowler and Chillemi 1992",)),
+    # Its two factors, which the page works out first.
+    (re.compile(r"^10 \^ \(-H / 5\)$|^sqrt\(p_V\)$"), "diameter from "
+     "absolute magnitude and albedo", ("Fowler and Chillemi 1992",)),
+    (re.compile(r"^w_1AU / \(a \* a\)$"), "the inverse-square law of "
+     "sunlight", ("Wertz et al. 2011",)),
     (re.compile(r"^log2\(b_LC\)$|k \^ beta_LC$"), "Wright's learning curve",
-     "Wright 1936, <i>Factors Affecting the Cost of Airplanes</i>"),
+     ("Wright 1936",)),
 )
+
+
+# THE BIBLIOGRAPHY IS CITATIONS.md's, READ AND NOT RETYPED.  That file is the
+# repository's authority for references; a second copy here would be the
+# defect this repo catalogues first.  Section 4's worksheet subsection holds
+# one blockquote per work, "Surname, I. and Surname, I. (year). Title..."; the
+# short form a relation names is derived from it, so the two cannot drift.
+BIB_HEADING = "### Textbook relations the verification worksheet cites"
+_BIB = {}
+
+
+def bib_short(entry):
+    """"Sutton and Biblarz 2017" for one CITATIONS.md entry: the authors'
+    surnames and the year, "et al." past two; an entry with no year (a
+    fact sheet) is named by its publisher, up to the first comma."""
+    m = re.match(r"([^(]*?)\s*(?:\(eds?\.\)\s*)?\((\d{4})\)", entry)
+    if not m:
+        return entry.split(",")[0].strip()
+    names = re.findall(r"([A-Z][\w'-]+), (?:[A-Z]\.\s?)+", m.group(1))
+    if not names:
+        raise AssertionError("CITATIONS.md entry %r names no author"
+                             % entry[:60])
+    who = (names[0] if len(names) == 1 else
+           "%s and %s" % tuple(names) if len(names) == 2 else
+           "%s et al." % names[0])
+    return "%s %s" % (who, m.group(2))
+
+
+def bibliography():
+    """{short form: (the full entry as HTML, its title)}, read once."""
+    if not _BIB:
+        text = open(os.path.join(ROOT, "CITATIONS.md"),
+                    encoding="utf-8").read()
+        if BIB_HEADING not in text:
+            raise AssertionError("CITATIONS.md has no %r" % BIB_HEADING)
+        body = text.split(BIB_HEADING, 1)[1].split("\n---", 1)[0]
+        for quote in re.findall(r"(?:^> .*\n?)+", body, re.M):
+            entry = " ".join(line[2:].strip()
+                             for line in quote.strip().splitlines())
+            short = bib_short(entry)
+            if short in _BIB:
+                raise AssertionError("two CITATIONS.md entries are both %r"
+                                     % short)
+            html = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", D.esc(entry))
+            html = re.sub(r"&lt;(https?://[^&\s]+)&gt;", r"\1", html)
+            html = re.sub(r"`([^`]+)`", r"<code>\1</code>", html)
+            _BIB[short] = (html, (re.findall(r"\*([^*]+)\*", entry)
+                                  or [""])[0])
+        unknown = sorted(set(w for _p, _n, works in RELATIONS
+                             for w in works) - set(_BIB))
+        if unknown:
+            raise AssertionError("RELATIONS names %s, which CITATIONS.md's "
+                                 "%r does not list" % (unknown, BIB_HEADING))
+    return _BIB
+
+
+def bib_anchor(short):
+    """The references part's anchor for the work `short`."""
+    return "ref-" + re.sub(r"[^a-z0-9]+", "-", short.lower()).strip("-")
+
+
+def cite_works(works):
+    """Works by their short form, each linked to its full entry."""
+    bibliography()
+    return "; ".join('<a href="#%s">%s</a>' % (bib_anchor(w), D.esc(w))
+                     for w in works)
 
 
 # The table a citation names, and the path dial `C["files"]` records the
@@ -7594,10 +7803,11 @@ def input_backing(row):
 
 
 def relation(formula):
-    """(name, reference) of the textbook relation a step uses, or None."""
-    for pattern, name, where in RELATIONS:
+    """(name, the works that state it) of the relation a step uses, or
+    None."""
+    for pattern, name, works in RELATIONS:
         if pattern.search(str(formula)):
-            return name, where
+            return name, works
     return None
 
 
@@ -7760,7 +7970,8 @@ def part_backing(S, out):
             gaps = [t for t in r[8] if t in flagged]
             reach = len(upstream(tag, set()) & flagged)
             found = relation(r[4])
-            backed = ("%s: %s" % found) if found else "arithmetic"
+            backed = ("%s: %s" % (found[0], cite_works(found[1]))
+                      if found else "arithmetic")
             if gaps:
                 backed = ("<b class=\"nb\">(needs backing)</b> spends %s; %s"
                           % (", ".join(tag_link(t) for t in gaps), backed))
@@ -7839,6 +8050,132 @@ def report_backing(sheet, html, quiet=False):
                 print("     ! %-5s %s" % (t, what))
     return len(missing) + len(stray) + len(twice) + len(unflagged) \
         + len(wrongly)
+
+
+def part_references(S, out):
+    """Every published work this page names an equation by, in full.
+
+    BUILT LAST, after the backing part, because it reads the steps every
+    other part registered.  A work is listed when a step on THIS page uses
+    a relation it states (the rows that do are linked), or when the page
+    quotes its title: CITATIONS.md lists the sources of the derivation's
+    own constants beside the relations' books, and those reach the page
+    through the constants' citations.  Every cell is a reference or a label,
+    so the traceability check skips it, as it skips a citation.
+    """
+    used = {}
+    for part in S.parts:
+        for r in part["rows"]:
+            if r[0] == "step":
+                found = relation(r[4])
+                for work in (found[1] if found else ()):
+                    used.setdefault(work, []).append(r[1])
+    page = plain(" ".join(str(r[6]) for part in S.parts for r in part["rows"]
+                          if r[0] == "input"))
+    bib = bibliography()
+    for work, (_html, title) in bib.items():
+        if work not in used and title and plain(title) in page:
+            used[work] = []
+    S.part("references", "References",
+           "The published works this page names an equation or a constant "
+           "by, in full, as CITATIONS.md section 4 lists them.  Beside each, "
+           "the steps that use a relation it states; a work with none is "
+           "the source a constant's citation above quotes.  Every other "
+           "source on the page is quoted where it is used, from the notes "
+           "of the row or the comment of the line its citation opens.")
+    rows = "".join(
+        '<tr><td class="cite" id="%s"><b>%s</b></td><td class="cite">%s</td>'
+        '<td class="cite">%s</td></tr>'
+        % (bib_anchor(w), D.esc(w), bib[w][0],
+           ", ".join(tag_link(t, "r") for t in used[w])
+           or "a constant's citation")
+        for w in sorted(used))
+    S.block('<div class="tw"><table class="wide"><thead><tr><th>work</th>'
+            '<th>reference</th><th>used by</th></tr></thead><tbody>%s'
+            '</tbody></table></div>' % rows)
+
+
+def register_findings(relations=None, bib=None):
+    """(works RELATIONS names that CITATIONS.md does not list, entries
+    CITATIONS.md lists that nothing here cites), the register read both
+    ways.  An entry is cited when a relation names it or when this module's
+    own text quotes its title (a constant's citation does)."""
+    relations = RELATIONS if relations is None else relations
+    bib = bibliography() if bib is None else bib
+    named = set(w for _p, _n, works in relations for w in works)
+    with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+        source = fh.read()
+    unlisted = sorted(named - set(bib))
+    uncited = sorted(w for w, (_h, title) in bib.items()
+                     if w not in named and not (title and title in source))
+    return unlisted, uncited
+
+
+def references_findings(sheet, html):
+    """What the page gets wrong about its references: a step whose relation
+    has no source beside it, a work cited inline with no entry below, an
+    entry listed twice."""
+    stated = set(re.findall(r'<td class="tag" id="r-(S\d+)">(?:(?!</tr>).)*?'
+                            r'class="cite rel"', html, re.S))
+    want = set(r[1] for part in sheet.parts for r in part["rows"]
+               if r[0] == "step" and relation(r[4]))
+    anchors = re.findall(r'<td class="cite" id="(ref-[a-z0-9-]+)">', html)
+    linked = set(re.findall(r'<a href="#(ref-[a-z0-9-]+)">', html))
+    return (sorted(want - stated), sorted(linked - set(anchors)),
+            sorted(a for a in set(anchors) if anchors.count(a) > 1),
+            len(want), len(set(anchors)))
+
+
+def report_references(sheet, html, quiet=False):
+    """Every relation's works beside its equation and listed in full."""
+    bare, unlinked, twice, n_steps, n_works = references_findings(sheet, html)
+    unlisted, uncited = register_findings()
+    if not quiet:
+        print("  references %d step(s) use a published relation and name its "
+              "work(s) beside the equation; %d work(s) listed in full from "
+              "CITATIONS.md; %d without the source beside them, %d cited "
+              "with no entry, %d listed twice; register: %d named and not "
+              "in CITATIONS.md, %d listed there and cited by nothing"
+              % (n_steps, n_works, len(bare), len(unlinked), len(twice),
+                 len(unlisted), len(uncited)))
+        for what, items in (("no source beside the equation", bare),
+                            ("cited with no entry", unlinked),
+                            ("listed twice", twice),
+                            ("not in CITATIONS.md", unlisted),
+                            ("cited by nothing", uncited)):
+            for item in items:
+                print("     ! %-24s %s" % (item, what))
+    return (len(bare) + len(unlinked) + len(twice) + len(unlisted)
+            + len(uncited))
+
+
+def references_self_test(sheet, html):
+    """Plant each way the references can be wrong; confirm each is caught."""
+    failed = 0
+    rel = re.search(r' <span class="cite rel">.*?</span>', html, re.S)
+    entry = re.search(r'<tr><td class="cite" id="ref-[a-z0-9-]+">.*?</tr>',
+                      html, re.S)
+    bib = dict(bibliography())
+    bib["Nobody 1999"] = ("planted", "A Title Nothing Quotes")
+    for what, caught in (
+            ("an equation stripped of its source",
+             rel and sum(references_findings(
+                 sheet, html[:rel.start()] + html[rel.end():])[:3], [])),
+            ("a cited work with its entry deleted",
+             entry and sum(references_findings(
+                 sheet, html[:entry.start()] + html[entry.end():])[:3], [])),
+            ("a relation naming a work CITATIONS.md lacks",
+             register_findings(RELATIONS + ((re.compile("x"), "planted",
+                                             ("Nobody 1999",)),))[0]),
+            ("a CITATIONS.md entry nothing cites",
+             register_findings(bib=bib)[1])):
+        if caught:
+            print("  self-test  %s is caught: the references check can fail"
+                  % what)
+        else:
+            print("  self-test  *** %s WENT UNNOTICED ***" % what.upper())
+            failed += 1
+    return failed
 
 
 def backing_self_test(sheet, html):
@@ -8008,6 +8345,8 @@ th{font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;
 .blk{margin:.15rem 0 .35rem;}
 .sub2{color:var(--ink);}
 .uses{color:var(--mute);font-size:.7rem;font-family:inherit;}
+.rel{color:var(--mute);font-size:.7rem;font-family:inherit;
+     font-style:italic;}
 .val{font-family:ui-monospace,Menlo,Consolas,monospace;text-align:right;
      white-space:nowrap;font-weight:600;font-size:.76rem;}
 .unit{color:var(--mute);font-weight:400;}
@@ -8241,12 +8580,17 @@ def render_row(row, backing=None, said=None):
                    else D.esc(value), D.esc(unit)))
     (_k, tag, symbol, quantity, formula, substitution, value, unit, tags,
      note) = row
+    # The relation's source beside the equation it gives: a `cite` span, so
+    # the traceability check reads a year as a reference and not a claim.
+    found = relation(formula)
+    stated = (' <span class="cite rel">(%s: %s)</span>'
+              % (D.esc(found[0]), cite_works(found[1])) if found else "")
     return ('<tr>%s'
             '<td class="sym">%s <span class="qty">%s</span>%s</td>'
-            '<td class="work">%s <span class="sub2">= %s</span>%s%s</td>'
+            '<td class="work">%s%s <span class="sub2">= %s</span>%s%s</td>'
             '<td class="val">%s <span class="unit">%s</span></td></tr>'
             % (cell, D.esc(symbol), D.esc(quantity), flag, D.esc(formula),
-               D.esc(substitution),
+               stated, D.esc(substitution),
                ' <span class="uses">[%s]</span>' % ", ".join(tags)
                if tags else "",
                ' <span class="note">%s</span>' % note if note else "",
@@ -8422,13 +8766,15 @@ def build_sheet(out):
     # dial, the tag every other part registered it under, so it has to see
     # them all first.  Its position on the page is still its PART_KEYS slot.
     # The backing ledger is built after THAT, for the same reason: it has an
-    # entry for every row every other part registered.
+    # entry for every row every other part registered; and the references
+    # last of all, because they list the works its steps cite.
     try:
         for key in PART_KEYS:
-            if key not in ("dials", "backing"):
+            if key not in ("dials", "backing", "references"):
                 builders[key](sheet, out)
         part_dials(sheet, out)
         part_backing(sheet, out)
+        part_references(sheet, out)
     finally:
         _FROZEN_SET["from"] = None
     sheet.files = dict(_HERE["files"])
@@ -8914,6 +9260,7 @@ def sweep(args):
                    + report_untraced(sheet, html, quiet=True)
                    + report_dials(html, quiet=True)
                    + report_placeholders(sheet, html, quiet=True)
+                   + report_references(sheet, html, quiet=True)
                    + report_monochrome(html, quiet=True)
                    + report_furniture(stylesheet(DEFAULT_PT), html,
                                       quiet=True)
@@ -8935,6 +9282,7 @@ def sweep(args):
             report_untraced(sheet, html)
             report_dials(html)
             report_placeholders(sheet, html)
+            report_references(sheet, html)
             report_paper(html)
             if loose_in:
                 print("     ! unspent: %s"
@@ -9116,6 +9464,7 @@ def main(argv=None):
            + report_untraced(sheet, html) + report_dials(html)
            + report_placeholders(sheet, html)
            + report_backing(sheet, html)
+           + report_references(sheet, html)
            + report_monochrome(html)
            + report_furniture(stylesheet(args.font, args.paper), html))
     # The paper needs a browser, so it is measured on the runs that print.
@@ -9125,6 +9474,7 @@ def main(argv=None):
                            + dial_self_test(html)
                            + placeholder_self_test(sheet, html)
                            + backing_self_test(sheet, html)
+                           + references_self_test(sheet, html)
                            + paper_self_test(html, args.paper)
                            + branch_test(winner, label)):
         return 1
