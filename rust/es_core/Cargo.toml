@@ -69,6 +69,9 @@ planted_prefilter_defect = []
 # `.0`, so the byte comparison against pandas is proven able to see a
 # formatting drift.  No number moves; only the file's text does.
 planted_csv_defect = []
+# ...and in the native result frame (calc 1.49.11): one ulp of the first float
+# column's first value, so records_ab.py is proven able to see a frame drift.
+planted_records_defect = []
 planted_bound_defect = []
 # ...and in the native combo loop (L2): each body's first Delta-v option is
 # never flown, so `loop_ab.py` must see winners move.

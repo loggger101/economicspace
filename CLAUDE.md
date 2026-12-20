@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.10`, master `1.99.13` (checked by `verify_docs.py` check 2; the master
+calc `1.49.11`, master `1.99.14` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -479,6 +479,12 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
   it a new one needs `rust/es_core/csv_ab.py` on frames that carry it, under
   both pandas 2 and 3 (pandas 3 builds text columns as `str`).
+- **Stage 4's result frame is built by `es_core.records_columns`** (calc 1.49.11):
+  exact-float, bool and int64 columns natively, every other column through
+  pandas' own `convert_object_array`, assembled by `arrays_to_mgr`, so the
+  frame is `pd.DataFrame(results)`'s. Rows whose keys differ fall back to
+  pandas; a change to `_records_frame` or a pandas upgrade re-runs
+  `rust/es_core/records_ab.py` under both pandas versions.
 - **`ECONOMICSPACE_CATALOG_CACHE`** (calc 1.49.10, off unless set) hands Stage 4
   a pickle of the parsed catalog, trusted only while the CSV's and the
   pickle's sha256 match under the same pandas, numpy and Python. Never a
