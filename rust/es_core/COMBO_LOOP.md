@@ -8,6 +8,14 @@
 
 ## Progress (newest first)
 
+### The seed, master v1.99.16 / calc v1.49.12 (2026-12-21)
+
+The loop runs in two passes: collect the slots with their bounds, then search
+the highest bound first and walk the rest in loop order. The rule and why no
+winner or tie can move are in the comment above `search_slot` in calc's
+`evaluate_asteroid`, and the measurements in versions.md. It takes 5.1% to
+5.3% of the candidates on cislunar samples; a perfect seed would take 7.5%.
+
 ### L2, master v1.99.6 / calc v1.49.8 (2026-12-11)
 
 `es_core.LoopGrid` (`src/combo_loop.rs`): the run's grid parsed once, and
@@ -145,8 +153,9 @@ One new native entry point, called once per body:
   while `combos` is the list the run built. A caller passing its own `combos`
   (allowed: "Left as None it is rebuilt per call") gets the Python loop.
 - A widened native loop that evaluated combos in another order would change
-  which of two equal keys wins. The order is the Python's, and the gate's
-  e2e catalogs hold it.
+  which of two equal keys wins. The order is the Python's (the seed is searched
+  early but takes its own place, calc 1.49.12), and the gate's e2e catalogs
+  hold it.
 - `selection_key` reads the config's free-text selection objective on every
   call (`_objective_key`, normalised through `_selects_on_profit`); the native
   loop reads it once per body, which is exact only because the config cannot

@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.11`, master `1.99.15` (checked by `verify_docs.py` check 2; the master
+calc `1.49.12`, master `1.99.16` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -708,7 +708,8 @@ cheap items; the ranking changes. Each of these looks like a win and is closed:
 | a GPU port | the RTX 2080 Ti is 7.6x slower than the CPU at fp64 `exp`; fp32 breaks bit-identity |
 | an exhaustive fleet ladder | declined; the combo bound below prunes instead |
 | memoising `_hold_refining` | bit-identical, and no wall-clock gain: its repeated calls are the cheap early returns |
-| ordering combos by their bound | a few points of combo time, and it would make ties depend on the order |
+| sorting combos by their bound | makes ties depend on the order; the highest bound alone goes first instead (calc 1.49.12) and gets most of what an order could |
+| remembering candidates already evaluated | 47 of 1.8 million repeat one |
 | remembering `programme_options` and the fleet ladder per (trips, dials) in es_core | bit-identical, and no wall-clock gain on a 4,000-row searched sample; a native profile charged them about 5%, which identical-code folding misattributes |
 | refusing a search that finds nothing before its candidates run | its candidates are refused for not converging near a fixed point a few kilograms above zero, not for being infeasible, so no certificate predicts the refusal |
 | pre-sizing es_core's and spacevalue's per-candidate Vecs, and the phase view on the stack (M13) | bit-identical, and no wall-clock gain on a 4,000-row searched sample in ABBA order; AB order credited the second build with the session's warm-up |
@@ -719,7 +720,10 @@ that is a proof, term by term, in its docstring; never approximate a term. An
 output hash cannot certify it (a floor 1.6x too high left a sample's hash
 unchanged), so `verify.py` check 8 asserts it on every solve and every rung and
 must catch a planted floor. A change to a cost line, pass 1's inputs or the
-knapsack re-proves the term it touches; the proof covers WACC off only.
+knapsack re-proves the term it touches; the proof covers WACC off only. The
+highest-bound combo is searched first (the seed, calc 1.49.12): before its
+place a slot is skipped only on `seed_key > bound`, strict, or a tie's winner
+moves.
 
 **So is branch-and-bound over programme rungs** (calc 1.42.0,
 `_rung_gross_ceiling`, `prune_dominated_rungs`): the rung's cost exact, its
