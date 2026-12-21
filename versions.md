@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.99.15](#master-v19915)
 - [master v1.99.14 / calc v1.49.11](#master-v19914--calc-v14911)
 - [master v1.99.13](#master-v19913)
 - [master v1.99.12](#master-v19912)
@@ -170,7 +171,7 @@ one that does not say is not to be used.
 | 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.31.1** | v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
 | 4 | `modules/calc.py` | **1.49.11** | v1.49.11, Stage 4's result frame is built by es_core, the frame pandas builds, and no number moves; see [master v1.99.14 / calc v1.49.11](#master-v19914--calc-v14911). v1.49.10, an opt-in cache of the parsed catalog, and no number moves; see [master v1.99.9 / calc v1.49.10](#master-v1999--calc-v14910). v1.49.9, Stage 4's CSV is written by es_core, byte-identical, and no number moves; see [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499). v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.99.14** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| - | `master.py` | **1.99.15** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -284,6 +285,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.99.15](#master-v19915) | 2026-12-20 | **The worked calculation shows every choice the search made**: the whole chain of repairs, the loads tried under the body budget, both relaxed re-solves, where each concentration rung's ratio comes from, the surface-escape gate, and the catalog build each run read; all 140 archives hold up with every compared column bit-exact, from 133; no stamp moves |
 | [master v1.99.14 / calc v1.49.11](#master-v19914--calc-v14911) | 2026-12-20 | **Stage 4's result frame built by es_core**: `pd.DataFrame(results)` was the parent's largest serial step left (about 42 s of a full raw cell); 8.2-8.6 s to 2.0-2.3 s on 232,442 real rows, the frame identical to pandas' under pandas 2.3.3 and 3.0.5; no number moves |
 | [master v1.99.13](#master-v19913) | 2026-12-20 | **The worked calculation derives what the run read, as it read it, and every published equation and cited constant names its real-world source**: every compared column on the thirteen test rows bit-exact; constants cited at calc's own line, and their values evaluated there; each published relation's works beside its equation and in a References part read from CITATIONS.md; 133 of 140 archives hold up, the 7 others as before; no stamp moves |
 | [master v1.99.12](#master-v19912) | 2026-12-20 | **Every destination re-measured at calc 1.49.10** (run12): the thirty-two cells in 15.2 h against 260.3 h at calc 1.48.0, 8.6-22.0x less cell by cell; `MEASURED_DEST_SECONDS` and `MEASURED_CELL_SECONDS` follow, and README's results are full cells again, every winner the one master v1.89.0's samples named; no stamp moves |
@@ -408,6 +410,95 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.99.15
+
+**The worked calculation shows every choice the search made, and all 140
+archives hold up.** No model code moves and no stamp moves.
+
+- **The 2005 QP87 ratio gap closed.** The mars_surface beneficiated searched
+  winner landed on another concentration ratio because calc, with the body's
+  resource budget on, prices every candidate again at smaller loads (N rungs
+  the full load drops) and keeps a smaller load wherever it scores better
+  (`_LOAD_RESIZE_TRIES`). The derivation now runs that search, and the
+  refinements of the sweep land where the run's did.
+- **A repair is one link of a chain.** A solve that breaks a ceiling is
+  solved again under it, and that solve can break another. The page printed
+  the last link and called what it repaired "the first solve"; it now works
+  out every link in the model's order (overshoot, feed budget, body budget,
+  Pu-238 ceiling, capsule volume, launch liquid, a hold the volume cap
+  re-closes), each with its own symbols. 37 of the 140 archives' winners
+  carry at least one link.
+- **Search choices worked on the page**: the loads tried under the body
+  budget and the missions each rung of N would leave in the ground; both
+  re-solves of an oscillating sizing loop; the coast boil-off of the return
+  propellant; the surface-escape gate every return offer is held to (rig
+  escape speed, spin, the margin); and where every rung of the concentration
+  sweep comes from (coarse grid, a refinement around a named centre, the
+  stretch past purity).
+- **The catalog build a run read is found and read.** Five archives' bodies
+  moved in a later catalog release, in columns the row does not carry
+  (`comp_phases`). Each `asteroid_pipeline/_inputs_backup_<date>*` folder
+  holds the build in force until its date; the derivation takes the one whose
+  span covers the row's `catalog_date`, only if it agrees with every body
+  column the row does carry, and a release's parquet only at its manifest's
+  sha256. The page cites that file, row and column.
+- **A run of the demand curve is no longer called unbounded.** Three
+  earth_surface archives of calc 1.17.7 (before the `market_model` column)
+  carry a price multiplier of exactly 1.0 or one last bit above it, and the
+  test was `< 1.0`: their pages said the market model was switched off. The
+  curve is asked first, and `unbounded` is the answer only where it would
+  have bent the price.
+- **Mining reliability summed as calc sums it**, a running `+=`, and by the
+  wave from calc 1.35.0 (ships flown together share heritage), which the
+  derivation had not followed; no archive on disk flew that branch.
+- **A market the curve does not move is a comparison, worked** (Q / Qm beside
+  the 1e-9 floor), where the table remarked that "the market does not feel
+  it" and left the ceiling an input no step spent.
+- **What Stage 2 works out, worked out.** The refining deduction stood as
+  one unbacked input per phase, some twenty a page. It is
+  `kWh/kg x ($800/W over 15 years at full output) + $300,000 / (100 kg/yr x
+  15 yr)`, so each is a step on one energy cell and four constants, three of
+  them citing the Stage 3 rows they restate; the formula gives every cell of
+  every price release on disk to the last digit of its CSV. An in-space
+  market ceiling is the depot's import budget times its class's share, each
+  cited to its own line. A frozen table without the energy column keeps its
+  cell's citation. What Stage 2 takes off a commodity flown home (the
+  downleg) is the same: a capsule and shield pushed off the depot by one
+  burn, plus a share of a recovery, worked out once a page; the installed
+  spacecost gives every table on disk, the frozen ones included, two of its
+  older rules among them.
+- **Every operand is where its step says it is.** A step names the rows it
+  spends, and nothing had asked whether its numbers were those rows'. Asked,
+  198 of 815 operands on 2018 DT's page were not: most stood in a table no
+  step could name, and some in a row the step left out (a refinery's dig
+  time, the handover in the contingency reserve). The tables steps spend now
+  carry tags (T1, T2, ...), cited as inputs are; the state the last pass was
+  solved at, the merged product's member fractions, and where every fleet on
+  the ladder comes from are worked out where they were only named; and
+  `--check` holds every number in a substitution to a cited row, a cell of a
+  cited table, or the formula itself.
+- **The checks.** `--check` now fails on an input no step spends (only the
+  sweep did), and a citation to an entry of a table is held to the value
+  there, where the entry's name had been enough; `--self-test` plants each.
+  An untraced number is reported where it stands, not at the first number
+  containing its digits. The concentration table is two, since one ran past
+  the paper's edge.
+
+Measured 2026-12-20:
+
+| check | result |
+|---|---|
+| derived quantities, the sheet's checks, the unspent-input check and the narrative document's audit on every archive in `campaign/cells` (140, every destination, calc 1.17.7 to 1.49.10) | 140 of 140 hold up: every compared column bit-exact on every one, no finding in any check, every page inside the paper. 133 held up at master v1.99.13 |
+| forced repairs (the fairing shrunk to 0.4 and 0.1 of its volume on 2014 UV210 at gto and on 2002 AT4 and 2015 LQ21 at geo) | chains no archive holds (volume after a re-closed hold, launch liquid, volume after a feed budget), every step evaluated and traced; the one finding is the planted fairing volume, which its cited cell does not hold |
+| `--self-test` | every plant caught on six archives (cislunar, leo, gto, mars_surface and both earth_surface shapes) |
+| `verify_docs.py` | OK |
+
+What it does not settle: the inputs flagged NEED BACKING on a page are
+settings, judgements and reference rows whose source names no published
+work (23 to 125 a winner, most on the detailed-phase pages). The rows are
+spacevalue's and spacecost's to source, and the page says so rather than
+inventing one.
 
 ## master v1.99.14 / calc v1.49.11
 
