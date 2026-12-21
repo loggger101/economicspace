@@ -332,10 +332,11 @@ impl LoopGrid {
                             continue;
                         }
                     }
-                    let mut bkey: Option<(f64, f64)> = None;
                     for (pm, &rtg) in power_rtg.iter().enumerate() {
+                        // calc 1.49.13: the bound is each power source's own
+                        let mut bkey: Option<(f64, f64)> = None;
                         let hslot = ci * 2 + isru as usize;
-                        if bound_on && bkey.is_none() {
+                        if bound_on {
                             if handles[hslot].is_none() {
                                 handles[hslot] = Some(handle.call1((ci, isru))?);
                             }
@@ -343,7 +344,7 @@ impl LoopGrid {
                             let native = match (h.downcast_exact::<M3fHandle>(), dv[di]) {
                                 (Ok(hh), Some(d)) => hh.get().bound_native(&Cand {
                                     dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
-                                    isru, power_rtg: false, target_ratio: 1.0, beneficiate: None,
+                                    isru, power_rtg: rtg, target_ratio: 1.0, beneficiate: None,
                                     dv_capture_m_s: d.4, relax: false,
                                 }),
                                 _ => None,
@@ -353,7 +354,7 @@ impl LoopGrid {
                                     counts[1] += 1;
                                     k
                                 }
-                                None => bound.call1((ci, di, isru))?.extract::<(f64, f64)>()?,
+                                None => bound.call1((ci, di, isru, pm))?.extract::<(f64, f64)>()?,
                             });
                         }
                         slots.push(Slot { ci, di, isru, pm, rtg, b: bkey });

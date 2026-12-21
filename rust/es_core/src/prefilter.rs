@@ -108,8 +108,27 @@ pub(crate) fn ep_stage_floor(
     c: &P1, pass1: &Outcome, sc: Sc, ops: &[f64; 12], solar_w_per_kg: f64,
     tps_frac: f64, floor_basis: bool,
 ) -> Option<(f64, f64)> {
-    let (_dv_penalty, thr_eff_row, thr_kgpn_row, _tank, isp, _boil) = sc;
     let (_viable, m_out, m_ret, k_ret, r_ret) = cascade(pass1);
+    let (b_out, b_ret) = if floor_basis {
+        (m_out, k_ret * (1.0 + tps_frac) * c.return_vehicle_dry_kg * (r_ret - 1.0))
+    } else {
+        (m_out, m_ret)
+    };
+    #[allow(unused_mut)]
+    let (mut ep_kg, ep_power_w) = ep_stage_kg(c, sc, ops, solar_w_per_kg, b_out + b_ret)?;
+    #[cfg(feature = "planted_prefilter_defect")]
+    {
+        ep_kg *= 0.5;
+    }
+    Some((ep_kg, ep_power_w))
+}
+
+/// `_ep_device_consts(True, ...)` and `_ep_stage_kg` on `m` kg of fuel:
+/// `(ep_kg, ep_power_w)`, None where Python would raise.
+pub(crate) fn ep_stage_kg(
+    c: &P1, sc: Sc, ops: &[f64; 12], solar_w_per_kg: f64, m: f64,
+) -> Option<(f64, f64)> {
+    let (_dv_penalty, thr_eff_row, thr_kgpn_row, _tank, isp, _boil) = sc;
     // `_ep_device_consts(True, ...)`
     let (ep_eff, ep_kg_per_kw, ppu_only) = (ops[3], ops[4], ops[6]);
     let eff_used = thr_eff_row.unwrap_or(ep_eff);
@@ -117,13 +136,7 @@ pub(crate) fn ep_stage_floor(
         Some(v) => (v, ppu_only),
         None => (0.0, ep_kg_per_kw),
     };
-    let (b_out, b_ret) = if floor_basis {
-        (m_out, k_ret * (1.0 + tps_frac) * c.return_vehicle_dry_kg * (r_ret - 1.0))
-    } else {
-        (m_out, m_ret)
-    };
     // `_ep_stage_kg`
-    let m = b_out + b_ret;
     let t_yr = c.ep_target_thrust_yr;
     let ep_power_w = if t_yr <= 0.0 || m <= 0.0 {
         0.0
@@ -141,13 +154,7 @@ pub(crate) fn ep_stage_floor(
     let array_kg = if solar_w_per_kg > 0.0 { py_div(ep_power_w, solar_w_per_kg)? } else { 0.0 };
     let ppu_kg = ep_power_w / 1000.0 * ppu_kg_per_kw;
     let thruster_kg = ep_thrust_n * thruster_kg_per_n;
-    #[allow(unused_mut)]
-    let mut ep_kg = array_kg + ppu_kg + thruster_kg;
-    #[cfg(feature = "planted_prefilter_defect")]
-    {
-        ep_kg *= 0.5;
-    }
-    Some((ep_kg, ep_power_w))
+    Some((array_kg + ppu_kg + thruster_kg, ep_power_w))
 }
 
 impl Prefilter {

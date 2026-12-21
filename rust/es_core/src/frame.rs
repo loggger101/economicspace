@@ -1330,7 +1330,7 @@ impl Parsed {
         let cost_lb = cont * lines * (1.0 - 1e-9);
         #[cfg(feature = "planted_bound_defect")]
         let cost_lb = cost_lb * 1.6;
-        Some(if p.on_profit {
+        let key = if p.on_profit {
             (0.0, gross_ub - cost_lb)
         } else if gross_ub - cost_lb > 0.0 {
             (1.0, gross_ub - cost_lb)
@@ -1338,6 +1338,321 @@ impl Parsed {
             (0.0, -(cost_lb / gross_ub))
         } else {
             (-1.0, -cost_lb)
-        })
+        };
+        if payload_ub > 0.0 && gross_ub > 0.0 {
+            if let Some(flown) = p.payload_bound(x, &pass1, sc, tps_frac, payload_ub, duration_floor)? {
+                if flown.0 < key.0 || (flown.0 == key.0 && flown.1 < key.1) {
+                    return Some(flown);
+                }
+            }
+        }
+        Some(key)
+    }
+
+    /// `_payload_bound(...)[0]` (calc 1.49.13), line for line: the bound with
+    /// its cost priced at the payload flown; calc's docstring is the proof.
+    /// The outer None is a hand-back, the inner one no conclusion.
+    fn payload_bound(&self, x: &evaluator::Cand, pass1: &crate::Outcome, sc: crate::prefilter::Sc,
+                     tps_frac: f64, payload_ub: f64, duration_floor: f64) -> Option<Option<(f64, f64)>> {
+        const REL: f64 = 1e-9;
+        let slack = 1.0 + REL;
+        let p = self;
+        let cin = p.cin.as_ref()?;
+        let o = &cin.ops;
+        let (c, bd, r, p1) = (&p.c, &p.bd, &p.r, &p.p1);
+        let recovery = p.search.as_ref()?.recovery;
+        let (r_out, k_out) = match *pass1 {
+            crate::Outcome::Full { r_out, k_out, .. } | crate::Outcome::Isru { r_out, k_out, .. } => (r_out, k_out),
+            crate::Outcome::Infeasible { .. } => return None,
+        };
+        let (_v, m_out1, _mr, k_ret, r_ret) = crate::prefilter::cascade(pass1);
+        let tank_frac = if r.model_tank_mass { c.tank_frac } else { 0.0 };
+        let d0 = p.rvd;
+        let mhk = p.mhk;
+        let f = crate::py_max(0.0, bd.structure_frac);
+        let grow = 1.0 + f;
+        let ks = k_ret * (1.0 + tps_frac);
+        let beta = ks * (r_ret - 1.0);
+        let esc = k_out * (r_out - 1.0);
+        let w = ks * r_ret;
+        let home = ks * (if x.isru { 1.0 } else { r_ret });
+        let per_payload = home * grow - 1.0;
+        let base_home = home * d0;
+        let budget = c.leo_cap * (1.0 + p.rtol) * slack / (k_out * r_out) - mhk - base_home;
+
+        // the electric stage per kg of fuel
+        let (mut e_kg, mut e_w, mut a, mut carried, mut root_a) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let mut units = 0;
+        let staged = r.model_low_thrust_time && c.dv_penalty > 1.0 && !p.flown;
+        if staged {
+            let (k, wt) = crate::prefilter::ep_stage_kg(p1, sc, &bd.ops, bd.solar_w_per_kg, 1.0)?;
+            e_kg = k / slack;
+            e_w = wt / slack;
+            if !x.isru {
+                a = m_out1 / slack;
+                root_a = a.sqrt();
+                if r.separate_ep_units {
+                    units = 2;
+                    if !(r.model_propellant_boiloff && c.boiloff_pct > 0.0)
+                        && a * slack * slack * (w - 1.0) * (w - 1.0) < 4.0 * w * beta * d0
+                    {
+                        units = 1;
+                    }
+                } else if p.carry_ep_home {
+                    units = 1;
+                }
+                if units == 1 {
+                    carried = crate::py_max(0.0, 0.99 * (e_kg * (a + beta * d0)) - 0.01);
+                }
+            }
+        }
+        let stage = |m: f64| -> (f64, f64) {
+            let fuel = a + beta * (grow * m + d0 + carried);
+            if units == 0 {
+                return (e_kg * fuel, e_w * fuel);
+            }
+            let mut one = w * (e_kg * fuel);
+            if units == 2 {
+                let two = root_a + (w * (fuel - a)).sqrt();
+                let two = e_kg * (two * two) / slack;
+                if two < one {
+                    one = two;
+                }
+            }
+            (one, e_w * fuel)
+        };
+
+        // the plant
+        let rate = p.mine_rate * 365.25;
+        let stay_floor = r.station_keeping_floor_yr;
+        let feed_floor = if rate > 0.0 { rate * stay_floor } else { f64::INFINITY };
+        let feed_ub = crate::py_max(payload_ub, crate::py_min(bd.throughput_cap_kg, bd.mineable_kg));
+        let (mut ep_rated, mut plant_rated) = (1.0f64, 1.0f64);
+        if p.rated_on && bd.solar_w_per_kg > 0.0 {
+            ep_rated = bd.ops[2] / bd.solar_w_per_kg;
+            plant_rated = ep_rated * p.oversize;
+        }
+        let (plant_kg_w, mut plant_usd_w) = if x.power_rtg {
+            (bd.ops[5], o.rtg_per_w)
+        } else {
+            (bd.plant_w_per_kg_solar, o.power_per_w * plant_rated)
+        };
+        let (mut dig_w, mut ben_w) = (0.0f64, 0.0f64);
+        if stay_floor > 0.0 {
+            dig_w = crate::py_max(0.0, bd.ops[0]) / (stay_floor * 365.25 * 24.0);
+            if rate > 0.0 {
+                ben_w = crate::py_max(0.0, bd.ops[1]) * rate
+                    / (crate::py_max(feed_ub, feed_floor) * 365.25 * 24.0) / slack;
+            }
+        }
+        if !(plant_usd_w >= 0.0) {
+            plant_usd_w = 0.0;
+        }
+        let dig_raw = if x.isru || p.raw_ex { dig_w } else { 0.0 };
+        let plant = |m: f64, feed: f64, conc: bool| -> f64 {
+            let dug = if feed < feed_floor { feed } else { feed_floor };
+            if conc { dig_w * dug + ben_w * m } else { dig_raw * dug }
+        };
+        let largest = |feed: f64, conc: bool| -> f64 {
+            let stack = |m: f64| -> f64 {
+                let mut kg = per_payload * m + stage(m).0;
+                if plant_kg_w > 0.0 {
+                    kg += plant(m, feed, conc) / plant_kg_w;
+                }
+                kg
+            };
+            if stack(payload_ub) <= budget {
+                return payload_ub;
+            }
+            if stack(0.0) > budget {
+                return 0.0;
+            }
+            let (mut lo, mut hi) = (0.0f64, payload_ub);
+            for _ in 0..20 {
+                let mid = 0.5 * (lo + hi);
+                if stack(mid) > budget {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            hi
+        };
+
+        // the cost floor
+        let capsule_per_kg = if cin.needs_lander {
+            o.lander_per_kg
+        } else if cin.returns_to_earth {
+            o.capsule_earth_per_kg
+        } else {
+            o.berthing_per_kg
+        };
+        let (recovery_usd, licensing) = if cin.returns_to_earth {
+            (o.recovery_earth, o.licensing_earth)
+        } else {
+            (o.recovery_depot, o.licensing_depot)
+        };
+        let price_leo = cin.usd_per_kg_to_leo;
+        let prop_per_kg = cin.cost_per_kg_prop;
+        let ret_per_kg = if x.isru { cin.isru_processing_usd_per_kg } else { prop_per_kg };
+        let cont = 1.0 + cin.contingency_fraction;
+        let n_cfg = cin.nre_amortization_missions.max(1);
+        let cap = if p.svc_life && p.trip_lim && o.max_trips_raw > 0.0 { py_int(o.max_trips_raw)?.max(1) } else { 0 };
+        let single = p.market_mode == "single_mission";
+        let searched = p.dials.optimise_programme_scale;
+        let n_max = if single {
+            1
+        } else if !searched || !p.svc_life {
+            n_cfg
+        } else if cap != 0 {
+            n_cfg.max(p.dials.max_fleet_ships) * cap
+        } else {
+            0
+        };
+        let mut rig_flown = 1.0f64;
+        if cin.model_repeat_manifest && !single {
+            rig_flown = if !searched {
+                (if cap != 0 { (n_cfg as f64 / cap as f64).ceil() } else { 1.0 }) / n_cfg as f64
+            } else if cap != 0 {
+                1.0 / cap as f64
+            } else {
+                0.0
+            };
+        }
+        let rig_kg = mhk * rig_flown;
+        let mut rig_usd = 0.0;
+        if n_max == 1 {
+            rig_usd = mhk * o.hw_per_kg;
+        } else if cap != 0 {
+            rig_usd = mhk * o.hw_per_kg * (1.0 - o.salvage) / cap as f64;
+        }
+        let mut nre_usd = 0.0;
+        if n_max != 0 && o.nre_total >= 0.0 && o.autonomy_nre_total >= 0.0 {
+            let overlap = crate::py_min(crate::py_max(cin.nre_recurring_overlap_fraction, 0.0), 1.0);
+            nre_usd = (o.nre_total * (1.0 - overlap) + o.autonomy_nre_total) / n_max as f64;
+        }
+        let fixed = rig_usd + nre_usd + recovery_usd + licensing
+            + (if cin.charge_insurance && o.liability_cost > 0.0 { o.liability_cost } else { 0.0 });
+        let mut duration_floor = duration_floor;
+        if staged {
+            duration_floor = crate::py_max(duration_floor, p1.ep_target_thrust_yr + stay_floor + bd.window_wait_yr);
+            if duration_floor > p.max_dur * slack {
+                return Some(Some(NO_RESULT));
+            }
+        }
+        let launch_per_kg = price_leo * (1.0 + esc * (1.0 + tank_frac)) + esc * prop_per_kg;
+        let built_once = !cin.model_learning_curve;
+        let cost = |m: f64, feed: f64, conc: bool| -> f64 {
+            let (stage_kg, stage_w) = stage(m);
+            let plant_w = plant(m, feed, conc);
+            let mut at_body = rig_kg + stage_kg + base_home + per_payload * m;
+            if plant_kg_w > 0.0 {
+                at_body += plant_w / plant_kg_w;
+            }
+            let ret_prop = beta * (grow * m + d0);
+            let mut lines = at_body * launch_per_kg + ret_prop * ret_per_kg + fixed
+                + o.ops_per_year * duration_floor;
+            if feed > feed_floor {
+                lines += o.ops_per_year * ((feed - feed_floor) / rate);
+            }
+            if built_once {
+                lines += (d0 + f * m) * capsule_per_kg;
+                lines += tps_frac * (grow * m + d0) * o.tps_per_kg;
+                lines += tank_frac * (at_body * esc + ret_prop) * o.tank_per_kg;
+                lines += stage_w * (o.power_per_w * ep_rated + o.ep_drive_per_kw / 1000.0);
+                lines += plant_w * plant_usd_w;
+            }
+            let total = cont * lines * (1.0 - REL);
+            #[cfg(feature = "planted_bound_defect")]
+            let total = total * 1.6;
+            total
+        };
+
+        // the corners
+        let bulk = p.bulk_value;
+        let table = &p.phases5;
+        if bulk < 0.0 || !table.iter().all(|ph| ph.2 >= 0.0) {
+            return Some(None);
+        }
+        let mut per_kg = bulk;
+        let fracs: Vec<f64> = table.iter().map(|ph| ph.1).collect();
+        let frac_sum = evaluator::py_sum(&fracs);
+        if frac_sum > 0.0 {
+            let fp: Vec<f64> = table.iter().map(|ph| ph.1 * ph.2).collect();
+            per_kg = crate::py_max(per_kg, evaluator::py_sum(&fp) / frac_sum);
+        }
+        let (mut gain, mut ratio) = (f64::NEG_INFINITY, f64::INFINITY);
+        let mut corner = |m: f64, feed: f64, gross: f64, conc: bool| {
+            if m > 0.0 && gross > 0.0 {
+                let total = cost(m, feed, conc);
+                let gross = gross * slack;
+                gain = crate::py_max(gain, gross - total);
+                ratio = crate::py_min(ratio, total / gross);
+            }
+        };
+        let payload_max = largest(0.0, false);
+        let raw = crate::py_min(payload_max, bd.throughput_cap_kg);
+        corner(raw, raw, raw * per_kg, false);
+        if feed_floor < raw {
+            corner(feed_floor, feed_floor, feed_floor * per_kg, false);
+        }
+        if r.use_beneficiation && !table.is_empty() {
+            let mut order: Vec<usize> = (0..table.len()).collect();
+            order.sort_by(|&i, &j| (-table[i].2).partial_cmp(&-table[j].2).unwrap_or(std::cmp::Ordering::Equal));
+            let mut fill: Vec<(f64, f64, f64)> = Vec::with_capacity(order.len());
+            let (mut share, mut value) = (0.0f64, 0.0f64);
+            for &i in &order {
+                let (q, pr) = (table[i].1, table[i].2);
+                share += q * recovery;
+                value += q * recovery * pr;
+                fill.push((share, value, pr));
+            }
+            let mut feeds: Vec<f64> = Vec::with_capacity(fill.len() + 2);
+            for (lo, hi) in [(0.0, crate::py_min(feed_floor, feed_ub)), (feed_floor, feed_ub)] {
+                if hi <= lo {
+                    continue;
+                }
+                let m_max = largest(lo, true);
+                if m_max <= 0.0 {
+                    continue;
+                }
+                feeds.clear();
+                feeds.push(hi);
+                if lo > 0.0 {
+                    feeds.push(lo);
+                }
+                for &(share, _, _) in &fill {
+                    if share > 0.0 && lo < m_max / share && m_max / share < hi {
+                        feeds.push(m_max / share);
+                    }
+                }
+                for &feed in &feeds {
+                    let (mut below, mut below_v) = (0.0f64, 0.0f64);
+                    for &(share, value, pr) in &fill {
+                        if share * feed <= m_max {
+                            corner(share * feed, feed, value * feed, true);
+                            below = share;
+                            below_v = value;
+                            continue;
+                        }
+                        corner(m_max, feed, below_v * feed + (m_max - below * feed) * pr, true);
+                        break;
+                    }
+                }
+            }
+        }
+        if payload_max <= 0.0 {
+            return Some(Some(NO_RESULT));
+        }
+        if ratio == f64::INFINITY {
+            return Some(None);
+        }
+        Some(Some(if p.on_profit {
+            (0.0, crate::py_max(gain, -cost(0.0, 0.0, false)))
+        } else if gain > 0.0 {
+            (1.0, gain)
+        } else {
+            (0.0, -ratio)
+        }))
     }
 }
