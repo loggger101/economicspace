@@ -1417,7 +1417,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.10"
+    pipeline_version: str = "1.49.11"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -11407,6 +11407,82 @@ def _evaluate_in_parallel(
     return results
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# calc 1.49.11: Stage 4's result frame built by es_core, the frame pandas builds
+# ─────────────────────────────────────────────────────────────────────────────
+# At calc 1.49.10 `pd.DataFrame(results)` was the largest serial step left in
+# the parent after the pool: about 42 s of a full mars_orbit raw cell (10.5 s
+# on 232,442 rows), most of it pandas copying every value into an object
+# array and converting each column back.  `es_core.records_columns` builds
+# the columns whose every value is an exact float, bool or 64-bit int as the
+# arrays that conversion gives; every other column goes through pandas' own
+# `convert_object_array`, and the frame is assembled by `arrays_to_mgr`, as
+# the records path assembles it.  Anything else (rows whose keys differ, a
+# pandas without those two names) builds the frame with pandas.
+#
+# 🚨  THE FRAME MUST BE PANDAS' OWN, dtype for dtype and bit for bit; the
+# proof is rust/es_core/records_ab.py on whole cells under pandas 2 and 3
+# (and the gate's `records_*` steps), not this comment.  `_NATIVE_FRAME_BUILD
+# = False` or `ECONOMICSPACE_RUST=0` builds it with pandas.
+_NATIVE_FRAME_BUILD = True
+
+try:
+    from pandas.core.internals.construction import (
+        convert_object_array as _pd_convert_object_array)
+    from pandas.core.internals.construction import arrays_to_mgr as _pd_arrays_to_mgr
+    from pandas.core.indexes.api import default_index as _pd_default_index
+except ImportError:                                   # pragma: no cover
+    _pd_convert_object_array = _pd_arrays_to_mgr = _pd_default_index = None
+
+_RECORD_DTYPES = {0: np.dtype("<f8"), 1: np.dtype(np.bool_), 2: np.dtype("<i8")}
+
+
+def _records_mgr_kwargs() -> dict:
+    """What `DataFrame.__init__` passes `arrays_to_mgr` beyond the arrays:
+    pandas 2 also the manager type it reads from `mode.data_manager`."""
+    import inspect
+    if _pd_arrays_to_mgr is None:
+        return {}
+    if "typ" not in inspect.signature(_pd_arrays_to_mgr).parameters:
+        return {}
+    from pandas._config import get_option
+    try:
+        from pandas._config.config import _get_option
+        return {"typ": _get_option("mode.data_manager", silent=True)}
+    except (ImportError, KeyError, TypeError):
+        return {"typ": get_option("mode.data_manager")}
+
+
+def _records_frame(results: list) -> pd.DataFrame:
+    """`pd.DataFrame(results)`, its columns built by es_core when it can."""
+    got = None
+    if (_ES_CORE is not None and _NATIVE_FRAME_BUILD
+            and hasattr(_ES_CORE, "records_columns")
+            and _pd_arrays_to_mgr is not None):
+        got = _ES_CORE.records_columns(results)
+    if got is None:
+        return pd.DataFrame(results)
+    keys, kinds, cols = got
+    arrays = [None] * len(keys)
+    obj = [j for j, k in enumerate(kinds) if k == 3]
+    for j, (k, c) in enumerate(zip(kinds, cols)):
+        if k != 3:
+            arrays[j] = np.frombuffer(c, dtype=_RECORD_DTYPES[k])
+    if obj:
+        # `np.array(values, dtype=object)` on scalars is a 1-D object array
+        # of the values themselves, what `lib.dicts_to_array` gives a column
+        objs = [np.array(cols[j], dtype=object) for j in obj]
+        if any(a.shape != (len(results),) for a in objs):
+            return pd.DataFrame(results)     # a sequence-valued cell
+        conv = _pd_convert_object_array(objs, dtype=None)
+        for j, a in zip(obj, conv):
+            arrays[j] = a
+    columns = pd.Index(keys)
+    mgr = _pd_arrays_to_mgr(arrays, columns, _pd_default_index(len(results)),
+                            dtype=None, **_records_mgr_kwargs())
+    return pd.DataFrame._from_mgr(mgr, axes=mgr.axes)
+
+
 def result_manifest_path(csv_path: str) -> str:
     """`<csv stem>.manifest.json`, beside the Stage 4 CSV."""
     return os.path.splitext(csv_path)[0] + ".manifest.json"
@@ -11693,7 +11769,7 @@ def build_profitability_catalog(config: CalcConfig = CONFIG) -> pd.DataFrame:
         print("\nFAIL  No viable evaluations - every asteroid failed.")
         return pd.DataFrame()
 
-    df = pd.DataFrame(results)
+    df = _records_frame(results)
 
     # ── Step 4, Rank + tag ──────────────────────────────────────────────────
     df["catalog_date"]     = t0.strftime("%Y-%m-%d")

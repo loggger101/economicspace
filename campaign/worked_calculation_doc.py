@@ -3460,14 +3460,14 @@ def s_reliability(out):
              % (prec(out["M"]["duration"], 12), prec(rel["mtbf"], 6),
                 prec(rel["p_cruise"], 15))),
             ("p_mine(n)", "= 1 - max(q_1 n^-alpha, 1 - q_max)",
-             "the nth unit built"),
+             "n the mission's place in the heritage flown before it"
+             + (": the %d ships of a wave fly together and share their "
+                "first one's" % rel["wave"] if rel["wave"] > 1 else "")),
             ("", " &nbsp; ".join(
-                "n=%d: %s" % (i, prec(v, 8)) for i, v in
-                [(1, rel["terms"][0]),
-                 (max(1, len(rel["terms"]) // 2),
-                  rel["terms"][max(0, len(rel["terms"]) // 2 - 1)]),
-                 (len(rel["terms"]), rel["terms"][-1])])),
-            ("p_mining", "= (1/N) sum over n = 1..%d = %s"
+                "n=%d: %s" % (rel["heritage"][i], prec(rel["terms"][i], 8))
+                for i in (0, max(0, len(rel["terms"]) // 2 - 1),
+                          len(rel["terms"]) - 1))),
+            ("p_mining", "= (1/N) sum over %d missions = %s"
              % (len(rel["terms"]), prec(rel["p_mining"], 15))),
             ("P", "= %s * %s * %s = %s"
              % (prec(rel["p_launch"], 6), prec(rel["p_cruise"], 12),

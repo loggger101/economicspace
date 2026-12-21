@@ -694,16 +694,20 @@ def terms_in_force(row, cfg):
     # `saturation_multiplier`, which is identically 1.0 in three of the four.
     #
     # ⚠️  A ROW OLDER THAN THE COLUMN (calc 1.21.0) HAD ONE MARKET TERM, THE
-    # DEMAND CURVE, behind `model_market_saturation`.  The curve bends every
-    # finite market below 1.0, so `saturation_multiplier` settles it: below 1
-    # is `elasticity`, exactly 1 is the term switched off, which bounds
-    # nothing and is `unbounded`.  Defaulting these to `capacity_cap` derived
-    # the 2026-08 campaign's revenue 29-43% high.
+    # DEMAND CURVE, behind `model_market_saturation`, on by default.  Any
+    # `saturation_multiplier` but exactly 1.0 says the curve was asked: it is
+    # below 1 where a market bent, and a last bit ABOVE it where none did and
+    # the sale was summed phase by phase (2016 PN38 at earth_surface, 1 + 2^-52,
+    # which a `< 1.0` test read as the term switched off).  Exactly 1.0 is
+    # either the curve over markets too deep to notice or the term off, and
+    # `build` asks the curve which.  Defaulting these to `capacity_cap`
+    # derived the 2026-08 campaign's revenue 29-43% high.
+    market_open = False
     if "market_model" in row and not pd.isna(row["market_model"]):
         market = str(row["market_model"])
     elif col("saturation_multiplier") is not None:
-        market = ("elasticity" if col("saturation_multiplier") < 1.0
-                  else "unbounded")
+        market = "elasticity"
+        market_open = col("saturation_multiplier") == 1.0
     else:
         market = "capacity_cap"
     # Insurance is two lines and either of them being non-zero is proof the
@@ -761,6 +765,11 @@ def terms_in_force(row, cfg):
         "f_fixed": int(col("fleet_ships") or 1),
         "w_fixed": int(col("missions_per_ship") or 1),
         "market": market,
+        # True where the multiplier is exactly 1.0 on a row older than the
+        # market column; `build` settles it.
+        "market_open": market_open,
+        "market_named": ("market_model" in row
+                         and not pd.isna(row["market_model"])),
         "insurance": liability > 0.0 or launch_ins > 0.0,
         "inferred_from_row": wacc_mult is not None,
         "stamp": (str(row["pipeline_version"])
@@ -827,7 +836,10 @@ def dials_in_force(C):
                              "<i>pipeline_version</i> stamp, the calc that "
                              "wrote it; not this file's"),
         "market_model": (terms["market"], "the row's <i>market_model</i> "
-                         "column"),
+                         "column" if terms["market_named"] else
+                         "<i>saturation_multiplier</i> on the row, which "
+                         "this release's demand curve wrote; the "
+                         "<i>market_model</i> column came with calc 1.21.0"),
         "charge_insurance": (terms["insurance"], "<i>liability_cost_usd</i> "
                              "and <i>launch_insurance_cost_usd</i> on the "
                              "row: either one non-zero means it was charged"),
@@ -4848,7 +4860,7 @@ def saturation_multiplier(delivered_kg_per_yr, annual_market_kg, elasticity):
     return (1.0 + ratio) ** (-1.0 / elasticity)
 
 
-def reliability(C, M, n_missions):
+def reliability(C, M, n_missions, fleet=1):
     """Launch, cruise and mining, multiplied; costs are charged in full anyway.
 
     Only the mining term grows with the programme.  Launch vehicles are already
@@ -4869,11 +4881,22 @@ def reliability(C, M, n_missions):
     alpha = val("Mining reliability growth exponent")
     q_max = val("Mining system mature success probability")
     p_cruise = math.exp(-M["duration"] / mtbf) if mtbf > 0 else 1.0
-    terms = [1.0 - max(q1 * k ** -alpha, 1.0 - q_max)
-             for k in range(1, n_missions + 1)]
-    p_mining = sum(terms) / n_missions
+    # calc 1.35.0: heritage is what has FLOWN, and the F ships of one wave fly
+    # together, so every one of them reads the first of its wave.
+    wave = max(1, int(fleet or 1)) if C["heritage_waves"] else 1
+    heritage = [i // wave * wave + 1 for i in range(n_missions)]
+    # A running `+=`, as calc keeps it: `sum()` over floats is compensated
+    # since CPython 3.12, and it put every old searched row's `p_mining` up to
+    # 27 last bits off its column.
+    terms, total = [], 0.0
+    for k in heritage:
+        q = q1 * (k ** -alpha) if alpha > 0 else q1
+        terms.append(1.0 - max(q, 1.0 - q_max))
+        total += terms[-1]
+    p_mining = total / n_missions
     return {"p_launch": p_launch, "p_cruise": p_cruise, "mtbf": mtbf,
-            "p_mining": p_mining, "terms": terms, "off": False,
+            "p_mining": p_mining, "terms": terms, "heritage": heritage,
+            "wave": wave, "off": False,
             "p_succ": max(0.0, min(1.0, p_launch * p_cruise * p_mining))}
 
 
@@ -5072,7 +5095,7 @@ def cost(C, M, n_missions, per_ship, fleet=None):
 def price_programme(C, M, n_missions, fleet, per_ship):
     """Revenue, reliability, cost and the objective at one rung of the ladder."""
     rev = revenue(C, M, n_missions, fleet, per_ship)
-    rel = reliability(C, M, n_missions)
+    rel = reliability(C, M, n_missions, fleet)
     cst = cost(C, M, n_missions, per_ship, fleet)
     expected = rev["capped"]["value"] * rel["p_succ"]
     return {"n": n_missions, "f": fleet, "w": per_ship, "rev": rev, "rel": rel,
@@ -5696,6 +5719,9 @@ def build(archived, label, body=None, run_beneficiated=None):
     # dates from calc 1.39.0 and is off by default) and the flat shield,
     # whatever this process's config says.  The compared columns
     # `ep_return_unit_kg` and `tps_frac` hold the config to a newer row.
+    # calc 1.35.0: mining reliability grows per wave flown, not per mission
+    # ordered.  No column, so the row's calc stamp says which its run read.
+    C["heritage_waves"] = run_calc_at_least(archived, (1, 35, 0))
     C["ep_units"] = (archived is not None and "ep_return_unit_kg" in archived
                      and bool(getattr(C["cfg"], "separate_ep_units", False)))
     C["carry_ep_home"] = (run_calc_at_least(archived, (1, 39, 0))
@@ -5792,6 +5818,13 @@ def build(archived, label, body=None, run_beneficiated=None):
     C["tps"] = tps_for_entry(C, DV)
     C["tps_frac"] = C["tps"]["frac"]
     sweep = concentration_sweep(C, B, DV)
+    if (C["terms"]["market_open"] and
+            abs(sweep["winner"][2]["ladder"]["best"]["rev"]["sat"] - 1.0)
+            > 1e-9):
+        # A row older than the market column whose multiplier is exactly 1.0,
+        # and a curve that would have bent it: the run had the term off.
+        C["terms"]["market"] = "unbounded"
+        sweep = concentration_sweep(C, B, DV)
     _kind, ratio, won = sweep["winner"]
     M, ladder = won["M"], won["ladder"]
     P = ladder["best"]
@@ -6559,7 +6592,9 @@ def sweep_signature(row):
     # at all.  With this axis a `--source` cell that charges one is picked.
     sig["terms"] = term_state(row)
     sig["market"] = market_state(
-        str(row.get("market_model") or "capacity_cap"),
+        str(row.get("market_model")
+            or ("elasticity" if "saturation_multiplier" in row
+                else "capacity_cap")),
         float(row.get("market_clearing_fraction") or 1.0),
         float(row.get("surplus_payload_kg") or 0.0),
         float(row.get("unsold_payload_kg") or 0.0))
@@ -6639,6 +6674,7 @@ def _sig_from_cells(cells, idx):
                 "w" if num("wacc_multiplier_upfront", 1.0) != 1.0 else "-")),
             ("market", market_state(
                 cells[idx["market_model"]] if "market_model" in idx
+                else "elasticity" if "saturation_multiplier" in idx
                 else "capacity_cap",
                 num("market_clearing_fraction", 1.0),
                 num("surplus_payload_kg", 0.0),
@@ -6684,6 +6720,7 @@ def scan_shapes(path, chunk_rows=250_000):
             sys.exit("%s has no %r column; it is not a Stage 4 catalog"
                      % (os.path.basename(path), column))
     optional = optional + ("power_system_kg", "market_model",
+                           "saturation_multiplier",
                            "market_clearing_fraction", "surplus_payload_kg",
                            "unsold_payload_kg", "launch_insurance_cost_usd",
                            "p_success", "learning_curve_factor",
@@ -6732,8 +6769,9 @@ def scan_shapes(path, chunk_rows=250_000):
         axes["capture"] = (axes["dest"] + "/"
                            + axes["aero"].map({True: "aero", False: "prop"}))
         mode = (chunk["market_model"].astype(str) if "market_model"
-                in chunk.columns else pd.Series("capacity_cap",
-                                                index=chunk.index))
+                in chunk.columns else pd.Series(
+                    "elasticity" if "saturation_multiplier" in chunk.columns
+                    else "capacity_cap", index=chunk.index))
         clearing = number(chunk, "market_clearing_fraction", 1.0)
         surplus = number(chunk, "surplus_payload_kg", 0.0)
         unsold = number(chunk, "unsold_payload_kg", 0.0)

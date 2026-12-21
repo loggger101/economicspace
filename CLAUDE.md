@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.10`, master `1.99.14` (checked by `verify_docs.py` check 2; the master
+calc `1.49.11`, master `1.99.15` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -386,7 +386,7 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   fast path reports it. Each was a last bit, and each a step the page showed.
   A choice the search makes (the apsis, under `offer_both_apsides`) is read
   off the row; a rule reproduces it only when the search did not price both.
-- **A repair is one link of a chain** (master v1.99.14): each solve that
+- **A repair is one link of a chain** (master v1.99.15): each solve that
   breaks a ceiling is solved again under it, and that solve can break
   another, so the page works out every link (`repair_chain`) in the model's
   order, and shows what a search choice beat (the loads tried under the body
@@ -488,6 +488,12 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
   it a new one needs `rust/es_core/csv_ab.py` on frames that carry it, under
   both pandas 2 and 3 (pandas 3 builds text columns as `str`).
+- **Stage 4's result frame is built by `es_core.records_columns`** (calc 1.49.11):
+  exact-float, bool and int64 columns natively, every other column through
+  pandas' own `convert_object_array`, assembled by `arrays_to_mgr`, so the
+  frame is `pd.DataFrame(results)`'s. Rows whose keys differ fall back to
+  pandas; a change to `_records_frame` or a pandas upgrade re-runs
+  `rust/es_core/records_ab.py` under both pandas versions.
 - **`ECONOMICSPACE_CATALOG_CACHE`** (calc 1.49.10, off unless set) hands Stage 4
   a pickle of the parsed catalog, trusted only while the CSV's and the
   pickle's sha256 match under the same pandas, numpy and Python. Never a
@@ -700,6 +706,7 @@ cheap items; the ranking changes. Each of these looks like a win and is closed:
 | ordering combos by their bound | a few points of combo time, and it would make ties depend on the order |
 | remembering `programme_options` and the fleet ladder per (trips, dials) in es_core | bit-identical, and no wall-clock gain on a 4,000-row searched sample; a native profile charged them about 5%, which identical-code folding misattributes |
 | refusing a search that finds nothing before its candidates run | its candidates are refused for not converging near a fixed point a few kilograms above zero, not for being infeasible, so no certificate predicts the refusal |
+| pre-sizing es_core's and spacevalue's per-candidate Vecs, and the phase view on the stack (M13) | bit-identical, and no wall-clock gain on a 4,000-row searched sample in ABBA order; AB order credited the second build with the session's warm-up |
 
 **Branch-and-bound over combos is in** (calc 1.41.0, `_combo_key_bound`,
 `prune_dominated_combos`). It is exact only while the bound is admissible, and

@@ -5913,8 +5913,8 @@ def part_market(S, out):
         }[C.get("residual_market", "pooled")]
         S.prose("%s; the rate is the fleet's, because F ships put F "
                 "payloads on the market over one mission's duration.  P / P0 "
-                "= (1 + Q / Qm) ^ (-1 / eps), and exactly 1 where the market "
-                "shrugs." % residual)
+                "= (1 + Q / Qm) ^ (-1 / eps), and exactly 1 where Q / Qm is "
+                "not above 1e-9." % residual)
         rows = []
         for market in sorted(rev["pooled"]):
             kg = rev["pooled"][market]
@@ -5924,20 +5924,32 @@ def part_market(S, out):
             rate_work = S.claim("%s * %s / %s" % (P(kg), P(f),
                                                   P(M["duration"])),
                                 rate, "%s delivery rate" % market)
-            if cap > 0 and rate > 0 and C["cfg"].demand_elasticity > 0 \
-                    and rate / cap > 1e-9:
+            # The curve is asked for only past calc's floor on Q / Qm, so a
+            # market that shrugs is that comparison, worked, and not a
+            # remark: without it its ceiling was an input no step spent.
+            fill = rate / cap if cap > 0 else None
+            fill_work = ("-" if fill is None else
+                         S.claim("%s / %s" % (P(rate), P(cap)), fill,
+                                 "%s fill" % market,
+                                 [keys[market]] if market in keys else []))
+            if fill is not None and rate > 0 \
+                    and C["cfg"].demand_elasticity > 0 and fill > 1e-9:
                 mult_work = S.claim("(1 + %s / %s) ^ (-1 / %s)"
                                     % (P(rate), P(cap),
                                        P(C["cfg"].demand_elasticity)),
                                     mult, "%s multiplier" % market,
                                     [keys.get(market, "eps_d"), "eps_d"])
             else:
-                mult_work = "1: the market does not feel it"
+                mult_work = ("1: no ceiling, so no curve" if fill is None
+                             else "1: Q / Qm is not above 1e-9, below which "
+                                  "the model holds the price")
             rows.append([D.esc(market), P(kg), rate_work, P(rate),
-                         P(cap) if cap else "-", mult_work,
+                         P(cap) if cap else "-", fill_work,
+                         "-" if fill is None else P(fill), mult_work,
                          P(mult, 12)])
         S.block(D.table(["market", "pooled kg", "rate worked out",
-                         "Q (kg/yr)", "Qm (kg/yr)", "multiplier worked out",
+                         "Q (kg/yr)", "Qm (kg/yr)", "Q / Qm worked out",
+                         "Q / Qm", "multiplier worked out",
                          "multiplier"], rows, "wide"))
         terms = []
         for phase, kg in mix.items():
@@ -6496,12 +6508,17 @@ def part_reliability(S, out):
         S.put("p_mature", "p_max", "mature mining success", q_max, "-",
               cite_ops(C, "Mining system mature success probability"))
         rows = []
-        for k, term in enumerate(rel["terms"], 1):
+        for i, (k, term) in enumerate(zip(rel["heritage"], rel["terms"]), 1):
             work = S.claim("1 - max((1 - %s) * %d ^ -%s, 1 - %s)"
                            % (P(1.0 - q1), k, P(alpha), P(q_max)), term,
-                           "mining success of mission %d" % k)
-            rows.append([ordinal(k), work, P(term, 12)])
-        S.block(D.table(["mission k", "success worked out", "p_k"], rows))
+                           "mining success of mission %d" % i)
+            rows.append([ordinal(i), ordinal(k), work, P(term, 12)])
+        S.prose("Heritage is what has FLOWN: the %d ships of one wave fly "
+                "together, so each reads the success of its wave's first "
+                "mission." % rel["wave"] if rel["wave"] > 1 else
+                "Each mission reads the heritage of every one before it.")
+        S.block(D.table(["mission", "heritage k", "success worked out",
+                         "p_k"], rows))
         S.step("p_mining", "p_mining", "mining success, averaged over the "
                "programme", "sum of p_k / N",
                "(%s) / %d" % (" + ".join(P(t) for t in rel["terms"]),
