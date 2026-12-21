@@ -1417,7 +1417,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.11"
+    pipeline_version: str = "1.49.12"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -10931,6 +10931,7 @@ def evaluate_asteroid(
             window_wait_yr, prefilter2, ctx, isru_allowed, bulk_value, ops_df,
             phases, markets, market_mode, refinery, best_phase_value)
         best_key, best, won = loop_out
+    slots = []
     for vehicle, propellant in (combos if loop_out is None else ()):
         pkey  = id(propellant)
         pinfo = prop_cache.get(pkey)
@@ -11013,43 +11014,75 @@ def evaluate_asteroid(
                             isru, config):
                         continue
                 # v1.41.0: the bound is the same for every power source, so
-                # it is priced once here, and tested against the incumbent
-                # before each one because the incumbent can move between them.
-                # `<=` is exact: a result replaces the incumbent only when its
-                # key is STRICTLY greater, and no key here exceeds `bound`.
+                # it is priced once here.  calc 1.49.12: every slot that
+                # reaches this point is collected first, and searched below.
                 bound = None
                 for power_mode in power_modes:
-                    if bound_on:
-                        if bound is None:
-                            bound = _bound_key(
-                                asteroid_row, vehicle, propellant, bulk_value,
-                                dv_out, dv_ret, ops_df, config, phases, dv_aero,
-                                isru, ctx, market_mode, dv_tps, markets,
-                                refinery, dv_capture)
-                        if bound <= best_key:
-                            continue
-                    result = evaluate_combo(
-                        asteroid_row, vehicle, propellant,
-                        bulk_value, dv_out, dv_ret,
-                        ops_df, config,
-                        best_phase_value_per_kg=best_phase_value,
-                        phases=phases, markets=markets,
-                        market_mode=market_mode,
-                        aero=dv_aero, isru=isru,
-                        rendezvous_apsis=dv_apsis,
-                        power_mode=power_mode, ctx=ctx,
-                        refinery=refinery, dv_capture_m_s=dv_capture,
-                        tps_frac=dv_tps, key_only=key_only,
-                    )
-                    if result is None:
-                        continue
-                    key = selection_key(result, config)
-                    if key > best_key:
-                        best_key = key
-                        best     = result
-                        if key_only:
-                            won = (vehicle, propellant, dv_out, dv_ret, dv_aero,
-                                   isru, dv_apsis, power_mode, dv_capture, dv_tps)
+                    if bound_on and bound is None:
+                        bound = _bound_key(
+                            asteroid_row, vehicle, propellant, bulk_value,
+                            dv_out, dv_ret, ops_df, config, phases, dv_aero,
+                            isru, ctx, market_mode, dv_tps, markets,
+                            refinery, dv_capture)
+                    slots.append((vehicle, propellant, dv_out, dv_ret, dv_aero,
+                                  isru, dv_apsis, power_mode, dv_capture,
+                                  dv_tps, bound))
+
+    # calc 1.49.12: the slots in loop order, the seed first.  The seed is the
+    # slot with the highest bound (the first of equals), searched before the
+    # rest so its key prunes slots that come BEFORE it in loop order too.
+    # The winner is unchanged, tie-break included:
+    #   * `bound <= best_key` is v1.41.0's test against the incumbent from
+    #     slots searched earlier in loop order (the seed joins it at its own
+    #     place).  Exact: a result replaces the incumbent only when its key is
+    #     STRICTLY greater, and no key exceeds its bound.
+    #   * before the seed's place, `seed_key > bound` (strict): such a slot's
+    #     key is under the seed's, which comes later, so it cannot be the
+    #     first slot holding the largest key.  An equal bound is searched,
+    #     since an earlier slot equal to the seed wins the tie.
+    # Pruning more never prunes the winner, and nothing reads a pruned slot.
+    def search_slot(s):
+        """One slot's answer and its key; `(None, lowest key)` for no mission."""
+        (vehicle, propellant, dv_out, dv_ret, dv_aero, isru, dv_apsis,
+         power_mode, dv_capture, dv_tps, _bound) = s
+        result = evaluate_combo(
+            asteroid_row, vehicle, propellant,
+            bulk_value, dv_out, dv_ret,
+            ops_df, config,
+            best_phase_value_per_kg=best_phase_value,
+            phases=phases, markets=markets,
+            market_mode=market_mode,
+            aero=dv_aero, isru=isru,
+            rendezvous_apsis=dv_apsis,
+            power_mode=power_mode, ctx=ctx,
+            refinery=refinery, dv_capture_m_s=dv_capture,
+            tps_frac=dv_tps, key_only=key_only,
+        )
+        if result is None:
+            return None, (-np.inf, -np.inf)
+        return result, selection_key(result, config)
+
+    seed = None
+    if bound_on:
+        for i, s in enumerate(slots):
+            if seed is None or s[-1] > slots[seed][-1]:
+                seed = i
+    seeded = search_slot(slots[seed]) if seed is not None else None
+    for i, s in enumerate(slots):
+        if bound_on:
+            bound = s[-1]
+            if bound <= best_key:
+                continue
+            if i < seed and seeded[1] > bound:
+                continue
+        result, key = seeded if i == seed else search_slot(s)
+        if result is None:
+            continue
+        if key > best_key:
+            best_key = key
+            best     = result
+            if key_only:
+                won = s[:-1]
 
     if best is None:
         return None
