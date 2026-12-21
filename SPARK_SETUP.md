@@ -161,6 +161,25 @@ Debian and Ubuntu mark the system interpreter externally managed (PEP 668) and
 refuse exactly that install. Inside `.venv` the question does not arise, and
 `run.sh` prefers `.venv/bin/python` over anything on PATH for this reason.
 
+### Rust, which the campaign needs
+
+`setup` installs Python only, and without es_core Stage 4 runs its Python
+path, which the measured campaigns ran many times slower. es_core and
+spacevalue's knapsack binding build from source (no wheel is published), so
+install a Rust toolchain (`rustup`, stable; a C compiler for mimalloc) and
+then follow `requirements-rust.txt`'s own header:
+
+```bash
+.venv/bin/python -m pip install maturin==1.9.6
+.venv/bin/python -m pip install -r requirements-rust.txt
+```
+
+The `rust` workflow (`.github/workflows/rust.yml`) builds both on an arm64
+runner and holds them to calc's Python there, so a failure to build or to
+agree on aarch64 shows in CI first. Confirm on the Spark with
+`ECONOMICSPACE_RUST=1 .venv/bin/python -c "import master"`, which refuses
+to start without a working build.
+
 ### Docker
 
 Use this if you want the environment pinned harder than pip can pin it, or if

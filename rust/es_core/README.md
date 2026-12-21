@@ -462,6 +462,12 @@ ends with a summary of each step's exit code against what it must be.
 live in `gate/plants/`. [HANDOFF.md](HANDOFF.md) says how to run it on
 another host.
 
+CI runs the part of it that needs no capture (`.github/workflows/rust.yml`,
+on Linux x86-64 and arm64): the unit tests, the bitsame self-check, the
+helper grid, the synthetic CSV and frame checks, the beneficiated and raw
+shadows on a small sample, `e2e_rust.py`, and two plants. On Linux the unit
+tests link libpython explicitly, since `extension-module` leaves it out.
+
 | tool | checks | needs |
 |---|---|---|
 | `capture.py` | records every real solver call in a sample run | Stage 1-3 outputs in a scratch dir |

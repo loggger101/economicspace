@@ -908,6 +908,31 @@ against either. Bit-identity stays a local pre-commit discipline. **CI going
 green says the docs and the seams are intact; it says nothing whatever about a
 number.**
 
+Rust has its own workflow, `.github/workflows/rust.yml`, because nothing in
+`verify.yml` can see it: `import master` falls back to Python when es_core
+is absent, which on a runner it always was. Since 2026-12-20 it builds
+es_core and `spacevalue_cargo_rs` on Linux x86-64 and arm64 (the campaign
+host's architecture, [SPARK_SETUP.md](SPARK_SETUP.md)) whenever code or a
+requirements file changes, and holds the build to calc's Python **on the
+same host**:
+
+| step | what it compares |
+|---|---|
+| `cargo test --lib` | each generated keyword `match` against the name tables it came from |
+| `bitsame.py`, `verify_helpers.py --grid` | the comparison rule's self-check; the programme helpers against calc's on a grid |
+| `csv_ab.py synth`, `records_ab.py synth` | Stage 4's CSV writer and result frame against pandas on synthetic frames |
+| Stages 1-3, then `shadow_rust.py` (beneficiated and raw, searched) | every evaluator call on a small sample computed in both modes, bit for bit; the Stage 1-3 inputs come from their pins, into a scratch directory |
+| `e2e_rust.py` | Stage 4 run Python, Rust, Python on a raw searched sample: the three CSVs byte-identical |
+| two planted builds | the shadow and the frame check each catch a plant on that host |
+
+So a green `rust` run does say something about a number: Rust and Python
+agree there. It still says nothing about a Windows number (bit-identity
+across hosts is not promised), and the full gate (`rust/es_core/gate/`,
+with its captures and every plant) stays local.
+Its first run (PR #251) passed on both architectures: the beneficiated
+shadow compared 193,799 evaluator calls with none differing, and the planted
+loop build was caught on each.
+
 ⚠️  **platform_check.py is informational on purpose.** A GitHub runner is glibc
 on x86-64 and the reference host is the Windows UCRT, so a differing libm probe
 there is the expected answer, not a finding.
