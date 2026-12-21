@@ -1417,7 +1417,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.11"
+    pipeline_version: str = "1.49.12"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -11042,6 +11042,7 @@ def evaluate_asteroid(
     #     since an earlier slot equal to the seed wins the tie.
     # Pruning more never prunes the winner, and nothing reads a pruned slot.
     def search_slot(s):
+        """One slot's answer and its key; `(None, lowest key)` for no mission."""
         (vehicle, propellant, dv_out, dv_ret, dv_aero, isru, dv_apsis,
          power_mode, dv_capture, dv_tps, _bound) = s
         result = evaluate_combo(
