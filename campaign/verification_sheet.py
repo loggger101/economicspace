@@ -155,6 +155,8 @@ class Worksheet(object):
         self.claims = []
         self.n_input = 0
         self.n_step = 0
+        # {tag: the table's HTML} for every table a step can cite.
+        self.tables = {}
         # {quotation: pointer} the dial ledger has already printed; see
         # `said_once`.
         self.said = {}
@@ -170,7 +172,7 @@ class Worksheet(object):
         """A line of explanation between steps, spanning the table."""
         self.parts[-1]["rows"].append(("prose", text))
 
-    def block(self, html, rerun=""):
+    def block(self, html, rerun="", key=None):
         """Raw HTML between steps: a table the step form cannot carry.
 
         `rerun` marks a table whose every row is THIS WHOLE DOCUMENT
@@ -181,7 +183,17 @@ class Worksheet(object):
         answer and the only true one.  Saying so on the page, and marking
         it so the traceability check can count what it excused and why, is
         honest where inventing a substitution for them would not be.
+
+        `key` tags the table (T1, T2, ...) so a step that spends its cells
+        cites it as it cites an input.  Without one, "the TAKEN column of
+        the hold above" was a sentence no check could follow, and one operand
+        in five on a detailed-phase page stood in no row its step named.
         """
+        if key:
+            tag = self._claim(key, "T")
+            self.tables[tag] = html
+            html = ('<p class="cap"><span class="tag" id="r-%s">%s</span></p>'
+                    % (tag, tag)) + html
         if rerun:
             html = ('<div class="rerun"><p class="prose">' + rerun
                     + '</p>' + html + '<!--rerun-end--></div>')
@@ -194,6 +206,8 @@ class Worksheet(object):
         if kind == "I":
             self.n_input += 1
             self.tag[key] = "I%d" % self.n_input
+        elif kind == "T":
+            self.tag[key] = "T%d" % (len(self.tables) + 1)
         else:
             self.n_step += 1
             self.tag[key] = "S%d" % self.n_step
@@ -1069,40 +1083,31 @@ def stage2_kwh(S, C, mineral, value):
     return key
 
 
-def refining_deduction(S, C, base, key, value):
-    """Stage 2's refining deduction for `base`, worked out, or its cell.
+def cite_restating(C, path, name, category):
+    """A constant by its line, and the Stage 3 row it restates where the
+    table this run read holds the same value there."""
+    held = code_value(path, name)
+    hit = (C["ops"][C["ops"]["category"] == category] if category else [])
+    same = len(hit) and float(hit.iloc[0]["value"]) == float(held)
+    return cite_code(path, name) + (
+        ", restating " + cite_ops(C, category).replace("<b>Read from</b> ",
+                                                       "") if same else "")
 
-    `in_space_processing_cost_usd_per_kg` is the row's energy at the capital
-    cost of a kilowatt-hour in space plus the amortised plant.  A frozen
-    table from before the energy column (mineral_value 1.11.0) does not say
-    what energy it used, and a table the installed constants do not reproduce
-    was written with others: both are cited at the cell instead.
-    """
-    import spacevalue.catalog as vc
-    row = C["minerals"][C["minerals"]["name"] == base].iloc[0]
-    kwh = row.get("refining_kwh_per_kg")
-    w, life, hw, rate = [float(getattr(vc, c[3]))
+
+def refining_rates(S, C):
+    """(the capital cost of a kilowatt-hour in space, the plant per kilogram
+    refined), registered once, as `in_space_processing_cost_usd_per_kg`
+    works them out."""
+    w, life, hw, rate = [float(code_value(stage2_path(), c[3]))
                          for c in _REFINERY_CONSTANTS]
     per_w = life * 365.25 * 24.0
     usd_kwh = w / per_w * 1000.0
     plant = hw / (rate * life)
-    if not present(kwh) or not math.isclose(
-            float(kwh) * usd_kwh + plant, value, rel_tol=1e-15):
-        S.put(key, "c_ref,%s" % base, "%s on-site refining" % base, value,
-              "$/kg", cite_column(C, base, "in_space_processing_usd_per_kg",
-                                  REFINING_NOTE))
-        return
     if "ref_kwh" not in S.tag:
-        ops = C["ops"]
         for (k, sym, what, name, unit, restates), v in zip(
                 _REFINERY_CONSTANTS, (w, life, hw, rate)):
-            hit = (ops[ops["category"] == restates] if restates else [])
-            same = len(hit) and float(hit.iloc[0]["value"]) == v
             S.put(k, sym, what, v, unit,
-                  cite_code(stage2_path(), name)
-                  + (", restating "
-                     + cite_ops(C, restates).replace("<b>Read from</b> ", "")
-                     if same else ""))
+                  cite_restating(C, stage2_path(), name, restates))
         S.step("ref_h", "h_W", "energy an installed watt gives over that life",
                "L_ref * 365.25 * 24", "%s * 365.25 * 24" % P(life), per_w,
                "Wh/W", ["ref_life"], "at full output for the whole life")
@@ -1113,12 +1118,134 @@ def refining_deduction(S, C, base, key, value):
                "c_plant / (q_plant * L_ref)",
                "%s / (%s * %s)" % (P(hw), P(rate), P(life)), plant, "$/kg",
                ["ref_hw", "ref_rate", "ref_life"])
+    return usd_kwh, plant
+
+
+def refining_kwh(C, name, value):
+    """The refining energy that gives Stage 2's deduction `value` for `name`
+    at the installed constants, or None.
+
+    A frozen table from before the energy column (mineral_value 1.11.0) does
+    not say what energy it used, and a table those constants do not reproduce
+    was written with others: both are cited at the cell instead.
+    """
+    kwh = (C["minerals"][C["minerals"]["name"] == name]
+           .iloc[0].get("refining_kwh_per_kg"))
+    w, life, hw, rate = [float(code_value(stage2_path(), c[3]))
+                         for c in _REFINERY_CONSTANTS]
+    if not present(kwh) or not math.isclose(
+            float(kwh) * (w / (life * 365.25 * 24.0) * 1000.0)
+            + hw / (rate * life), value, rel_tol=1e-15):
+        return None
+    return float(kwh)
+
+
+def refining_deduction(S, C, base, key, value):
+    """Stage 2's refining deduction for `base`, worked out, or its cell: the
+    row's energy at the capital cost of a kilowatt-hour in space plus the
+    amortised plant."""
+    kwh = refining_kwh(C, base, value)
+    if kwh is None:
+        S.put(key, "c_ref,%s" % base, "%s on-site refining" % base, value,
+              "$/kg", cite_column(C, base, "in_space_processing_usd_per_kg",
+                                  REFINING_NOTE))
+        return
+    usd_kwh, plant = refining_rates(S, C)
     S.step(key, "c_ref,%s" % base, "%s on-site refining" % base,
            "e_kWh * c_kWh + c_amort",
-           "%s * %s + %s" % (P(float(kwh)), P(usd_kwh), P(plant)), value,
-           "$/kg", [stage2_kwh(S, C, base, float(kwh)), "ref_kwh",
-                    "ref_plant"],
-           parsed_note(float(kwh) * usd_kwh + plant, value))
+           "%s * %s + %s" % (P(kwh), P(usd_kwh), P(plant)), value,
+           "$/kg", [stage2_kwh(S, C, base, kwh), "ref_kwh", "ref_plant"],
+           parsed_note(kwh * usd_kwh + plant, value))
+
+
+def downleg_cost(S, C, base, value):
+    """What flying a kilogram home from the depot costs, once per page.
+
+    `downleg_cost_usd_per_kg` of the installed spacecost, by its own algebra:
+    a capsule and its shield built and pushed off the depot by one burn, plus
+    a share of a recovery.  spacecost before v0.16.0 multiplied the recovery
+    by the mass ratio too, and before v0.9.0 flew the lunar ascent at the
+    descent's delta-v; a table neither reproduces is cited at the cell.
+    """
+    if "c_down" in S.tag:
+        return
+    import spacecost.delivery as sd
+    path, dest = spacecost_delivery_path(), C["destination"]
+    want = [("DOWNLEG_DEPARTURE_DV_M_S", False),
+            ("DOWNLEG_DEPARTURE_DV_M_S", True),
+            ("DOWNLEG_DV_BEFORE_V090", True)]
+    found = None
+    for table, old in want:
+        dv = getattr(sd, table, {}).get(dest)
+        if dv is None:
+            continue
+        try:
+            got = sd.downleg_cost_usd_per_kg(dest, dv, old)
+        except TypeError:
+            continue
+        if math.isclose(got, value, rel_tol=1e-15):
+            found = (table, float(dv), old, got)
+            break
+    if found is None:
+        S.put("c_down", "c_down", "flying a kilogram home from the depot",
+              value, "$/kg", cite_column(C, base, "downleg_cost_usd_per_kg"))
+        return
+    table, dv, old, got = found
+    S.prose("What Stage 2 takes off a commodity flown home, the same for "
+            "every one: a return capsule and its heat shield per kilogram of "
+            "cargo, pushed off the depot by one burn, and a share of one "
+            "recovery on the ground.")
+    dry, tps = sd.DOWNLEG_CAPSULE_DRY_FRAC, sd.DOWNLEG_TPS_FRAC
+    c_cap, c_tps = sd.DOWNLEG_CAPSULE_USD_PER_KG, sd.DOWNLEG_TPS_USD_PER_KG
+    c_rec, batch = sd.DOWNLEG_RECOVERY_USD, sd.DOWNLEG_BATCH_KG
+    for key, sym, what, v, unit, name, row in (
+            ("dl_dry", "f_dl,dry", "capsule dry mass per kilogram of cargo",
+             dry, "-", "DOWNLEG_CAPSULE_DRY_FRAC", None),
+            ("dl_tps", "f_dl,TPS", "heat shield per kilogram of cargo and "
+             "capsule", tps, "-", "DOWNLEG_TPS_FRAC", None),
+            ("dl_c_cap", "c_dl,cap", "return capsule, downleg", c_cap,
+             "$/kg", "DOWNLEG_CAPSULE_USD_PER_KG",
+             "Return capsule recurring cost"),
+            ("dl_c_tps", "c_dl,TPS", "heat shield, downleg", c_tps, "$/kg",
+             "DOWNLEG_TPS_USD_PER_KG", "Heat shield / TPS for Earth return"),
+            ("dl_rec", "C_dl,rec", "one recovery on the ground", c_rec, "$",
+             "DOWNLEG_RECOVERY_USD", "Sample recovery operations"),
+            ("dl_batch", "m_batch", "the cargo one recovery is spread over",
+             batch, "kg", "DOWNLEG_BATCH_KG", None)):
+        S.put(key, sym, what, v, unit, cite_restating(C, path, name, row))
+    S.put("dl_dv", "dv_dl", "the burn that leaves the depot", dv, "m/s",
+          cite_entry(path, table, dest))
+    S.put("dl_isp", "I_sp,dl", "the burn's Isp", sd.TUG_ISP_S, "s",
+          cite_code(path, "TUG_ISP_S"))
+    shield = tps * (1.0 + dry)
+    hardware = dry * c_cap + shield * c_tps
+    ratio = math.exp(dv / (sd.TUG_ISP_S * sd.G0_M_S2))
+    share = c_rec / batch
+    S.step("dl_m_tps", "m_dl,TPS", "heat shield per kilogram of cargo",
+           "f_dl,TPS * (1 + f_dl,dry)", "%s * (1 + %s)" % (P(tps), P(dry)),
+           shield, "kg/kg", ["dl_tps", "dl_dry"])
+    S.step("dl_hw", "h_dl", "capsule and shield, built",
+           "f_dl,dry * c_dl,cap + m_dl,TPS * c_dl,TPS",
+           "%s * %s + %s * %s" % (P(dry), P(c_cap), P(shield), P(c_tps)),
+           hardware, "$/kg", ["dl_dry", "dl_c_cap", "dl_m_tps", "dl_c_tps"])
+    S.step("dl_R", "R_dl", "mass ratio of that burn",
+           "exp(dv_dl / (I_sp,dl * g_0))",
+           "exp(%s / (%s * %s))" % (P(dv), P(sd.TUG_ISP_S), P(sd.G0_M_S2)),
+           ratio, "-", ["dl_dv", "dl_isp", "g0"])
+    S.step("dl_share", "r_dl", "recovery, per kilogram of cargo",
+           "C_dl,rec / m_batch", "%s / %s" % (P(c_rec), P(batch)), share,
+           "$/kg", ["dl_rec", "dl_batch"])
+    S.step("c_down", "c_down", "flying a kilogram home from the depot",
+           "(h_dl + r_dl) * R_dl" if old else "h_dl * R_dl + r_dl",
+           ("(%s + %s) * %s" % (P(hardware), P(share), P(ratio))) if old
+           else "%s * %s + %s" % (P(hardware), P(ratio), P(share)),
+           value, "$/kg", ["dl_hw", "dl_R", "dl_share"],
+           ("the recovery grew with the mass ratio too, as spacecost before "
+            "v0.16.0 charged it" if old else
+            "a recovery is a charge on the ground, so the burn does not "
+            "multiply it")
+           + ("; " + parsed_note(got, value) if parsed_note(got, value)
+              else ""))
 
 
 def import_budget(C, member, cap):
@@ -1832,6 +1959,12 @@ def _dv_name(call):
     return None
 
 
+def sd_constant(name):
+    """`name` as the installed spacecost.delivery holds it, or None."""
+    import spacecost.delivery as sd
+    return getattr(sd, name, None)
+
+
 def chain_segments(destination):
     """The delta-v rows `DELIVERY_CHAINS[destination]` names, leg by leg.
 
@@ -2291,6 +2424,7 @@ def part_prices(S, out):
                              "The TPS row, the nearest priced article.")))
     chain = C["chain"]
     prior = 1.0
+    factors = []
     keys = ["c_LEO"]
     hw_keys = []
     # The delta-v row behind each leg, in the derivation's order: it walks
@@ -2301,17 +2435,35 @@ def part_prices(S, out):
             else [None] * len(chain["steps"]))
     for n, leg in enumerate(chain["steps"], 1):
         if leg["kind"] != "burn":
+            S.put("f_edl%d" % n, "f_survive", "entry mass that reaches the "
+                  "surface", leg["surviving"], "-",
+                  cite_code(spacecost_delivery_path(),
+                            "MARS_LANDED_MASS_FRACTION")
+                  if leg["surviving"] == sd_constant(
+                      "MARS_LANDED_MASS_FRACTION") else
+                  chain_entry(C["destination"], primary=True)
+                  + ".  <span class='src'>As the spacecost release this "
+                    "run's tables were priced by had it.</span>")
+            factor = "(1 / %s)" % P(leg["surviving"])
             S.step("leg%d" % n, "leg %d" % n, "surviving-mass fraction",
                    "1 / f_survive", "1 / %s" % P(leg["surviving"]),
-                   leg["after"] / max(leg["before"], 1e-30), "kg/kg", keys[-1:])
+                   leg["after"] / max(leg["before"], 1e-30), "kg/kg",
+                   ["f_edl%d" % n])
             if hw_on:
+                before = " * ".join(factors) or "1"
                 S.step("H%d" % n, "H_%d" % n, "leg %d entry system" % n,
                        "(m_after - m_before) h_edl",
-                       "(%s - %s) * %s" % (P(leg["after"]), P(leg["before"]),
-                                           P(C["hw_rates"]["entry"])),
-                       leg["hw"], "$/kg", ["leg%d" % n, "h_edl"])
+                       "(%s * %s - %s) * %s"
+                       % (before, factor, before,
+                          P(C["hw_rates"]["entry"])),
+                       leg["hw"], "$/kg",
+                       keys[1:] + ["f_edl%d" % n, "h_edl"],
+                       "m_before is the legs nearer the payload multiplied "
+                       "together, and m_after that times this leg"
+                       if factors else "")
                 hw_keys.append("H%d" % n)
             prior = leg["after"]
+            factors.append(factor)
             keys.append("leg%d" % n)
             continue
         dv, isp, dry = leg["dv"], leg["isp"], leg["dry"]
@@ -2402,14 +2554,19 @@ def part_prices(S, out):
             S.step("H%d" % n, "H_%d" % n, "leg %d stage build cost" % n,
                    "m_before ((m0 / R - 1) h_stage + (m0 - m0 / R) h_prop)",
                    "%s * ((%s / %s - 1) * %s + (%s - 1 - (%s / %s - 1)) * %s)"
-                   % (P(leg["before"]), P(leg["m0"]), P(leg["R"]), P(rate),
+                   % (" * ".join(factors) or "1", P(leg["m0"]),
+                      P(leg["R"]), P(rate),
                       P(leg["m0"]), P(leg["m0"]), P(leg["R"]),
                       P(C["hw_rates"]["propellant"])),
                    leg["hw"], "$/kg",
-                   ["m0_%d" % n, "R%d" % n, "h_st%d" % round(dry * 100),
-                    "h_prop"])
+                   keys[1:] + [k for k in S.tag if k.startswith("f_edl")]
+                   + ["m0_%d" % n, "R%d" % n,
+                      "h_st%d" % round(dry * 100), "h_prop"],
+                   "m_before is the legs nearer the payload, multiplied "
+                   "together" if factors else "")
             hw_keys.append("H%d" % n)
         prior = leg["after"]
+        factors.append(P(leg["m0"]))
         keys.append("m0_%d" % n)
     S.step("m_LEO", "m_LEO", "kilograms in LEO per kilogram delivered",
            "product of every leg" if chain["steps"] else
@@ -2417,7 +2574,9 @@ def part_prices(S, out):
            " * ".join(P(s["m0"]) if s["kind"] == "burn"
                       else "(1 / %s)" % P(s["surviving"])
                       for s in chain["steps"]) or "1",
-           chain["kg_in_leo"], "kg/kg", keys[1:] or ["c_LEO"])
+           chain["kg_in_leo"], "kg/kg",
+           (keys[1:] + [k for k in S.tag if k.startswith("f_edl")])
+           or ["c_LEO"])
     if C.get("legs", ()) is None:
         # `earth_surface`: Module 2 maps it to None, so nothing is launched
         # in its place and no launch cost is avoided.  `leo` maps to [] and
@@ -2581,16 +2740,13 @@ def part_prices(S, out):
                    pp["delivered"], "$/kg",
                    ["t_%s" % short, "u_%s" % short, "P_L", "c_%s" % short])
         else:
-            S.put("dl_%s" % short, "c_down,%s" % base,
-                  "%s downleg from the depot" % base,
-                  pp["downleg"], "$/kg",
-                  cite_column(C, base, "downleg_cost_usd_per_kg"))
+            downleg_cost(S, C, base, pp["downleg"])
             S.step(pkey, psym, "%s delivered price, flown home" % base,
                    "max(0, p - c_down)",
                    "max(0, %s - %s)"
                    % (P(terrestrial), P(pp["downleg"])),
                    pp["delivered"], "$/kg",
-                   ["t_%s" % short, "dl_%s" % short])
+                   ["t_%s" % short, "c_down"])
             if refinery:
                 # Shipped home it is refined on Earth: no deduction was taken,
                 # so the price before it is the same number.
@@ -2625,7 +2781,37 @@ def part_prices(S, out):
                    "; with the refinery flown the price that SELLS is the one "
                    "before the refining deduction and the NET one decides the "
                    "route" if refinery else ""))
-        rows = []
+        rows, refined = [], []
+        for element in elements:
+            pp = parts.get(element)
+            if pp is None:
+                continue
+            if pp["route"] != "used in space":
+                downleg_cost(S, C, element, pp["downleg"])
+                continue
+            kwh = refining_kwh(C, element, pp["refining"])
+            if kwh is None:
+                refined.append([D.esc(element), "-", "the row's cell",
+                                "$" + P(pp["refining"])])
+                continue
+            usd_kwh, plant = refining_rates(S, C)
+            key = stage2_kwh(S, C, element, kwh)
+            refined.append([D.esc(element), P(kwh), S.claim(
+                "%s * %s + %s" % (P(kwh), P(usd_kwh), P(plant)),
+                pp["refining"], "%s refining deduction" % element,
+                [key, "ref_kwh", "ref_plant"]), "$" + P(pp["refining"])])
+        if refined:
+            S.prose("What Stage 2 takes off each element refined at the "
+                    "depot, its <i>in_space_processing_usd_per_kg</i>: "
+                    "e_kWh * c_kWh + c_amort, as for the phases.")
+            S.block(D.table(["element", "e_kWh (kWh/kg)",
+                             "c_ref worked out", "c_ref $/kg"], refined),
+                    key="T_refining")
+        if parts:
+            S.prose("In the table, p is the row's "
+                    "<i>terrestrial_price_usd_per_kg</i> and u its "
+                    "<i>in_space_utility</i>, in the file and row the source "
+                    "column names.")
         for element in elements:
             price = float(C["element_price"][element])
             pp = parts.get(element)
@@ -2666,13 +2852,14 @@ def part_prices(S, out):
             S.block(D.table(["element", "route", "p $/kg", "u", "cost $/kg",
                              "net price worked out", "net $/kg",
                              "selling price worked out", "selling $/kg",
-                             "source"], rows, "wide"))
+                             "source"], rows, "wide"), key="T_elements")
         else:
             # With no per-destination columns every route, utility, cost
             # and working cell is a dash: seven columns of them, on every
             # row, said nothing the prose above does not.
             S.block(D.table(["element", "terrestrial $/kg", "source"],
-                            [[r[0], r[6], r[9]] for r in rows], "wide"))
+                            [[r[0], r[6], r[9]] for r in rows], "wide"),
+                    key="T_elements")
         S.put("kappa", "kappa", "platinum-group enrichment", C["kappa"], "x",
               cite_body(C, "comp_pgm_enrichment",
                         "follows the taxonomy class"))
@@ -2717,10 +2904,11 @@ def part_prices(S, out):
                 "contribution worked out", "contribution $/kg"]
         if refinery:
             head += ["net $/kg", "net worked out", "net contribution"]
-        S.block(D.table(head, rows, "wide"))
+        S.block(D.table(head, rows, "wide"), key="T_yield_alloy")
         S.step("P_alloy", "P_Fe-Ni", "nickel-iron blended price",
                "sum over elements of yield * enrichment * price",
-               " + ".join(g_terms), C["alloy"], "$/kg", ["kappa", "P_L"],
+               " + ".join(g_terms), C["alloy"], "$/kg",
+               ["kappa", "P_L", "T_yield_alloy", "T_elements"],
                "the contribution column above, added term by term")
 
     if C.get("phased") and C.get("ways"):
@@ -2739,7 +2927,7 @@ def part_prices(S, out):
                              "contribution $/kg"]
                             + (["net $/kg", "net worked out",
                                 "net contribution"] if refinery else []),
-                            rows, "wide"))
+                            rows, "wide"), key="T_yield_%s" % short)
             inputs, candidates = [], []
             have_as_is = w["as_is"] is not None and ("Pa_%s" % short) in S.tag
             if have_as_is:
@@ -2749,7 +2937,8 @@ def part_prices(S, out):
                 S.step("Pr_%s" % short, "P_%s,apart" % name,
                        "%s taken apart" % name,
                        "sum over its elements of yield * enrichment * price",
-                       " + ".join(g_terms), gross, "$/kg", ["kappa", "P_L"],
+                       " + ".join(g_terms), gross, "$/kg",
+                       ["kappa", "P_L", "T_yield_%s" % short, "T_elements"],
                        "the contribution column of the table above")
                 inputs.append("Pr_%s" % short)
                 candidates.append(gross)
@@ -2763,7 +2952,7 @@ def part_prices(S, out):
                        "%s taken apart, net of refining" % name,
                        "sum over its elements of yield * enrichment * net "
                        "price", " + ".join(n_terms), net, "$/kg",
-                       ["Pr_%s" % short],
+                       ["kappa", "T_yield_%s" % short, "T_elements"],
                        "the net contribution column of the table above")
                 as_net = w.get("as_is_net")
                 if as_net is not None and ("Pn_%s" % short) in S.tag:
@@ -2815,15 +3004,20 @@ def part_prices(S, out):
                                 if len(names) > 1 else names),
                    D.esc(product), D.esc(loc_path(cargo_path())),
                    py_line(cargo_path(), "_INSEPARABLE")))
+        fkeys = []
+        for m, f, _v in group:
+            fkeys.append("fm_" + m.replace(" ", "_").replace("-", "_"))
+            S.put(fkeys[-1], "f_%s" % m, "%s in the body" % m, f, "-",
+                  cite_body(C, C.get("phases_col") or "comp_phases",
+                            "its %s entry" % m))
         S.step("f_%s" % short, "f_%s" % product, "%s, as the hold carries it"
                % product, "sum of its members' fractions",
-               " + ".join(P(f) for _m, f, _v in group), frac, "-", [],
-               "each member's fraction is in the hold table below")
+               " + ".join(P(f) for _m, f, _v in group), frac, "-", fkeys)
         S.step("P_%s" % short, "P_%s" % product, "%s price" % product,
                "sum of f * P over its members / f_%s" % product,
                "(%s) / %s" % (" + ".join("%s * %s" % (P(f), P(v))
                                          for _m, f, v in group), P(frac)),
-               value, "$/kg", keys + ["f_%s" % short])
+               value, "$/kg", keys + fkeys + ["f_%s" % short])
 
     # One sentence for both cases: no body in the catalog has phases that
     # sum to exactly one, so a second sentence for that case never rendered.
@@ -2857,12 +3051,13 @@ def part_prices(S, out):
                      "$" + P(frac * price), cited(column)])
     S.block(D.table(["phase", "mass fraction f_c", "$/kg P_c",
                      "contribution worked out", "contribution $/kg",
-                     "where the fraction comes from"], rows, "wide"))
+                     "where the fraction comes from"], rows, "wide"),
+            key="T_bulk")
     S.step("bulk", "V_bulk", "value of a kilogram of run-of-mine ore",
            "sum over phases of f_c * P_c",
            " + ".join("%s * %s" % (P(f), P(p))
                       for _n, f, p in C["phases"]),
-           C["bulk"], "$/kg", phase_price_keys(S, C))
+           C["bulk"], "$/kg", ["T_bulk"] + phase_price_keys(S, C))
     best = max(p for _n, _f, p in C["phases"])
     S.step("P_best", "P_best", "the purity bound",
            "max over phases of P_c",
@@ -3480,8 +3675,8 @@ def part_transfer(S, out):
            "v_t^2 + 1 - 2 v_t cos i",
            # repr operands: the subtraction cancels three or four digits,
            # so twelve significant figures in did not give the result back.
-           "%s + 1 - 2 * %s * %s"
-           % (exact(leg["v_t"] ** 2), exact(leg["v_t"]), exact(leg["cos_i"])),
+           "%s ^ 2 + 1 - 2 * %s * %s"
+           % (exact(leg["v_t"]), exact(leg["v_t"]), exact(leg["cos_i"])),
            leg["v_inf_sq"], "x v_E^2", ["v_t", "cos_i"],
            "the law of cosines against Earth's own velocity")
     S.step("v_inf", "v_inf", "hyperbolic excess", "sqrt(v_inf^2) * v_E",
@@ -3974,10 +4169,18 @@ def fixed_point_steps(S, out):
     rows = [[str(p["n"]), P(p["hw_in"]), P(p["f_used"]), P(p["m_pay"]),
              P(p["ep"]), P(p["plant"]), P(p["feed"]), P(p["dig"])]
             for p in M["passes"]]
+    # The refinery is hardware the next pass is solved at, so a run that
+    # flies one shows it beside the plant.
+    extra = [(head, key) for head, key in
+             (("refinery (kg)", "refinery"), ("c_frac", "c_frac"))
+             if key == "c_frac" or any(p.get(key) for p in M["passes"])]
+    for row, p in zip(rows, M["passes"]):
+        row.extend(P(p[key]) for _head, key in extra)
     S.block(D.table(["pass", "hardware in (kg)", "structure frac",
                      "payload out (kg)", "EP stage (kg)", "plant (kg)",
-                     "feed (kg)", "dig (yr)"], rows, "wide"),
-            rerun=rerun_pass())
+                     "feed (kg)", "dig (yr)"] + [h for h, _k in extra],
+                    rows, "wide"),
+            rerun=rerun_pass(), key="T_passes")
     S.prose("<b>The cascade is not re-solved once the loop converges.</b>  "
             "The payload carried forward is the last one solved INSIDE the "
             "loop, at the previous pass's hardware.  That is the model's "
@@ -4040,6 +4243,43 @@ def fixed_point_steps(S, out):
     with_ref = prev is not None and last.get("refinery_in", 0.0) > 0
     # calc v1.32.0: the ISRU plant, at the propellant and stay that pass ran at.
     with_iplant = prev is not None and last.get("isru_plant_in", 0.0) > 0
+    if prev is not None:
+        # WHAT THE LAST SOLVE WAS HANDED, PART BY PART.  Each part is the
+        # previous pass's sizing, or, once the loop has backed off, a blend
+        # of it and of the state that pass was itself solved at.
+        S.prose("The state the last pass was solved at, part by part: %s."
+                % ("b + step (t - b), b being what the previous pass was "
+                   "solved at and t what it sized" if blended else
+                   "the previous pass's sizing, taken whole"))
+        f_str = C["cfg"].return_structure_frac_of_payload
+        parts_in = [("processing plant (kg)", last["plant_in"],
+                     prev["plant_in"], prev["plant"]),
+                    ("EP stage (kg)", last["ep_in"], prev["ep_in"],
+                     prev["ep"])]
+        if with_ref:
+            parts_in.append(("refinery (kg)", last["refinery_in"],
+                             prev["refinery_in"], prev["refinery"]))
+        if with_iplant:
+            parts_in.append(("ISRU plant (kg)", last["isru_plant_in"],
+                             None, None))
+        parts_in.append(("containment, c_frac", M["f_solved"] - f_str,
+                         prev["f_used"] - f_str, prev["c_frac"]))
+        rows = []
+        for what, value, base, target in parts_in:
+            work = "taken from the previous pass"
+            if blended and base is not None:
+                blend = base + last["step"] * (target - base)
+                if math.isclose(blend, value, rel_tol=1e-9, abs_tol=1e-12):
+                    work = S.claim("%s + %s * (%s - %s)"
+                                   % (P(base), P(last["step"]), P(target),
+                                      P(base)), value,
+                                   "%s at the last solve" % what,
+                                   ["T_passes"])
+                else:
+                    work = "blended as the back-off table above says"
+            rows.append([what, work, P(value)])
+        S.block(D.table(["part", "how it is worked out", "value"], rows),
+                key="T_state")
     S.step("hw_solved", "m_hw,solved", "the hardware the last solve ran at",
            "m_rig + plant + EP stage%s%s, %s"
            % (" + refinery" if with_ref else "",
@@ -4053,7 +4293,8 @@ def fixed_point_steps(S, out):
                        + ([last["refinery_in"]] if with_ref else [])
                        + ([last["isru_plant_in"]] if with_iplant else []))
             if prev is not None else P(last["hw_in"])),
-           M["hw_solved"], "kg", ["m_rig"],
+           M["hw_solved"], "kg",
+           ["m_rig"] + (["T_state"] if prev is not None else []),
            "the last row's 'hardware in' column above, and NOT the "
            "hardware the mission actually flies; %s is built on that"
            % ref("stack"))
@@ -4062,7 +4303,8 @@ def fixed_point_steps(S, out):
            "%s + %s" % (P(C["cfg"].return_structure_frac_of_payload),
                         P(M["f_solved"]
                           - C["cfg"].return_structure_frac_of_payload)),
-           M["f_solved"], "-", ["f_str", "c_seal"])
+           M["f_solved"], "-",
+           ["f_str", "c_seal"] + (["T_state"] if prev is not None else []))
     T = C.get("tps") or {}
     if T.get("scaled"):
         # calc 1.47.0 `scale_tps_with_entry_speed` (General_Research
@@ -4562,7 +4804,8 @@ def home_steps(S, C, M):
     S.step("ep_home_in", "m_EP,home,in", "the electric stage that flies "
            "home, at that state", "m_EP,in * s_home,in",
            "%s * %s" % (P(last["ep_in"]), P(share)), carried, "kg",
-           ["hw_solved", "s_home_in"],
+           ["hw_solved", "s_home_in"]
+           + (["T_state"] if "T_state" in S.tag else []),
            "m_EP,in is the EP stage in the hardware above")
     S.step("hw_cf", "m_hw,cf", "the hardware the outbound leg leaves at the "
            "body", "m_hw,solved - m_EP,home,in",
@@ -5001,7 +5244,8 @@ def hold_walk(S, out):
                                else "all the feed had")])
         S.block(D.table(["#", "phase", "$/kg", "f_c", "supply worked out",
                          "supply (kg)", "hold left (kg)", "taken worked out",
-                         "taken (kg)", "what stopped it"], rows, "wide"))
+                         "taken (kg)", "what stopped it"], rows, "wide"),
+                key="T_hold")
     else:
         S.prose("Run-of-mine ore is not sorted: the hold carries the body's "
                 "own blend, phase by phase in its own proportions, "
@@ -5015,7 +5259,7 @@ def hold_walk(S, out):
                            kg, "%s in the raw hold" % name)
             rows.append([D.esc(name), P(f), work, P(kg)])
         S.block(D.table(["phase", "f_c", "kg worked out (m_pay f_c / sum f)",
-                         "kg"], rows))
+                         "kg"], rows), key="T_hold")
     if C["beneficiated"]:
         S.step("hold_value", "V_hold", "what the load is worth, unbounded",
                "sum over phases of taken * P_c",
@@ -5023,7 +5267,8 @@ def hold_walk(S, out):
                    (n, p) for n, _f, p in C["phases"])[k]))
                    for k, v in M["load"]["mix"].items()),
                M["load"]["value"], "$",
-               ["m_pay", "feed"] + phase_price_keys(S, C, M["load"]["mix"]))
+               ["T_hold", "m_pay", "feed"]
+               + phase_price_keys(S, C, M["load"]["mix"]))
         S.step("hold_per_kg", "V_hold/kg", "blended value of the hold",
                "V_hold / m_pay",
                "%s / %s" % (P(M["load"]["value"]), P(M["m_pay"])),
@@ -5059,7 +5304,7 @@ def cargo_volume(S, out):
         # calc 1.45.0 (`model_cargo_volume`): a concentrate is measured at
         # its phases' own densities, unpacked; a phase the Stage 2 table
         # states no density for takes the body's.
-        uses = ["m_pay"]
+        uses = ["T_hold", "m_pay"]
         for name in M["load"]["mix"]:
             if name in dens:
                 key = "rho_" + name.replace(" ", "_").replace("-", "_")
@@ -5272,7 +5517,7 @@ def part_settled(S, out):
         S.step("water", "water", "water in the hold",
                "the water phase of the hold's mix" if M["water"] else
                "0: the hold's mix has no water phase", P(M["water"]),
-               M["water"], "kg", ["m_pay", "eps_rec"], water_note)
+               M["water"], "kg", ["T_hold", "m_pay", "eps_rec"], water_note)
     else:
         S.step("feed", "feed", "rock dug", "feed = m_pay on run-of-mine ore",
                P(pay), M["feed"], "kg", ["m_pay"],
@@ -5370,15 +5615,16 @@ def part_settled(S, out):
         d1 = (C["dig_wh"] * (M["feed"] + M["isru_feed"])
               + (C["benef_wh"] * M["m_pay"] if C["beneficiated"] else 0.0)
               ) / hrs
+        dug = ("(%s + %s)" % (P(M["feed"]), P(M["isru_feed"]))
+               if C["isru"] else P(M["feed"]))
         S.step("P_dig", "P_dig", "excavation and processing draw",
                "(e_dig * feed + e_ben * m_pay) / hours"
                if C["beneficiated"] else "e_dig * feed / hours",
                ("(%s * %s + %s * %s) / %s"
-                % (P(C["dig_wh"]), P(M["feed"] + M["isru_feed"]),
+                % (P(C["dig_wh"]), dug,
                    P(C["benef_wh"]), P(M["m_pay"]), P(hrs)))
                if C["beneficiated"] else
-               "%s * %s / %s" % (P(C["dig_wh"]),
-                                 P(M["feed"] + M["isru_feed"]), P(hrs)),
+               "%s * %s / %s" % (P(C["dig_wh"]), dug, P(hrs)),
                d1, "W",
                ["e_dig", "feed", "hrs"] + (["e_ben", "m_pay"]
                                            if C["beneficiated"] else [])
@@ -5478,7 +5724,7 @@ def part_isru_plant(S, C, M, hrs):
            "m_rprop / (t_dig * r_ISRU)",
            "%s / (%s * %s)" % (P(M["isru_prop"]), P(M["dig_yr"]),
                                P(C["isru_plant_rate"])),
-           M["isru_plant"], "kg", ["m_rprop", "r_isru"],
+           M["isru_plant"], "kg", ["m_rprop", "t_dig", "r_isru"],
            "it rides with the rig and is costed as the rig is")
     return M["isru_draw"]
 
@@ -5510,7 +5756,9 @@ def part_refinery(S, C, M, hrs):
                 uses.append(stage2_kwh(S, C, element, k))
             S.step(short, "e_ref,%s" % name, "%s taken apart" % name,
                    "1000 (own kWh/kg + sum of yield * element kWh/kg)",
-                   " + ".join(terms), value, "Wh/kg", uses,
+                   " + ".join(terms), value, "Wh/kg",
+                   (["T_yield_" + name.replace(" ", "_").replace("-", "_")]
+                    if how["terms"] else []) + uses,
                    "only the elements refined HERE are charged; one shipped "
                    "home is refined on Earth")
         elif value == 0.0:
@@ -5544,7 +5792,11 @@ def part_refinery(S, C, M, hrs):
                    "(%s) / %s" % (" + ".join(
                        "%s * %s" % (P(f), P(C["refine_wh"].get(m, 0.0)))
                        for m, f, _v in members), P(frac)),
-                   C["refine_wh"].get(name, 0.0), "Wh/kg", mkeys)
+                   C["refine_wh"].get(name, 0.0), "Wh/kg",
+                   ["fm_" + m.replace(" ", "_").replace("-", "_")
+                    for m, _f, _v in members]
+                   + ["f_" + name.replace(" ", "_").replace("-", "_")]
+                   + mkeys)
             keys.append(short)
             continue
         keys.append(energy(name))
@@ -5554,7 +5806,7 @@ def part_refinery(S, C, M, hrs):
                "sum over the hold of kg * e_ref",
                " + ".join("%s * %s" % (P(kg), P(C["refine_wh"].get(n, 0.0)))
                           for n, kg in mix.items()),
-               M["refine_wh"], "Wh", keys,
+               M["refine_wh"], "Wh", ["T_hold"] + keys,
                # The kilograms are the knapsack's, which is laid out later:
                # it fills this same payload, so it is a table, not a step.
                "each phase's kilograms are what the hold's walk takes, in "
@@ -5564,7 +5816,7 @@ def part_refinery(S, C, M, hrs):
                "sum over phases of f * e_ref",
                " + ".join("%s * %s" % (P(f), P(C["refine_wh"].get(n, 0.0)))
                           for n, f, _p in C["phases"]),
-               C["refine_raw_wh"], "Wh/kg", keys)
+               C["refine_raw_wh"], "Wh/kg", ["T_bulk"] + keys)
         S.step("E_ref", "E_ref", "refining energy for this hold",
                "m_pay * e_raw", "%s * %s" % (P(M["m_pay"]),
                                              P(C["refine_raw_wh"])),
@@ -5579,7 +5831,7 @@ def part_refinery(S, C, M, hrs):
            "m_pay / (t_dig * r_plant)",
            "%s / (%s * %s)" % (P(M["m_pay"]), P(M["dig_yr"]),
                                P(C["refinery_rate"])),
-           M["refinery"], "kg", ["m_pay", "r_plant"],
+           M["refinery"], "kg", ["m_pay", "t_dig", "r_plant"],
            "it rides with the rig and is costed as the rig is")
     return M["refine_draw"]
 
@@ -5915,8 +6167,8 @@ def market_inputs(S, C, markets):
             split = import_budget(C, member, cap)
             if split:
                 budget, kind, share = split
-                if "budget" not in S.tag:
-                    S.put("budget", "B_dest", "what %s imports in a year"
+                if "import_kg" not in S.tag:
+                    S.put("import_kg", "B_dest", "what %s imports in a year"
                           % C["destination"], budget, "kg/yr",
                           cite_entry(stage2_path(),
                                      "IN_SPACE_ANNUAL_DEMAND_KG",
@@ -5937,7 +6189,7 @@ def market_inputs(S, C, markets):
                        "%s absorption ceiling" % market,
                        "B_dest * s_%s" % kind,
                        "%s * %s" % (P(budget), P(share)), cap, "kg/yr",
-                       ["budget", "share_%s" % kind],
+                       ["import_kg", "share_%s" % kind],
                        "Stage 2's annual_market_kg on every row of the class "
                        "this hold sells" if members else
                        "Stage 2's annual_market_kg on its row")
@@ -6082,7 +6334,7 @@ def part_market(S, out):
                          "Q (kg/yr)"], rates))
         S.block(D.table(["market", "Qm (kg/yr)", "Q / Qm worked out",
                          "Q / Qm", "multiplier worked out",
-                         "multiplier"], rows, "wide"))
+                         "multiplier"], rows, "wide"), key="T_curve")
         terms = []
         for phase, kg in mix.items():
             key = C["market_keys"].get(phase, phase)
@@ -6091,7 +6343,8 @@ def part_market(S, out):
         S.step("Rev", "Rev", "what one delivery sells",
                "sum over phases of kg * price * its market's multiplier",
                " + ".join(terms), rev["capped"]["value"], "$",
-               ["hold_value", "eps_d", "F", "T_miss"])
+               ["T_hold", "T_curve", "hold_value", "eps_d", "F", "T_miss"]
+               + phase_price_keys(S, C, mix))
     else:
         if rev.get("waves"):
             # calc 1.45.0 (`model_market_wave_clock`): the last wave sells
@@ -6226,12 +6479,13 @@ def part_market(S, out):
             S.block(D.table(["phase", "$/kg", "in the hold (kg)",
                              "allowance (kg)", "sold at full (kg)",
                              "full value worked out", "over (kg)",
-                             "surplus worked out", "value"], rows, "wide"))
+                             "surplus worked out", "value"], rows, "wide"),
+                    key="T_sale")
             S.step("Rev", "Rev", "what one delivery sells",
                    "sum over phases of sold * price"
                    + (", plus over * price * s" if surplus_frac > 0 else ""),
                    " + ".join(terms), rev["capped"]["value"], "$",
-                   ["window", "hold_value"]
+                   ["T_sale", "window", "hold_value"]
                    + (["surplus"] if surplus_frac > 0 else []))
         else:
             S.prose("The load is RESHAPED, not clipped: the ceilings go into "
@@ -6264,13 +6518,14 @@ def part_market(S, out):
                              "$" + P(step["take"] * step["price"])])
             S.block(D.table(["#", "phase", "tier", "price worked out", "$/kg",
                              "supply (kg)", "allowance (kg)", "sold (kg)",
-                             "value worked out", "value"], rows, "wide"))
+                             "value worked out", "value"], rows, "wide"),
+                    key="T_sale")
             S.step("Rev", "Rev", "what one delivery sells",
                    "sum over tiers of sold * price",
                    " + ".join("%s * %s" % (P(t["take"]), P(t["price"]))
                               for t in walk if t["take"] > 0),
                    rev["capped"]["value"], "$",
-                   ["window", "hold_value"]
+                   ["T_sale", "window", "hold_value"]
                    + (["surplus"] if surplus_frac > 0 else []))
     S.step("clearing", "clearing", "fraction of the unbounded hold that sold",
            "Rev / V_hold",
@@ -6327,7 +6582,7 @@ def part_searches(S, out):
                "max(1, min(1 / (%s * %s), %s))"
                % (P(best_frac), P(C["recovery"]),
                   P(C["cfg"].max_concentration_ratio)),
-               sweep["r_max"], "-", ["eps_rec", "r_cap"],
+               sweep["r_max"], "-", ["T_bulk", "eps_rec", "r_cap"],
                "above the body's own ratio the hold is pure best-phase and "
                "grade stops improving, while the costs do not; %s"
                % ("the cap binds here, because 1 / (f_best eps_rec) is "
@@ -6426,17 +6681,20 @@ def part_searches(S, out):
         S.put("F_steps", "F_steps", "rungs on the fleet ladder",
               C["cfg"].programme_search_steps, "-",
               cite_config("programme_search_steps"))
+        fleet_table(S, C, L, fleets)
         S.step("F_top", "F_top", "the largest fleet the coarse ladder priced",
-               "max of the fleets the ladder proposed",
+               "max of the fleets the ladder proposed and the body can feed",
                "max(%s)" % ", ".join(str(x) for x in fleets),
-               float(max(fleets)), "ships", ["F_max", "F_steps"],
+               float(max(fleets)), "ships", ["T_fleets", "F_max", "F_steps"],
                "%s against a cap of %s"
                % ("AT the cap: raising F_max could still improve this "
                   "answer" if max(fleets) >= C["cfg"].max_fleet_ships
                   else "under the cap", P(C["cfg"].max_fleet_ships)))
         S.step("W_top", "W_top", "the most campaigns per ship the ladder "
-               "tried", "max of 1 .. trips",
-               "max(%s)" % ", ".join(str(x) for x in ws), float(max(ws)),
+               "tried", "the largest W from 1 to trips the body can feed"
+               if max(ws) != M["trips"] else
+               "max(1, trips): every W from 1 to it is priced",
+               "max(1, %s)" % P(float(max(ws))), float(max(ws)),
                "-", ["trips"])
     else:
         S.prose("The programme search was OFF on this run "
@@ -6498,6 +6756,58 @@ def part_searches(S, out):
             rerun=rerun_fleet())
 
 
+def fleet_table(S, C, L, fleets):
+    """Where every fleet size on the ladder comes from, coarse and refined.
+
+    calc's `fleet_search_ladder` is a geometric grid rounded to whole ships
+    (or every fleet, when there are no more of them than rungs), and
+    `fleet_refinement` adds the winner's neighbours and the two geometric
+    midpoints beside it.  The page listed the fleets and derived none.
+    """
+    cfg = C["cfg"]
+    steps = max(2, int(cfg.programme_search_steps))
+    ladder = L["fleets"]
+    lo, hi = min(ladder), max(ladder)
+    rows, shown = [], set()
+
+    def kept(f):
+        """Whether the ladder priced a fleet of `f`, as the page says it."""
+        return ("priced" if f in fleets else
+                "dropped: past what the body can feed")
+    if hi - lo + 1 > steps:
+        for i in range(steps):
+            f = int(round(lo * (hi / lo) ** (i / (steps - 1))))
+            shown.add(f)
+            rows.append(["coarse", S.claim(
+                "round(%d * (%d / %d) ^ (%d / (%d - 1)))"
+                % (lo, hi, lo, i, steps), float(f), "a coarse fleet",
+                ["F_max", "F_steps"]), str(f), kept(f)])
+    else:
+        for f in ladder:
+            shown.add(f)
+            rows.append(["coarse", "every fleet up to F_max is a rung",
+                         str(f), kept(f)])
+    if shown != set(ladder):
+        raise AssertionError("the fleet ladder is %r, worked out as %r"
+                             % (ladder, sorted(shown)))
+    if L["refine"]:
+        best = min(L["coarse"], key=lambda r: r["obj"])["f"]
+        prev = max((f for f in ladder if f < best), default=None)
+        after = min((f for f in ladder if f > best), default=None)
+        made = {best - 1: "%d - 1" % best, best + 1: "%d + 1" % best}
+        for g in (prev, after):
+            if g is not None:
+                made.setdefault(int(round(math.sqrt(g * best))),
+                                "round(sqrt(%d * %d))" % (min(g, best),
+                                                          max(g, best)))
+        for f in sorted(set(r["f"] for r in L["refine"])):
+            rows.append(["refined", S.claim(made[f], float(f),
+                                            "a refined fleet"), str(f),
+                         "priced"])
+    S.block(D.table(["rung", "fleet worked out", "F", "kept"], rows),
+            key="T_fleets")
+
+
 def body_link(rep):
     """The body-budget link of a repair chain, or None."""
     while rep:
@@ -6544,7 +6854,7 @@ def body_budget_steps(S, out):
                 "price at this load: each would take more than the body "
                 "holds.")
         S.block(D.table(["N", "N x the feed (kg)", "the body m (kg)"],
-                        rows, "wide"))
+                        rows, "wide"), key="T_dropped")
     loads = M.get("loads")
     if not loads:
         return
@@ -6558,10 +6868,15 @@ def body_budget_steps(S, out):
     S.put("resize_tries", "n_tries", "how many of those rungs a smaller "
           "load is tried for", tries, "-",
           cite_code(calc_path(), "_LOAD_RESIZE_TRIES"))
+    S.step("n_dropped", "n_drop", "how many rungs were dropped",
+           "one for each row of that table",
+           " + ".join(["1"] * len(L["over"])) or "0", float(len(L["over"])),
+           "-", ["T_dropped"] if L["over"] else ["N_body"])
     S.step("load_stride", "stride", "every stride-th dropped rung is tried",
-           "max(1, floor(len(dropped) / n_tries))",
+           "max(1, floor(n_drop / n_tries))",
            "max(1, floor(%d / %d))" % (len(L["over"]), tries),
-           float(max(1, len(L["over"]) // tries)), "-", ["resize_tries"],
+           float(max(1, len(L["over"]) // tries)), "-",
+           ["n_dropped", "resize_tries"],
            "calc's <i>over[::max(1, len(over) // _LOAD_RESIZE_TRIES)]</i>")
     rows = []
     for ld in loads:
@@ -6653,12 +6968,13 @@ def part_reliability(S, out):
                 "mission." % rel["wave"] if rel["wave"] > 1 else
                 "Each mission reads the heritage of every one before it.")
         S.block(D.table(["mission", "heritage k", "success worked out",
-                         "p_k"], rows))
+                         "p_k"], rows), key="T_heritage")
         S.step("p_mining", "p_mining", "mining success, averaged over the "
                "programme", "sum of p_k / N",
                "(%s) / %d" % (" + ".join(P(t) for t in rel["terms"]),
                               len(rel["terms"])),
-               rel["p_mining"], "-", ["p_first", "alpha", "p_mature", "N"],
+               rel["p_mining"], "-",
+               ["T_heritage", "p_first", "alpha", "p_mature", "N"],
                "only mining learns; launch vehicles are mature and MTBF is "
                "an exposure, not a heritage question")
         S.step("P_succ", "P", "probability the mission delivers",
@@ -6860,7 +7176,7 @@ def part_cost(S, out):
               cite_config("learning_curve_rate"))
         n_m = P_["n"]
         expo = math.log(rate, 2)
-        S.step("lc_exp", "beta_LC", "Wright's-law exponent", "log2(b_LC)",
+        S.step("lc_exp", "beta_LC", "Wright's-law exponent", "log(b_LC, 2)",
                "log(%s, 2)" % P(rate), expo, "-", ["lc_rate"])
         # Every term written out, however many: an ellipsis is a Python
         # literal, so "1 ^ b + ... + 320 ^ b" PARSED, and the check rightly
@@ -6885,17 +7201,20 @@ def part_cost(S, out):
                 rows.append([S.claim(" + ".join(group), total,
                                      "learning-curve terms",
                                      uses=["lc_exp"]),
-                             P(total, 12)])
+                             exact(total)])
                 subtotals.append(exact(total))
             S.prose("The mean below runs over every unit of the "
                     "programme, so its terms are added here in groups, each "
                     "written out in full, and the step adds the groups.")
             S.block(D.table(["how it is worked out", "subtotal"], rows,
-                            "wide"))
+                            "wide"), key="T_learning")
             sub = "(%s) / %d" % (" + ".join(subtotals), n_m)
         S.step("lc", "LC", "learning-curve factor",
-               "mean over k = 1..N of k ^ beta_LC", sub,
-               K["lc"], "-", ["lc_exp", "N"],
+               "mean over k = %s of k ^ beta_LC"
+               % ("1 .. N" if n_m > LC_GROUP else
+                  ", ".join(str(k) for k in range(1, n_m + 1))), sub,
+               K["lc"], "-",
+               (["T_learning"] if n_m > LC_GROUP else []) + ["lc_exp", "N"],
                "Wright's law: each doubling of units costs b_LC of the last")
     else:
         S.put("lc", "LC", "learning-curve factor", K["lc"], "-",
@@ -7034,7 +7353,8 @@ def part_cost(S, out):
                "%s + %s + %s + %s + %s + %s"
                % (P(K["rig_total"]), P(lines["capsule"]), P(lines["plant"]),
                   P(lines["ep"]), P(lines["tank"]), P(lines["tps"])),
-               book, "$", ["C_rig_total", "L_capsule", "L_plant", "L_tank"],
+               book, "$", ["C_rig_total", "L_capsule", "L_plant", "L_tank"]
+               + [k for k in ("L_ep", "L_tps") if k in S.tag],
                "the rig at its FULL build cost: losing it on ascent destroys "
                "the whole unit however many missions were to share it")
         S.step("launch_ins", "C_ins", "launch insurance",
@@ -7096,7 +7416,8 @@ def part_cost(S, out):
            "%s * (%s + %s + %s)"
            % (P(C["cfg"].contingency_fraction), P(K["upfront_lines"]),
               P(ongoing_lines), P(K["handover"])),
-           K["contingency"], "$", ["zeta", "upfront_lines", "ongoing_lines"])
+           K["contingency"], "$",
+           ["zeta", "upfront_lines", "ongoing_lines", "handover"])
     if out["terms"]["wacc"]:
         S.put("wacc", "r_c", "cost of capital", K["wacc"], "/yr",
               cite_ops(C, "Cost of capital (WACC)"))
@@ -7207,7 +7528,7 @@ def part_answer(S, out):
 _ALLOWED = {"exp": math.exp, "sqrt": math.sqrt, "log": math.log,
             "pi": math.pi, "cos": math.cos, "sin": math.sin,
             "radians": math.radians, "floor": math.floor,
-            "min": min, "max": max, "abs": abs}
+            "min": min, "max": max, "abs": abs, "round": round}
 
 _WORD = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 _THOUSANDS = re.compile(r"(?<=\d),(?=\d\d\d)")
@@ -8013,6 +8334,91 @@ def report_untraced(sheet, html, quiet=False):
     return len(bad)
 
 
+# An unsigned number, its thousands commas only where three digits follow: a
+# list "max(1, 2, 3)" is three numbers, not "1," "2,".
+OPERAND = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?"
+                     r"(?:[eE][-+]?\d+)?")
+
+
+def loose_operands(sheet):
+    """Operands of a step that nothing the step cites holds.
+
+    A step names the tags it spends, and until master v1.99.15 nothing asked
+    whether its numbers were THOSE tags': the ceiling of a depot's market
+    cited a launch budget that shared its key, and one operand in five on a
+    detailed-phase page stood in a table no tag could name.  Every number in
+    a substitution must be the value of a cited row, a cell of a cited table,
+    or a constant the formula itself writes; 0 and 1 are arithmetic.  Returns
+    (operands read, [(tag, token, substitution)]).
+    """
+    value_of = {sheet.tag[k]: v for k, v in sheet.value.items()}
+    cells = {}
+    for tag, table in sheet.tables.items():
+        text = D.html.unescape(re.sub(r"<[^>]+>", " ", _CITE.sub(" ", table)))
+        cells[tag] = [as_number(t) for t in OPERAND.findall(text)]
+
+    def room(value, places):
+        """Half of a printed number's last place, and a few units of the
+        float itself: 11,450 (1 - 1e-9) sits exactly on the half."""
+        return (abs(value) * 5e-3 if places is None
+                else 0.5000005 * 10.0 ** -places + 8 * math.ulp(value))
+    read, loose = 0, []
+    for part in sheet.parts:
+        for row in part["rows"]:
+            if row[0] != "step":
+                continue
+            _k, tag, _s, _q, formula, sub, _v, _u, tags, _n = row
+            typed = set(as_number(t)[0] for t in OPERAND.findall(
+                D.html.unescape(re.sub(r"<[^>]+>", " ", str(formula)))))
+            for token in OPERAND.findall(str(sub)):
+                value, places = as_number(token)
+                if value is None or value in (0.0, 1.0) or value in typed:
+                    continue
+                read += 1
+                near = room(value, places)
+                held = False
+                for t in tags:
+                    if t in cells:
+                        held = any(abs(value - c) <= max(near, room(c, d))
+                                   for c, d in cells[t])
+                    else:
+                        v = value_of.get(t)
+                        held = (isinstance(v, numbers.Real)
+                                and abs(value - abs(float(v))) <= near)
+                    if held:
+                        break
+                if not held:
+                    loose.append((tag, token, str(sub)[:90]))
+    return read, loose
+
+
+def report_operands(sheet, quiet=False):
+    """Print the operand check, and return the number of findings."""
+    read, loose = loose_operands(sheet)
+    if not quiet:
+        print("  operands   %d of %d numbers the steps spend are in a row or "
+              "table the step cites, or written in its formula, %d are NOT"
+              % (read - len(loose), read, len(loose)))
+        for tag, token, sub in loose:
+            print("     ! %-5s %-16s in %s" % (tag, token, sub))
+    return len(loose)
+
+
+def operands_self_test(sheet):
+    """Point one step at another step's tag, and confirm it is reported."""
+    before, caught = len(loose_operands(sheet)[1]), False
+    for part in sheet.parts:
+        for n, row in enumerate(part["rows"]):
+            if row[0] == "step" and row[1] == sheet.tag["obj"]:
+                part["rows"][n] = row[:8] + ([sheet.tag["d0"]],) + row[9:]
+                caught = len(loose_operands(sheet)[1]) > before
+                part["rows"][n] = row
+    print("  self-test  " + ("a step citing a row it does not spend is "
+                             "caught: the operand check can fail" if caught
+                             else "*** A MISCITED STEP WENT UNNOTICED ***"))
+    return 0 if caught else 1
+
+
 def report_unspent(sheet, quiet=False):
     """Print the inputs no step spends, and return how many there are.
 
@@ -8455,7 +8861,9 @@ def named_sources(text):
 
 def quoted(sentences):
     """Sentences as the page quotes them: escaped, each in its own quotes."""
-    return " ".join("&ldquo;%s&rdquo;" % D.esc(s) for s in sentences)
+    return " ".join("&ldquo;%s&rdquo;"
+                    % D.esc(s.replace(_VS_EMOJI, _VS_TEXT))
+                    for s in sentences)
 
 
 def row_cites(sentences):
@@ -8802,7 +9210,7 @@ def report_backing(sheet, html, quiet=False):
     drifted from the sheet, and a flagged entry whose row carries no flag is
     the page saying two different things about one number.
     """
-    tags = set(sheet.tag.values())
+    tags = set(t for t in sheet.tag.values() if t[0] in "IS")
     entries = re.findall(r'<td class="tag" id="b-([IS]\d+)">', html)
     inline = set(re.findall(r'<td class="tag" id="r-([IS]\d+)">'
                             r'(?:(?!</tr>).)*?class="nb"', html, re.S))
@@ -9149,6 +9557,7 @@ th{font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;
 .note{color:var(--mute);font-size:.72rem;font-family:inherit;
       font-style:italic;}
 .prose{color:var(--ink);font-size:.8rem;}
+.cap{margin:.5rem 0 .15rem;font-weight:700;font-size:.8rem;break-after:avoid;}
 .card{border:.5px solid var(--ink);padding:.35rem .55rem;
       margin:.4rem 0 .5rem;}
 .card table{margin:0;font-size:.76rem;}
@@ -10049,6 +10458,7 @@ def sweep(args):
             bad = (report_substitutions(sheet, quiet=True)
                    + report_origins(sheet, quiet=True)
                    + report_untraced(sheet, html, quiet=True)
+                   + report_operands(sheet, quiet=True)
                    + report_dials(html, quiet=True)
                    + report_placeholders(sheet, html, quiet=True)
                    + report_references(sheet, html, quiet=True)
@@ -10071,6 +10481,7 @@ def sweep(args):
             report_substitutions(sheet)
             report_origins(sheet)
             report_untraced(sheet, html)
+            report_operands(sheet)
             report_dials(html)
             report_placeholders(sheet, html)
             report_references(sheet, html)
@@ -10252,7 +10663,8 @@ def main(argv=None):
     sheet = build_sheet(out)
     html = document(out, sheet, args.font, args.paper)
     bad = (report_substitutions(sheet) + report_origins(sheet)
-           + report_untraced(sheet, html) + report_unspent(sheet)
+           + report_untraced(sheet, html) + report_operands(sheet)
+           + report_unspent(sheet)
            + report_dials(html)
            + report_placeholders(sheet, html)
            + report_backing(sheet, html)
@@ -10264,6 +10676,7 @@ def main(argv=None):
         bad += report_paper(html, args.paper)
     if args.self_test and (self_test(sheet) + origins_self_test(sheet)
                            + unspent_self_test(sheet)
+                           + operands_self_test(sheet)
                            + dial_self_test(html)
                            + placeholder_self_test(sheet, html)
                            + backing_self_test(sheet, html)
@@ -10462,7 +10875,10 @@ def branch_test(winner, label, quiet=False):
            + report_origins(sheet, quiet=True)
            + report_untraced(sheet, html, quiet=True))
     short = chosen["name"].replace(" ", "_").replace("-", "_")
-    drawn = "dl_%s" % short in sheet.tag
+    drawn = any(row[0] == "step" and "c_down" in str(row[4])
+                and row[1] == sheet.tag.get(key)
+                for part in sheet.parts for row in part["rows"]
+                for key in ("P_%s" % short, "Pa_%s" % short))
     if not quiet:
         print("  branch     %s shipped home on a counterfactual table: the "
               "step is %s, and the page has %d finding(s)"
