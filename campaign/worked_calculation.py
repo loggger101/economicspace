@@ -465,7 +465,7 @@ GR_FLAGS = ("model_raw_excavation_power", "model_rig_calendar_cadence",
             "search_concentration_past_purity", "refit_rtg_ceiling",
             "relax_oscillating_sizing",
             # The other five of the sixteen, settled the same way.  Until
-            # master v1.99.14 the derivation read the apsis flag off the live
+            # master v1.99.15 the derivation read the apsis flag off the live
             # config and modelled none of the other four, and the gto
             # beneficiated 2014 UV210 sized its return on a delta-v 23 m/s
             # short of the one its run's coast boil-off charged.

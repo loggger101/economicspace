@@ -5915,7 +5915,7 @@ def part_market(S, out):
                 "payloads on the market over one mission's duration.  P / P0 "
                 "= (1 + Q / Qm) ^ (-1 / eps), and exactly 1 where Q / Qm is "
                 "not above 1e-9." % residual)
-        rows = []
+        rows, rates = [], []
         for market in sorted(rev["pooled"]):
             kg = rev["pooled"][market]
             cap = C["market_kg"].get(market, 0.0)
@@ -5943,12 +5943,13 @@ def part_market(S, out):
                 mult_work = ("1: no ceiling, so no curve" if fill is None
                              else "1: Q / Qm is not above 1e-9, below which "
                                   "the model holds the price")
-            rows.append([D.esc(market), P(kg), rate_work, P(rate),
-                         P(cap) if cap else "-", fill_work,
+            rates.append([D.esc(market), P(kg), rate_work, P(rate)])
+            rows.append([D.esc(market), P(cap) if cap else "-", fill_work,
                          "-" if fill is None else P(fill), mult_work,
                          P(mult, 12)])
         S.block(D.table(["market", "pooled kg", "rate worked out",
-                         "Q (kg/yr)", "Qm (kg/yr)", "Q / Qm worked out",
+                         "Q (kg/yr)"], rates))
+        S.block(D.table(["market", "Qm (kg/yr)", "Q / Qm worked out",
                          "Q / Qm", "multiplier worked out",
                          "multiplier"], rows, "wide"))
         terms = []
@@ -6232,14 +6233,18 @@ def part_searches(S, out):
                 "search then refines at centre / sqrt(step) and centre x "
                 "sqrt(step) around the best rung, the best rung no repair "
                 "touched and the best rung the loop did not damp (calc "
-                "v1.27.0 and v1.28.0), each where it differs%s.  The second "
-                "column works each ratio out."
+                "v1.27.0 and v1.28.0), each where it differs%s.  The first "
+                "table works each ratio out and the second prices its mission."
                 % (ref("answer"),
                    "; past purity the grid is r_lo x step_past ^ i, refined "
                    "the same way around its own best rung"
                    if sweep.get("past_step") is not None else ""))
-        rows = []
-        for (kind, ratio, won), how in zip(sweep["rungs"], sweep["how"]):
+        # Two tables, because the working in with the mission's ten columns
+        # ran past the paper's edge.
+        rows, ratios = [], []
+        for i, ((kind, ratio, won), how) in enumerate(
+                zip(sweep["rungs"], sweep["how"]), 1):
+            rung = "%d %s" % (i, kind)
             mark = " <b>argmin</b>" if (kind, ratio) == (
                 sweep["winner"][0], sweep["winner"][1]) else ""
             if how["kind"] == "coarse":
@@ -6251,27 +6256,28 @@ def part_searches(S, out):
             else:
                 work = "%s %s %s ^ 0.5" % (exact(how["centre"]), how["op"],
                                            exact(how["step"]))
-            worked = S.claim(work, ratio, "the %s rung's ratio" % kind)
+            ratios.append([rung, S.claim(work, ratio, "the %s rung's ratio"
+                                         % kind, ["r_max"]), P(ratio)])
             if won is None:
                 # A rung where no mission closes: `concentration_sweep`
                 # keeps it and the winner skips it, and indexing it here
                 # crashed the sheet on the first body that had one.
-                rows.append([kind, worked, P(ratio), "-", "-", "-", "-", "-",
+                rows.append([rung, P(ratio), "-", "-", "-", "-", "-",
                              "-", "no mission closes at this ratio", "-"])
                 continue
             best = won["ladder"]["best"]
             obj = S.claim("%s / %s" % (P(best["cost"]["total"]),
                                        P(best["expected"])), best["obj"],
                           "objective at ratio %s" % P(ratio))
-            rows.append([kind, worked, P(ratio), P(won["M"]["m_pay"]),
+            rows.append([rung, P(ratio), P(won["M"]["m_pay"]),
                          P(won["M"]["feed"]),
                          "$" + P(best["rev"]["delivered"]),
                          "(%d, %d)" % (best["f"], best["w"]),
                          P(best["cost"]["total"], 12),
                          P(best["expected"], 12), obj,
                          P(best["obj"]) + mark])
-        S.block(D.table(["rung", "ratio worked out", "ratio",
-                         "payload (kg)", "feed (kg)",
+        S.block(D.table(["rung", "ratio worked out", "ratio"], ratios))
+        S.block(D.table(["rung", "ratio", "payload (kg)", "feed (kg)",
                          "delivered $/kg", "best (F, W)", "total cost $",
                          "expected revenue $", "objective worked out",
                          "cost / revenue"], rows, "wide"),
@@ -7859,6 +7865,41 @@ def report_untraced(sheet, html, quiet=False):
         for token, where in bad:
             print("     ! %-18s ... %s" % (token, where))
     return len(bad)
+
+
+def report_unspent(sheet, quiet=False):
+    """Print the inputs no step spends, and return how many there are.
+
+    The sweep and the footer have read `Sheet.unspent` for its inputs since
+    it was written and `--check` never did, so one page said REGISTERED AND
+    NEVER SPENT in its footer and passed (the market ceilings of the
+    earth_surface raw searched winner at calc 1.17.7).
+    """
+    loose, _steps = sheet.unspent()
+    if not quiet:
+        print("  spent      %d of %d inputs are used by a step or a table's "
+              "working, %d are NOT"
+              % (sheet.n_input - len(loose), sheet.n_input, len(loose)))
+        for key in sorted(loose):
+            print("     ! %s %s" % (sheet.tag[key], key))
+    return len(loose)
+
+
+def unspent_self_test(sheet):
+    """Un-cite one input, and confirm it is reported."""
+    key = next(k for k in sorted(sheet.used)
+               if sheet.tag.get(k, "").startswith("I"))
+    before = report_unspent(sheet, quiet=True)
+    sheet.used.discard(key)
+    try:
+        caught = report_unspent(sheet, quiet=True) == before + 1
+    finally:
+        sheet.used.add(key)
+    print("  self-test  " + ("an input no step spends is caught: the spent "
+                             "check can fail" if caught else
+                             "*** AN UNSPENT INPUT WENT UNNOTICED ***"))
+    return 0 if caught else 1
+
 
 # ------------------------------------------------------- 16. the cross-checks
 def part_checks(S, out):
@@ -10065,7 +10106,8 @@ def main(argv=None):
     sheet = build_sheet(out)
     html = document(out, sheet, args.font, args.paper)
     bad = (report_substitutions(sheet) + report_origins(sheet)
-           + report_untraced(sheet, html) + report_dials(html)
+           + report_untraced(sheet, html) + report_unspent(sheet)
+           + report_dials(html)
            + report_placeholders(sheet, html)
            + report_backing(sheet, html)
            + report_references(sheet, html)
@@ -10075,6 +10117,7 @@ def main(argv=None):
     if args.pdf or args.print_test or args.self_test:
         bad += report_paper(html, args.paper)
     if args.self_test and (self_test(sheet) + origins_self_test(sheet)
+                           + unspent_self_test(sheet)
                            + dial_self_test(html)
                            + placeholder_self_test(sheet, html)
                            + backing_self_test(sheet, html)
@@ -10088,8 +10131,8 @@ def main(argv=None):
         return 1
     if args.check:
         print("  OK  every substitution reproduces the value beside it, "
-              "every input names where it came from, every number on the "
-              "page comes from one of them, every dial is tabulated, no "
+              "every input names where it came from and is spent, every "
+              "number on the page comes from one of them, every dial is tabulated, no "
               "answer is stated without its working, and it prints in black")
         return 0
     html = typeset(html)
