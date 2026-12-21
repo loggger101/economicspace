@@ -455,6 +455,21 @@ archives hold up.** No model code moves and no stamp moves.
 - **A market the curve does not move is a comparison, worked** (Q / Qm beside
   the 1e-9 floor), where the table remarked that "the market does not feel
   it" and left the ceiling an input no step spent.
+- **What Stage 2 works out, worked out.** The refining deduction stood as
+  one unbacked input per phase, some twenty a page. It is
+  `kWh/kg x ($800/W over 15 years at full output) + $300,000 / (100 kg/yr x
+  15 yr)`, so each is a step on one energy cell and four constants, three of
+  them citing the Stage 3 rows they restate; the formula gives every cell of
+  every price release on disk to the last digit of its CSV. An in-space
+  market ceiling is the depot's import budget times its class's share, each
+  cited to its own line. A frozen table without the energy column keeps its
+  cell's citation.
+- **The checks.** `--check` now fails on an input no step spends (only the
+  sweep did), and a citation to an entry of a table is held to the value
+  there, where the entry's name had been enough; `--self-test` plants both.
+  An untraced number is reported where it stands, not at the first number
+  containing its digits. The concentration table is two, since one ran past
+  the paper's edge.
 
 Measured 2026-12-20:
 

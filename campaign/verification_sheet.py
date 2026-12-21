@@ -769,6 +769,13 @@ def cargo_path():
     return os.path.abspath(sc.__file__)
 
 
+def stage2_path():
+    """The installed spacevalue's catalog code, which writes the Stage 2
+    table: its constants, not its prices."""
+    import spacevalue.catalog as vc
+    return os.path.abspath(vc.__file__)
+
+
 def spacecost_delivery_path():
     """The installed spacecost's delivery chains, where the chain is typed."""
     import spacecost.delivery as sd
@@ -1033,6 +1040,110 @@ def cite_column(C, name, column, why=""):
                       column=column)
     return (("%s.  <span class='src'>%s</span>" % (where, why) if why
              else where + ".") + stage2_limits(C, column, name))
+
+
+# WHAT STAGE 2 WORKS OUT, WORKED OUT.  Two of its columns are arithmetic on a
+# handful of constants, and until master v1.99.15 every cell of them stood as
+# an input of its own, twenty to a page, each marked as resting on nothing.
+# Each name is spacevalue's, with the Stage 3 row it restates.
+_REFINERY_CONSTANTS = (
+    ("ref_w", "c_W,ref", "in-space power, installed",
+     "_INSPACE_POWER_USD_PER_W", "$/W", "Power system (solar + battery)"),
+    ("ref_life", "L_ref", "refinery plant life",
+     "_INSPACE_PLANT_LIFE_YR", "yr", None),
+    ("ref_hw", "c_plant", "refinery hardware",
+     "_INSPACE_PLANT_USD_PER_KG", "$/kg", "Mining payload recurring cost"),
+    ("ref_rate", "q_plant", "feed a kilogram of plant works in a year",
+     "_INSPACE_PLANT_THROUGHPUT_KG_YR", "kg/yr",
+     "In-space processing plant throughput"),
+)
+
+
+def stage2_kwh(S, C, mineral, value):
+    """Register one Stage 2 row's refining energy once; return its key."""
+    key = "kwh_" + re.sub(r"\W+", "_", mineral).strip("_")
+    if key not in S.tag:
+        S.put(key, "e_kWh,%s" % mineral, "%s refining energy, as Stage 2 "
+              "states it" % mineral, value, "kWh/kg",
+              cite_column(C, mineral, "refining_kwh_per_kg"))
+    return key
+
+
+def refining_deduction(S, C, base, key, value):
+    """Stage 2's refining deduction for `base`, worked out, or its cell.
+
+    `in_space_processing_cost_usd_per_kg` is the row's energy at the capital
+    cost of a kilowatt-hour in space plus the amortised plant.  A frozen
+    table from before the energy column (mineral_value 1.11.0) does not say
+    what energy it used, and a table the installed constants do not reproduce
+    was written with others: both are cited at the cell instead.
+    """
+    import spacevalue.catalog as vc
+    row = C["minerals"][C["minerals"]["name"] == base].iloc[0]
+    kwh = row.get("refining_kwh_per_kg")
+    w, life, hw, rate = [float(getattr(vc, c[3]))
+                         for c in _REFINERY_CONSTANTS]
+    per_w = life * 365.25 * 24.0
+    usd_kwh = w / per_w * 1000.0
+    plant = hw / (rate * life)
+    if not present(kwh) or not math.isclose(
+            float(kwh) * usd_kwh + plant, value, rel_tol=1e-15):
+        S.put(key, "c_ref,%s" % base, "%s on-site refining" % base, value,
+              "$/kg", cite_column(C, base, "in_space_processing_usd_per_kg",
+                                  REFINING_NOTE))
+        return
+    if "ref_kwh" not in S.tag:
+        ops = C["ops"]
+        for (k, sym, what, name, unit, restates), v in zip(
+                _REFINERY_CONSTANTS, (w, life, hw, rate)):
+            hit = (ops[ops["category"] == restates] if restates else [])
+            same = len(hit) and float(hit.iloc[0]["value"]) == v
+            S.put(k, sym, what, v, unit,
+                  cite_code(stage2_path(), name)
+                  + (", restating "
+                     + cite_ops(C, restates).replace("<b>Read from</b> ", "")
+                     if same else ""))
+        S.step("ref_h", "h_W", "energy an installed watt gives over that life",
+               "L_ref * 365.25 * 24", "%s * 365.25 * 24" % P(life), per_w,
+               "Wh/W", ["ref_life"], "at full output for the whole life")
+        S.step("ref_kwh", "c_kWh", "capital cost of a kilowatt-hour in space",
+               "c_W,ref / h_W * 1000", "%s / %s * 1000" % (P(w), P(per_w)),
+               usd_kwh, "$/kWh", ["ref_w", "ref_h"])
+        S.step("ref_plant", "c_amort", "plant, per kilogram of feed refined",
+               "c_plant / (q_plant * L_ref)",
+               "%s / (%s * %s)" % (P(hw), P(rate), P(life)), plant, "$/kg",
+               ["ref_hw", "ref_rate", "ref_life"])
+    S.step(key, "c_ref,%s" % base, "%s on-site refining" % base,
+           "e_kWh * c_kWh + c_amort",
+           "%s * %s + %s" % (P(float(kwh)), P(usd_kwh), P(plant)), value,
+           "$/kg", [stage2_kwh(S, C, base, float(kwh)), "ref_kwh",
+                    "ref_plant"],
+           parsed_note(float(kwh) * usd_kwh + plant, value))
+
+
+def import_budget(C, member, cap):
+    """(budget, class, share) where `cap` is a depot's import budget times
+    `member`'s class share as the installed spacevalue has them, else None."""
+    import spacevalue.catalog as vc
+    budget = vc.IN_SPACE_ANNUAL_DEMAND_KG.get(C["destination"])
+    hit = C["minerals"][C["minerals"]["name"] == member]
+    if budget is None or not len(hit):
+        return None
+    if str(hit.iloc[0].get("value_route")) == "shipped to Earth":
+        return None
+    kind = vc._COMMODITY_CLASS.get(member)
+    share = vc._DEMAND_SHARE_BY_CLASS.get(kind)
+    if share is None or budget * share != cap:
+        return None
+    return budget, kind, share
+
+
+def cite_entry(path, name, key):
+    """One entry of a module-level table, by the line it is typed on, with
+    the source its comment names."""
+    line = py_dict_line(path, name, key)
+    return (read_from(path, line=line, entry="%s['%s']" % (name, key))
+            + comment_cites(path, line))
 
 
 # WHAT A STAGE 2 COLUMN'S VALUE IS, AS campaign/stage2/PROVENANCE.md RECORDS IT
@@ -2423,10 +2534,7 @@ def part_prices(S, out):
                  "terrestrial price as zero.</span>")
               + stage2_limits(C, "terrestrial_price_usd_per_kg", base))
         if pp["route"] == "used in space":
-            S.put("c_%s" % short, "c_ref,%s" % base,
-                  "%s on-site refining" % base, pp["refining"], "$/kg",
-                  cite_column(C, base, "in_space_processing_usd_per_kg",
-                              REFINING_NOTE))
+            refining_deduction(S, C, base, "c_%s" % short, pp["refining"])
         if pp["route"] == "used in space" and refinery:
             # calc v1.25.0: the refinery is flown, so the phase sells at the
             # price BEFORE the deduction: the net price plus what it took off.
@@ -5392,23 +5500,14 @@ def part_refinery(S, C, M, hrs):
         value = C["refine_wh"].get(name, 0.0)
         row = "silicates" if name.startswith("other") else name
 
-        def kwh(mineral, kwh_value):
-            """One Stage 2 row's refining energy, as the cell holds it."""
-            key = "kwh_" + re.sub(r"\W+", "_", mineral).strip("_")
-            if key not in S.tag:
-                S.put(key, "e_kWh,%s" % mineral, "%s refining energy, as "
-                      "Stage 2 states it" % mineral, kwh_value, "kWh/kg",
-                      cite_column(C, mineral, "refining_kwh_per_kg"))
-            return key
-
         if how.get("route") == "refined" and (how["terms"] or how["own_kwh"]):
             terms, uses = [], []
             if how["own_kwh"]:
                 terms.append("%s * 1000" % P(how["own_kwh"]))
-                uses.append(kwh(row, how["own_kwh"]))
+                uses.append(stage2_kwh(S, C, row, how["own_kwh"]))
             for element, f, k in how["terms"]:
                 terms.append("%s * %s * 1000" % (P(f), P(k)))
-                uses.append(kwh(element, k))
+                uses.append(stage2_kwh(S, C, element, k))
             S.step(short, "e_ref,%s" % name, "%s taken apart" % name,
                    "1000 (own kWh/kg + sum of yield * element kWh/kg)",
                    " + ".join(terms), value, "Wh/kg", uses,
@@ -5427,7 +5526,7 @@ def part_refinery(S, C, M, hrs):
                         .iloc[0]["refining_kwh_per_kg"])
             S.step(short, "e_ref,%s" % name, "%s refining energy" % name,
                    "e_kWh * 1000", "%s * 1000" % P(own), value, "Wh/kg",
-                   [kwh(row, own)], "refined as it is, in Wh")
+                   [stage2_kwh(S, C, row, own)], "refined as it is, in Wh")
         return short
 
     rows, keys = [], []
@@ -5813,6 +5912,38 @@ def market_inputs(S, C, markets):
             # The routing rule is said under the first ceiling only; it was
             # the same sentence under all nine, and again in part 18.
             member, members = market_member(C, market)
+            split = import_budget(C, member, cap)
+            if split:
+                budget, kind, share = split
+                if "budget" not in S.tag:
+                    S.put("budget", "B_dest", "what %s imports in a year"
+                          % C["destination"], budget, "kg/yr",
+                          cite_entry(stage2_path(),
+                                     "IN_SPACE_ANNUAL_DEMAND_KG",
+                                     C["destination"]))
+                if "share_%s" % kind not in S.tag:
+                    S.put("share_%s" % kind, "s_%s" % kind,
+                          "share of it the %s class can take" % kind, share, "-",
+                          cite_entry(stage2_path(), "_DEMAND_SHARE_BY_CLASS",
+                                     kind)
+                          + ("" if first else
+                             ".  <span class='src'>An allocation, not an "
+                             "observed demand: no source apportions a depot's "
+                             "imports by class (General_Research rc-726).  Every "
+                             "commodity of a class draws on the class's one "
+                             "share, and one flown home is bounded by world "
+                             "production instead.</span>"))
+                S.step(key, "Cap_%s" % market,
+                       "%s absorption ceiling" % market,
+                       "B_dest * s_%s" % kind,
+                       "%s * %s" % (P(budget), P(share)), cap, "kg/yr",
+                       ["budget", "share_%s" % kind],
+                       "Stage 2's annual_market_kg on every row of the class "
+                       "this hold sells" if members else
+                       "Stage 2's annual_market_kg on its row")
+                first = S.first_cap = first or market
+                keys[market] = key
+                continue
             S.put(key, "Cap_%s" % market, "%s absorption ceiling" % market,
                   cap, "kg/yr",
                   "%s%s, %s."
@@ -6242,9 +6373,7 @@ def part_searches(S, out):
         # Two tables, because the working in with the mission's ten columns
         # ran past the paper's edge.
         rows, ratios = [], []
-        for i, ((kind, ratio, won), how) in enumerate(
-                zip(sweep["rungs"], sweep["how"]), 1):
-            rung = "%d %s" % (i, kind)
+        for (kind, ratio, won), how in zip(sweep["rungs"], sweep["how"]):
             mark = " <b>argmin</b>" if (kind, ratio) == (
                 sweep["winner"][0], sweep["winner"][1]) else ""
             if how["kind"] == "coarse":
@@ -6256,20 +6385,20 @@ def part_searches(S, out):
             else:
                 work = "%s %s %s ^ 0.5" % (exact(how["centre"]), how["op"],
                                            exact(how["step"]))
-            ratios.append([rung, S.claim(work, ratio, "the %s rung's ratio"
+            ratios.append([kind, S.claim(work, ratio, "the %s rung's ratio"
                                          % kind, ["r_max"]), P(ratio)])
             if won is None:
                 # A rung where no mission closes: `concentration_sweep`
                 # keeps it and the winner skips it, and indexing it here
                 # crashed the sheet on the first body that had one.
-                rows.append([rung, P(ratio), "-", "-", "-", "-", "-",
+                rows.append([kind, P(ratio), "-", "-", "-", "-", "-",
                              "-", "no mission closes at this ratio", "-"])
                 continue
             best = won["ladder"]["best"]
             obj = S.claim("%s / %s" % (P(best["cost"]["total"]),
                                        P(best["expected"])), best["obj"],
                           "objective at ratio %s" % P(ratio))
-            rows.append([rung, P(ratio), P(won["M"]["m_pay"]),
+            rows.append([kind, P(ratio), P(won["M"]["m_pay"]),
                          P(won["M"]["feed"]),
                          "$" + P(best["rev"]["delivered"]),
                          "(%d, %d)" % (best["f"], best["w"]),
@@ -7273,6 +7402,14 @@ def location_problem(loc, value, rows):
             keys = re.findall(r"\['([^']+)'\]", entry)
             if keys and keys[-1] not in text:
                 return "line %d is not the entry %s" % (loc["line"], entry)
+            if keys:
+                held = code_value(path, entry.split("[")[0])
+                for k in keys:
+                    held = held.get(k) if isinstance(held, dict) else None
+                if (isinstance(value, numbers.Real)
+                        and isinstance(held, numbers.Real)
+                        and not cell_holds(held, value)):
+                    return "%s is %r, the page says %r" % (entry, held, value)
             if not keys and not line_in_def(path, loc["line"], entry):
                 return "line %d is not inside %s" % (loc["line"], entry)
         if value is None or not isinstance(value, numbers.Real):
@@ -7523,7 +7660,8 @@ def untraced(sheet, html):
     text = VERSION.sub(" ", text)
     known = sheet_numbers(sheet)
     seen, bad = set(), []
-    for token in NUMBER.findall(text):
+    for found in NUMBER.finditer(text):
+        token = found.group()
         if token in seen:
             continue
         seen.add(token)
@@ -7531,7 +7669,9 @@ def untraced(sheet, html):
         if value is None or value == 0:
             continue
         if not is_traced(value, decimals, known):
-            i = text.find(token)
+            # The match's own place: `text.find` named the first number that
+            # merely CONTAINS it, and "12" was reported inside 2.828...12475.
+            i = found.start()
             bad.append((token, " ".join(text[max(0, i - 60):i + 30].split())))
     return len(seen), bad, reruns
 
@@ -7600,8 +7740,8 @@ def origins_self_test(sheet, quiet=False):
     back as a finding: the cell holds another value, the citation names a
     file with no directory, it points at a repository in prose, the line it
     names defines something else, the file does not exist, the row is not
-    in it, the constant on the line holds another value, and the line types
-    no such literal.  Returns the number of plants that went unnoticed.
+    in it, the constant on the line holds another value, the line types no such
+    literal, and the table entry it names holds another value.  Returns the number of plants that went unnoticed.
     """
     inputs = [(part, n, row) for part in sheet.parts
               for n, row in enumerate(part["rows"]) if row[0] == "input"]
@@ -7657,6 +7797,12 @@ def origins_self_test(sheet, quiet=False):
         row = item[2]
         plants.append(("a literal the line does not type", row[6],
                        float(row[4]) * 1.317 + 1.0))
+    item, loc = first(lambda l: l.get("line") and "['" in (l.get("entry")
+                                                           or ""))
+    if item:
+        row = item[2]
+        plants.append(("a table entry that holds another value", row[6],
+                       float(row[4]) * 1.317 + 1.0))
     missed = 0
     for what, source, value in plants:
         caught = bool(origin_problem(source, value, rows))
@@ -7664,10 +7810,10 @@ def origins_self_test(sheet, quiet=False):
         if not quiet or not caught:
             print("  origins    planted %s: %s"
                   % (what, "caught" if caught else "*** NOT CAUGHT ***"))
-    if len(plants) < 9:
-        print("  origins    *** ONLY %d OF 9 PLANTS FOUND A HOST ***"
+    if len(plants) < 10:
+        print("  origins    *** ONLY %d OF 10 PLANTS FOUND A HOST ***"
               % len(plants))
-        missed += 9 - len(plants)
+        missed += 10 - len(plants)
     return missed
 
 
