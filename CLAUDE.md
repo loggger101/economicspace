@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.11`, master `1.99.14` (checked by `verify_docs.py` check 2; the master
+calc `1.49.11`, master `1.99.15` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -387,6 +387,12 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   fast path reports it. Each was a last bit, and each a step the page showed.
   A choice the search makes (the apsis, under `offer_both_apsides`) is read
   off the row; a rule reproduces it only when the search did not price both.
+- **A repair is one link of a chain** (master v1.99.15): each solve that
+  breaks a ceiling is solved again under it, and that solve can break
+  another, so the page works out every link (`repair_chain`) in the model's
+  order, and shows what a search choice beat (the loads tried under the body
+  budget, both relaxed re-solves). A repair inside a re-solve carries no
+  relax rule, as calc's `_solved_under` passes none.
 - **The row decides the run, never this process.** Destination, ore state,
   market tier, depletion cap, prices, Stage 2 epoch and Stage 3 tables are read
   off the row or the file it came from (`run_setting`, `dials_in_force`,
@@ -396,7 +402,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   attaches the file's provenance; a shortcut returning a bare row silently
   falls back to the live config.
 - A run cannot read a file written after it ended: `run_could_read` compares
-  dates. When the model reads a dial on the **config** and the derivation on
+  dates. The catalog build it did read is kept: each
+  `asteroid_pipeline/_inputs_backup_<date>*` holds the build in force until
+  that date (`run_catalog`, `catalog_builds`), so never delete one; a
+  release's parquet there is trusted only at its manifest's sha256. When the model reads a dial on the **config** and the derivation on
   the **row**, they agree at the top and diverge in the tail.
 - Propellant price is recovered from the row's **outbound** cost / mass, snapped
   to the table's float where they agree. The Stage 2 pricing model is chosen by
@@ -424,6 +433,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   measured at the print stylesheet's width (`report_paper`); if the page count
   does not move with `--font`, the browser is shrinking an overflow. Never edit
   the file while a sweep runs.
+- A step cites every row and table its numbers come from (`S.block(key=)`
+  tags a table); `report_operands` holds each operand to them. A number Stage
+  2 works out is a step here too, on spacevalue's and spacecost's constants,
+  and falls back to its cell where those do not reproduce it.
 - A sheet input opens with `read_from`: the file the run read, its row and
   column, or `file:line`; `origins` opens it and finds the value there (a
   constant evaluated in its module, a literal read off its line), and a
