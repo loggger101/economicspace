@@ -7464,12 +7464,12 @@ def part_cost(S, out):
         S.step("cal_delta", "delta", "programme calendar charge",
                "(C_shared (cal_cost - 1) - (terminal / W) (cal_credit - 1)) "
                "(1 + zeta) mult_up",
-               "((%s * (%s - 1)) - (%s * (%s - 1))) * (1 + %s) * %s"
+               "((%s * (%s - 1)) - (%s / %s * (%s - 1))) * (1 + %s) * %s"
                % (P(K["programme_upfront"]), P(K["cal_cost"]),
-                  P(K["rig_credit_share"]), P(K["cal_credit"]),
+                  P(K["terminal"]), P(share), P(K["cal_credit"]),
                   P(C["cfg"].contingency_fraction), P(K["mult_up"])),
                K["delta"], "$", ["prog_up", "cal_cost", "cal_credit",
-                                 "rig_term", "zeta", "mult_up"])
+                                 "rig_term", "Wc", "zeta", "mult_up"])
     S.step("C_tot", "C_tot", "total cost of one mission of %d" % P_["n"],
            "upfront* mult_up + ongoing* mult_on + end*"
            + (" + delta" if K["delta"] != 0.0 else ""),

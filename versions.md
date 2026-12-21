@@ -463,10 +463,24 @@ archives hold up.** No model code moves and no stamp moves.
   every price release on disk to the last digit of its CSV. An in-space
   market ceiling is the depot's import budget times its class's share, each
   cited to its own line. A frozen table without the energy column keeps its
-  cell's citation.
+  cell's citation. What Stage 2 takes off a commodity flown home (the
+  downleg) is the same: a capsule and shield pushed off the depot by one
+  burn, plus a share of a recovery, worked out once a page; the installed
+  spacecost gives every table on disk, the frozen ones included, two of its
+  older rules among them.
+- **Every operand is where its step says it is.** A step names the rows it
+  spends, and nothing had asked whether its numbers were those rows'. Asked,
+  198 of 815 operands on 2018 DT's page were not: most stood in a table no
+  step could name, and some in a row the step left out (a refinery's dig
+  time, the handover in the contingency reserve). The tables steps spend now
+  carry tags (T1, T2, ...), cited as inputs are; the state the last pass was
+  solved at, the merged product's member fractions, and where every fleet on
+  the ladder comes from are worked out where they were only named; and
+  `--check` holds every number in a substitution to a cited row, a cell of a
+  cited table, or the formula itself.
 - **The checks.** `--check` now fails on an input no step spends (only the
   sweep did), and a citation to an entry of a table is held to the value
-  there, where the entry's name had been enough; `--self-test` plants both.
+  there, where the entry's name had been enough; `--self-test` plants each.
   An untraced number is reported where it stands, not at the first number
   containing its digits. The concentration table is two, since one ran past
   the paper's edge.
@@ -475,13 +489,14 @@ Measured 2026-12-20:
 
 | check | result |
 |---|---|
-| derived quantities, the sheet's checks, the unspent-input check and the narrative document's audit on every archive in `campaign/cells` (140, every destination, calc 1.17.7 to 1.49.10) | @@ALL@@ |
+| derived quantities, the sheet's checks, the unspent-input check and the narrative document's audit on every archive in `campaign/cells` (140, every destination, calc 1.17.7 to 1.49.10) | 140 of 140 hold up: every compared column bit-exact on every one, no finding in any check, every page inside the paper. 133 held up at master v1.99.13 |
 | forced repairs (the fairing shrunk to 0.4 and 0.1 of its volume on 2014 UV210 at gto and on 2002 AT4 and 2015 LQ21 at geo) | chains no archive holds (volume after a re-closed hold, launch liquid, volume after a feed budget), every step evaluated and traced; the one finding is the planted fairing volume, which its cited cell does not hold |
-| `--self-test` | @@SELF@@ |
+| `--self-test` | every plant caught on six archives (cislunar, leo, gto, mars_surface and both earth_surface shapes) |
 | `verify_docs.py` | OK |
 
 What it does not settle: the inputs flagged NEED BACKING on a page are
-reference rows whose source names no published work. They are
+settings, judgements and reference rows whose source names no published
+work (23 to 125 a winner, most on the detailed-phase pages). The rows are
 spacevalue's and spacecost's to source, and the page says so rather than
 inventing one.
 

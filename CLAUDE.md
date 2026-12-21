@@ -432,6 +432,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   measured at the print stylesheet's width (`report_paper`); if the page count
   does not move with `--font`, the browser is shrinking an overflow. Never edit
   the file while a sweep runs.
+- A step cites every row and table its numbers come from (`S.block(key=)`
+  tags a table); `report_operands` holds each operand to them. A number Stage
+  2 works out is a step here too, on spacevalue's and spacecost's constants,
+  and falls back to its cell where those do not reproduce it.
 - A sheet input opens with `read_from`: the file the run read, its row and
   column, or `file:line`; `origins` opens it and finds the value there (a
   constant evaluated in its module, a literal read off its line), and a
