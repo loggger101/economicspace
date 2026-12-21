@@ -273,12 +273,15 @@ impl LoopGrid {
         let mut won: Option<(usize, usize, bool, usize)> = None;
         let mut counts = [0u64; 4];
 
+        // calc 1.49.12: pass 1 collects every slot that reaches the power
+        // sources, with its bound, in loop order; nothing is searched yet.
+        struct Slot { ci: usize, di: usize, isru: bool, pm: usize, rtg: bool, b: Option<(f64, f64)> }
+        let mut slots: Vec<Slot> = Vec::new();
         for (ci, &(pi, leo, leo_ok)) in self.combos.iter().enumerate() {
             let prop = &self.props[pi];
             let modes = &isru_modes[pi];
             for di in first_dv..n_dv {
                 for &isru in modes {
-                    // ── stage 1 ──
                     let Some(pf) = prop.pf else { continue };
                     if !leo_ok {
                         continue;
@@ -311,7 +314,6 @@ impl LoopGrid {
                     if !pass1 {
                         continue;
                     }
-                    // ── stage 2 ──
                     if let Some(sc) = prop.sc {
                         let native2 = match (sc, pf2, &ops_n, dv[di], wait, leo, solar_n, structure_n) {
                             (Some(sc), Some(pf2), Some(o), Some(d), Some(w), Some(leo), Some(sw), Some(sf)) => {
@@ -330,88 +332,122 @@ impl LoopGrid {
                             continue;
                         }
                     }
-                    // ── the power sources ──
                     let mut bkey: Option<(f64, f64)> = None;
                     for (pm, &rtg) in power_rtg.iter().enumerate() {
                         let hslot = ci * 2 + isru as usize;
-                        if bound_on {
-                            if bkey.is_none() {
-                                if handles[hslot].is_none() {
-                                    handles[hslot] = Some(handle.call1((ci, isru))?);
+                        if bound_on && bkey.is_none() {
+                            if handles[hslot].is_none() {
+                                handles[hslot] = Some(handle.call1((ci, isru))?);
+                            }
+                            let h = handles[hslot].as_ref().unwrap();
+                            let native = match (h.downcast_exact::<M3fHandle>(), dv[di]) {
+                                (Ok(hh), Some(d)) => hh.get().bound_native(&Cand {
+                                    dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
+                                    isru, power_rtg: false, target_ratio: 1.0, beneficiate: None,
+                                    dv_capture_m_s: d.4, relax: false,
+                                }),
+                                _ => None,
+                            };
+                            bkey = Some(match native {
+                                Some(k) => {
+                                    counts[1] += 1;
+                                    k
                                 }
-                                let h = handles[hslot].as_ref().unwrap();
-                                let native = match (h.downcast_exact::<M3fHandle>(), dv[di]) {
-                                    (Ok(hh), Some(d)) => hh.get().bound_native(&Cand {
-                                        dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
-                                        isru, power_rtg: false, target_ratio: 1.0, beneficiate: None,
-                                        dv_capture_m_s: d.4, relax: false,
-                                    }),
-                                    _ => None,
-                                };
-                                bkey = Some(match native {
-                                    Some(k) => {
-                                        counts[1] += 1;
-                                        k
-                                    }
-                                    None => bound.call1((ci, di, isru))?.extract::<(f64, f64)>()?,
-                                });
-                            }
-                            if tup_le(bkey.unwrap(), best_key) {
-                                continue;
-                            }
+                                None => bound.call1((ci, di, isru))?.extract::<(f64, f64)>()?,
+                            });
                         }
-                        if handles[hslot].is_none() {
-                            handles[hslot] = Some(handle.call1((ci, isru))?);
-                        }
-                        let h = handles[hslot].as_ref().unwrap();
-                        // the native search where it answers; Python's
-                        // `evaluate_combo` for this combo otherwise
-                        let mut answered: Option<(Option<Bound<'py, PyAny>>, (f64, f64))> = None;
-                        if let (Ok(hh), Some(d), Some(on_profit)) = (
-                            h.downcast_exact::<M3fHandle>(), dv[di],
-                            h.downcast_exact::<M3fHandle>().ok().and_then(|x| x.get().on_profit()),
-                        ) {
-                            let (ans, n) = hh.get().search_native(py, Cand {
-                                dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
-                                isru, power_rtg: rtg, target_ratio: 1.0, beneficiate: None,
-                                dv_capture_m_s: d.4, relax: false,
-                            })?;
-                            match ans {
-                                Ok(k) => {
-                                    counts[2] += n;
-                                    counts[3] += 1;
-                                    answered = Some(match k {
-                                        None => (None, (f64::NEG_INFINITY, f64::NEG_INFINITY)),
-                                        Some(k) => {
-                                            let key = frame::selection_key(&Some(k), on_profit);
-                                            (Some(frame::key_dict(py, &k)?.into_any()), key)
-                                        }
-                                    });
-                                }
-                                Err(_) => {}
+                        slots.push(Slot { ci, di, isru, pm, rtg, b: bkey });
+                    }
+                }
+            }
+        }
+        // the seed: the slot with the highest bound, the first of equals,
+        // searched first so its key also prunes slots BEFORE its place
+        // (calc's `evaluate_asteroid` says why the winner cannot move)
+        let mut seed: Option<usize> = None;
+        if bound_on {
+            for (k, s) in slots.iter().enumerate() {
+                if let Some(b) = s.b {
+                    if seed.map_or(true, |q| tup_gt(b, slots[q].b.unwrap())) {
+                        seed = Some(k);
+                    }
+                }
+            }
+        }
+        // one slot's search: the native search where it answers, else Python's
+        macro_rules! search_slot {
+            ($s:expr) => {{
+                let s = $s;
+                let hslot = s.ci * 2 + s.isru as usize;
+                if handles[hslot].is_none() {
+                    handles[hslot] = Some(handle.call1((s.ci, s.isru))?);
+                }
+                let h = handles[hslot].as_ref().unwrap();
+                let mut answered: Option<(Option<Bound<'py, PyAny>>, (f64, f64))> = None;
+                if let (Ok(hh), Some(d), Some(on_profit)) = (
+                    h.downcast_exact::<M3fHandle>(), dv[s.di],
+                    h.downcast_exact::<M3fHandle>().ok().and_then(|x| x.get().on_profit()),
+                ) {
+                    let (ans, n) = hh.get().search_native(py, Cand {
+                        dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
+                        isru: s.isru, power_rtg: s.rtg, target_ratio: 1.0, beneficiate: None,
+                        dv_capture_m_s: d.4, relax: false,
+                    })?;
+                    if let Ok(k) = ans {
+                        counts[2] += n;
+                        counts[3] += 1;
+                        answered = Some(match k {
+                            None => (None, (f64::NEG_INFINITY, f64::NEG_INFINITY)),
+                            Some(k) => {
+                                let key = frame::selection_key(&Some(k), on_profit);
+                                (Some(frame::key_dict(py, &k)?.into_any()), key)
                             }
-                        }
-                        let (result, key) = match answered {
-                            Some(a) => a,
-                            None => {
-                                let r = combo.call1((ci, di, isru, pm))?;
-                                if r.is_none() {
-                                    (None, (f64::NEG_INFINITY, f64::NEG_INFINITY))
-                                } else {
-                                    let t = r.downcast_exact::<PyTuple>()
-                                        .map_err(|_| PyTypeError::new_err("LoopGrid.run: combo answer"))?;
-                                    (Some(t.get_item(0)?), t.get_item(1)?.extract::<(f64, f64)>()?)
-                                }
-                            }
-                        };
-                        let Some(result) = result else { continue };
-                        if tup_gt(key, best_key) {
-                            best_key = key;
-                            best = Some(result);
-                            won = Some((ci, di, isru, pm));
+                        });
+                    }
+                }
+                match answered {
+                    Some(a) => a,
+                    None => {
+                        let r = combo.call1((s.ci, s.di, s.isru, s.pm))?;
+                        if r.is_none() {
+                            (None, (f64::NEG_INFINITY, f64::NEG_INFINITY))
+                        } else {
+                            let t = r.downcast_exact::<PyTuple>()
+                                .map_err(|_| PyTypeError::new_err("LoopGrid.run: combo answer"))?;
+                            (Some(t.get_item(0)?), t.get_item(1)?.extract::<(f64, f64)>()?)
                         }
                     }
                 }
+            }};
+        }
+        let seeded = match seed {
+            Some(k) => Some((k, search_slot!(&slots[k]))),
+            None => None,
+        };
+        let seed_key = seeded.as_ref().map(|(_, (_, key))| *key);
+        let mut seeded = seeded;
+        for (k, s) in slots.iter().enumerate() {
+            if bound_on {
+                let b = s.b.unwrap();
+                if tup_le(b, best_key) {
+                    continue;
+                }
+                // before the seed's place, a bound strictly under its key loses to it
+                if let (Some((q, _)), Some(sk)) = (&seeded, seed_key) {
+                    if k < *q && tup_gt(sk, b) {
+                        continue;
+                    }
+                }
+            }
+            let (result, key) = match &mut seeded {
+                Some((q, a)) if *q == k => (a.0.take(), a.1),
+                _ => search_slot!(s),
+            };
+            let Some(result) = result else { continue };
+            if tup_gt(key, best_key) {
+                best_key = key;
+                best = Some(result);
+                won = Some((s.ci, s.di, s.isru, s.pm));
             }
         }
         let bk = PyTuple::new(py, [best_key.0, best_key.1])?;
