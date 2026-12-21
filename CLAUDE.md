@@ -288,6 +288,7 @@ Traps in that table:
 |---|---|---|
 | `verify.py baseline / check / invariants` | the release checks; list in its own header | full `check` ~30 min; `--skip prune parallel` ~5 min |
 | `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md MODEL.md CLAUDE.md versions.md LESSONS.md` audits a reorganisation for dropped numbers |
+| `.github/workflows/rust.yml` | es_core built on Linux x86-64 and arm64 and held to calc's Python there (catalog-free checks, shadow, e2e, two plants) | same-host agreement only; the full gate stays local |
 | `verify_stage1.py` | pinned catalog release vs data contract, and the bytes on disk | never writes the catalog |
 | `tree_check.py` | disk content vs git index (shim over `samebytes.tree`) | run first by every harness |
 | `platform_check.py` | libm/numpy/pandas against `platform_reference.json` (shim over `samebytes.parity`) | a library version is not a defect; `--lock requirements-lock.txt` names which packages differ from the lock |
