@@ -9586,8 +9586,10 @@ def _payload_bound(
     flown was sized on already carried the one before it: at least the empty
     vehicle's, less the loop's 1% tolerance where a damped state is a blend.
     Boil-off moves w and b between passes, so that step is not taken with it
-    on.  Under `size_ep_on_flown_load`, and for the
-    return leg under ISRU, no stage is claimed beyond what is stated here.
+    on.  Under ISRU the model sizes the stage on `max_return_payload_kg`'s
+    placeholder load, whose return fuel is zero and whose outbound fuel is the
+    rig's and the empty vehicle's: `a` is pass 1's, b is zero and w is 1.
+    Under `size_ep_on_flown_load` no stage is claimed.
 
     PLANT.  `processing_power_w` at a stay of max(floor, F / rate): digging
     draws dig x min(F, F0) / floor, F0 the feed the floor stay digs, and
@@ -9640,7 +9642,7 @@ def _payload_bound(
               - config.mining_hardware_kg - base_home)
 
     # ── The electric stage per kg of fuel ────────────────────────────────────
-    e_kg = e_w = a = carried = root_a = 0.0
+    e_kg = e_w = a = sized = carried = root_a = 0.0
     units = 0                                  # 0 left behind, 1 one flown home, 2 either
     staged = (config.model_low_thrust_time and dv_penalty > 1.0
               and not config.size_ep_on_flown_load)
@@ -9654,8 +9656,9 @@ def _payload_bound(
             config)
         e_kg = e_kg / slack
         e_w = e_w / slack
+        a = float(pass1["m_outbound_prop"]) / slack
         if not isru:
-            a = float(pass1["m_outbound_prop"]) / slack
+            sized = beta
             root_a = math.sqrt(a)
             if config.separate_ep_units:
                 units = 2
@@ -9670,7 +9673,7 @@ def _payload_bound(
 
     def stage(m: float) -> Tuple[float, float]:
         """`(launch mass, watts)` of the stage under payload m."""
-        fuel = a + beta * (grow * m + d0 + carried)
+        fuel = a + sized * (grow * m + d0 + carried)
         if units == 0:
             return e_kg * fuel, e_w * fuel
         one = w * (e_kg * fuel)

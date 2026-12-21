@@ -1381,15 +1381,17 @@ impl Parsed {
         let budget = c.leo_cap * (1.0 + p.rtol) * slack / (k_out * r_out) - mhk - base_home;
 
         // the electric stage per kg of fuel
-        let (mut e_kg, mut e_w, mut a, mut carried, mut root_a) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let (mut e_kg, mut e_w, mut a, mut sized) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let (mut carried, mut root_a) = (0.0f64, 0.0f64);
         let mut units = 0;
         let staged = r.model_low_thrust_time && c.dv_penalty > 1.0 && !p.flown;
         if staged {
             let (k, wt) = crate::prefilter::ep_stage_kg(p1, sc, &bd.ops, bd.solar_w_per_kg, 1.0)?;
             e_kg = k / slack;
             e_w = wt / slack;
+            a = m_out1 / slack;
             if !x.isru {
-                a = m_out1 / slack;
+                sized = beta;
                 root_a = a.sqrt();
                 if r.separate_ep_units {
                     units = 2;
@@ -1407,7 +1409,7 @@ impl Parsed {
             }
         }
         let stage = |m: f64| -> (f64, f64) {
-            let fuel = a + beta * (grow * m + d0 + carried);
+            let fuel = a + sized * (grow * m + d0 + carried);
             if units == 0 {
                 return (e_kg * fuel, e_w * fuel);
             }
