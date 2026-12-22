@@ -119,7 +119,7 @@ $PY rust/es_core/capture_sections.py --check "$W/cap_sections.pkl.gz" < /dev/nul
 
 echo "== STEP M3a: the evaluator to the loop's call, against live frames, then fuzzed"
 VS="rust/es_core/verify_sections.py"
-$PY $VS --m3a "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3A|^REFUSE|^BACK|^VERDICT"; rec m3a_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3a "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3A|^REFUSE|^SPLIT|^BACK|^VERDICT"; rec m3a_live 0 ${PIPESTATUS[0]}
 $PY $VS --m3a "$OUT" 3 --set prune_infeasible_combos=False --set prune_dominated_combos=False $BEN < /dev/null 2>&1 | grep -E "^M3A|^PATHS|^VERDICT"; rec m3a_live_coast 0 ${PIPESTATUS[0]}
 $PY $VS --m3a-fuzz "$OUT" 4 20000 $BEN < /dev/null 2>&1 | grep -E "^M3AFUZZ|^VERDICT"; rec m3a_fuzz 0 ${PIPESTATUS[0]}
 echo "== STEP M3b: the loop called natively and the exits after it, against live frames"

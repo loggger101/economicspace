@@ -51,6 +51,8 @@ def handles(a):
         station_keeping_floor_yr=config.station_keeping_floor_yr,
         damp_sizing_loop=bool(getattr(config, "damp_sizing_loop", False)),
         separate_ep_units=bool(config.separate_ep_units),
+        search_ep_layout=bool(config.search_ep_layout),
+        max_settle_repairs=calc._max_settle_repairs(config),
         refinery_throughput=calc._ops_value(
             ops_df, "In-space processing plant throughput", default=100.0),
         isru_plant_throughput=calc._ops_value(
@@ -83,7 +85,8 @@ def handles(a):
         dv_out_m_s=a["dv_out_m_s"], dv_ret_m_s=a["dv_ret_m_s"], aero=a["aero"],
         tps_frac=a["tps_frac"], isru=bool(a["isru"]), power_rtg=a["power_mode"] == "rtg",
         target_ratio=a["target_ratio"], beneficiate=a["beneficiate"],
-        dv_capture_m_s=a["dv_capture_m_s"], relax=bool(a["_relax"]))
+        dv_capture_m_s=a["dv_capture_m_s"], relax=bool(a["_relax"]),
+        layout=a["_ep_layout"])
     return run, body, combo, cand
 
 
@@ -125,7 +128,8 @@ def m3a(argv):
         print("SET     %s = %r" % (field, getattr(calc.CONFIG, field)))
         rest = rest[2:]
     n = dict(frames=0, loops=0, refused=0, rust_refused=0, refuse_disagree=0,
-             keywords=0, differ=0, pass_names=0, pass_differ=0, unreached=0)
+             keywords=0, differ=0, pass_names=0, pass_differ=0, unreached=0,
+             split=0, split_disagree=0)
     back, cov, shown = {}, dict(isru=0, rtg=0, electric=0, coast=0, aero_default=0,
                                 not_benef=0, relax=0), []
     stack = []
@@ -136,6 +140,14 @@ def m3a(argv):
         except Exception as e:   # noqa: BLE001  a handle Python could not build
             return ("handback", "adapter:" + type(e).__name__)
 
+    def splits(a, electric):
+        """calc 1.50.0: whether calc solves this frame as its three engine
+        layouts (`search_ep_layout`) instead of solving it itself."""
+        cfg = a["config"]
+        return bool(electric and cfg.separate_ep_units and cfg.search_ep_layout
+                    and a["_ep_layout"] is None
+                    and not (a["isru"] and not cfg.size_ep_on_flown_load))
+
     mon = sys.monitoring
     tool = mon.PROFILER_ID
     mon.use_tool_id(tool, "verify_sections")
@@ -143,7 +155,9 @@ def m3a(argv):
     def on_start(code, offset):
         loc = sys._getframe(1).f_locals
         a = {k: loc[k] for k in ARGS}
-        stack.append({"a": a, "rs": rust(a), "loop": False})
+        if stack:
+            stack[-1]["layouts"].append(a["_ep_layout"])
+        stack.append({"a": a, "rs": rust(a), "loop": False, "layouts": []})
 
     def on_return(code, offset, retval):
         fr = stack.pop()
@@ -153,6 +167,10 @@ def m3a(argv):
             back[rs[1]] = back.get(rs[1], 0) + 1
             return
         if fr["loop"]:
+            return
+        if rs[0] == "loop" and splits(fr["a"], rs[1]["is_electric"]):
+            n["split"] += 1
+            n["split_disagree"] += fr["layouts"] != ["free", "one", "two"]
             return
         n["refused"] += 1
         if rs[0] == "refuse":
@@ -185,6 +203,7 @@ def m3a(argv):
                 n["refuse_disagree"] += 1
                 return (0,)
             got = rs[1]
+            n["split_disagree"] += splits(a, got["is_electric"])
             for k, v in got.items():
                 n["keywords"] += 1
                 d = bitsame.diffs(kw[k], v, k)
@@ -225,6 +244,8 @@ def m3a(argv):
           "neither computed nor checked" % n)
     print("REFUSE  %(refused)d frames returned before the loop: Rust refused "
           "%(rust_refused)d; %(refuse_disagree)d disagreements" % n)
+    print("SPLIT   %(split)d frames solved as their three engine layouts; "
+          "%(split_disagree)d disagreements" % n)
     print("BACK    " + (", ".join("%s %d" % kv for kv in sorted(back.items())) or "none"))
     print("PATHS   " + ", ".join("%s %d" % kv for kv in cov.items()))
     for d in shown:
@@ -234,6 +255,7 @@ def m3a(argv):
         return 0 if n["differ"] else 1
     ok = (n["loops"] > 0 and n["differ"] == 0 and n["pass_differ"] == 0
           and n["unreached"] == 0 and n["refuse_disagree"] == 0
+          and n["split_disagree"] == 0
           and sum(back.values()) <= 0.01 * max(1, n["frames"]))
     print("VERDICT", "PASS" if ok else "FAIL")
     return 0 if ok else 1
