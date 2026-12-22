@@ -190,8 +190,8 @@ cost_usd_per_kg:Krypton  (Hall),,near,Bryan et al. 2023,sec. 1,267,267,$/kg,"the
 tank_mass_frac:Xenon  (Hall / ion),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
 tank_mass_frac:Krypton  (Hall),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
 tank_mass_frac:FEEP  (indium field emission),,near,Krejci et al. 2018,the thruster module,,,,"weighs the module whole, 0.9 kg with its indium and reservoir inside, so the reservoir alone is not known"
-annual_market_kg:water,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand across seven customers, from the Moon alone to all of them"
-annual_market_kg:ammonia,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand across seven customers, from the Moon alone to all of them"
+annual_market_kg:water,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand over seven scenarios, from the Moon alone to every customer together"
+annual_market_kg:ammonia,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand over seven scenarios, from the Moon alone to every customer together"
 annual_market_kg:carbon dioxide,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
 annual_market_kg:carbonates,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
 annual_market_kg:organics,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
@@ -228,7 +228,7 @@ sym:eps,23.44,states,Petit and Luzum 2010,table 1.1,23.4393,23.4393,deg,"the til
 const:MARS_LANDED_MASS_FRACTION,,states,Edquist et al. 2022,table 3,0.2851,0.3045,-,"the two heaviest rovers landed: 899 of 3,153 kg for Curiosity and 1,026 of 3,369 kg for Perseverance"
 const:MARS_EDL_TPS_SHARE,,states,Dwyer Cianciolo et al. 2020,"table 5, p. 10",0.0891,0.1041,-,"the share in two designs that land 20 tonnes, published as 3,454 kg of heat shield in 38,786 kg thrown away and 3,634 in 34,910"
 const:MARS_EDL_STRUCTURE_SHARE,,states,Dwyer Cianciolo et al. 2020,"table 5, p. 10",0.252,0.3137,-,"the share in two designs that land 20 tonnes, published as 12,168 kg of structure in 38,786 kg thrown away and 8,796 in 34,910"
-entry:IN_SPACE_ANNUAL_DEMAND_KG['cislunar'],,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"forecasts of propellant demand, from the Moon alone to seven customers together"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['cislunar'],,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"forecasts of propellant demand, from the Moon alone to every customer together"
 entry:IN_SPACE_ANNUAL_DEMAND_KG['leo'],,near,Kornuta et al. 2019,propellant demand scenario 3,1260000,1260000,kg/yr,"a forecast of propellant demand in low orbit alone, to refuel upper stages"
 entry:IN_SPACE_ANNUAL_DEMAND_KG['geo'],,near,McDowell 2026,table 22,,,,counts 613 active satellites in the geostationary band; the 72.7 kg of station-keeping propellant a year this model gives each is its own
 entry:IN_SPACE_ANNUAL_DEMAND_KG['gto'],,near,McDowell 2026,"table 14(e), p. 38",81600,102000,kg/yr,"34 launches to this orbit in 2025, times about 6 tonnes a satellite (Toson et al. 2016) of which 40 to 50% is propellant (Byers 1989): what is launched there, not what anyone buys there"
@@ -288,7 +288,7 @@ row:Mining payload recurring cost,,near,The Planetary Society,"OSIRIS-REx, 2011 
 const:_INSPACE_PLANT_USD_PER_KG,,near,The Planetary Society,"OSIRIS-REx, 2011 to 2016",668800,668800,$/kg,development and building of the whole spacecraft over its 880 kg dry (Bierhaus et al. 2018): a repeat build costs less
 row:Mining reliability growth exponent,,states,MIL-HDBK-189C,table II,0.23,0.64,-,"growth rates of past military programmes, one-shot and time-based together"
 row:Mining rig maximum trips,,near,Sandvik 2019,p. 6,0.9126,2.282,-,"hours between major rebuilds of underground mining machines, 10,000 to 25,000, in stays of 1.25 years worked without a break: on Earth each ends in a workshop"
-row:Mining system first-of-kind success probability,,near,Evans et al. 2012,deployment record,0.8455,0.8455,-,"missions with no deployment fault, 104 of 123 at NASA Goddard; the value itself is 11 successes in the 13 digging and sampling mechanisms flown so far, which its row lists"
+row:Mining system first-of-kind success probability,,near,Evans et al. 2012,deployment record,0.8455,0.8455,-,"missions with no deployment fault at NASA Goddard, at least 104 of 123 since 19 faults are on record; the value itself is 11 successes in the 13 digging and sampling mechanisms flown so far, which its row lists"
 row:Mining system mature success probability,,near,Shapiro et al. 1995,volume I,0.9,0.9,-,"satellites of 1958 to 1983 with no deployment fault, about nine in ten of almost 400: whole satellites, not single mechanisms"
 row:Power processing unit specific mass,,states,Bontempo et al. 2020,"table 2 and text, p. 4",4.672,4.672,kg/kW,"the NEXT-C unit, 34.5 kg for 7.0 kW out at 94.8% efficiency"
 row:Power system (solar + battery),,near,Surampudi et al. 2002,sec. 2.6,1100,2544,$/W,"solar arrays alone in the dollars of the 1990s and 2001, no battery included"
@@ -350,7 +350,7 @@ thruster_efficiency:Xenon  (Hall / ion),,states,Monheiser et al. 2021,full power
 thruster_efficiency:Krypton  (Hall),,near,Jacobson and Manzella 2003,"appendix, p. 8",0.5,0.5,-,"a 50 kW laboratory thruster running on krypton at 300 V, its power supply's losses not counted"
 thruster_efficiency:Iodine  (Hall / gridded),,near,Rafalskyi et al. 2021,pp. 412 and 413,,,,"flew the first iodine thruster, 1.3 mN on under 65 W; its best thrust and best exhaust speed are not at one setting, so no efficiency follows from them"
 thruster_kg_per_n:Xenon  (Hall / ion),,states,Oleson and McGuire 2011,pp. 37 and 38,53.81,57.2,kg/N,"the NEXT ion thruster, 12.7 kg bare and 13.5 kg with its harness, at 236 mN"
-thruster_kg_per_n:Krypton  (Hall),,near,NASA Small Spacecraft Systems Virtual Institute,table 4-10,56,69,kg/N,small krypton thrusters on the market; larger ones weigh less for their thrust
+thruster_kg_per_n:Krypton  (Hall),,near,NASA Small Spacecraft Systems Virtual Institute,table 4-10,56,69,kg/N,small krypton thrusters on the market
 thruster_kg_per_n:Iodine  (Hall / gridded),,near,Rafalskyi et al. 2021,pp. 412 and 413,923.1,923.1,kg/N,"the whole CubeSat system, propellant and electronics included, 1.2 kg for 1.3 mN; this is the head of a cargo-size thruster"
 thruster_kg_per_n:FEEP  (indium field emission),,states,Krejci et al. 2018,the thruster module,2571,2571,kg/N,"the whole module, 0.9 kg for 0.35 mN"
 tank_mass_frac:Argon  (Hall / ion),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown, 5.1 to 13% of their load; argon packs far less into the same bottle"
@@ -504,6 +504,14 @@ phase:phyllosilicates:Cg,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"m
 phase:phyllosilicates:Ch,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
 phase:phyllosilicates:G,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
 phase:phyllosilicates:Cgh,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
+phase:olivine:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:olivine:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:olivine:G,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:olivine:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:G,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
 phase:magnetite:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
 phase:magnetite:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
 phase:magnetite:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
@@ -524,14 +532,6 @@ phase:carbonates:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few
 phase:carbonates:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
 phase:carbonates:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
 phase:carbonates:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:olivine:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:olivine:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:olivine:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:olivine:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:pyroxene:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:pyroxene:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:pyroxene:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
-phase:pyroxene:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
 phase:magnetite:D,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"
 phase:magnetite:Z,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"
 phase:magnetite:P,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"

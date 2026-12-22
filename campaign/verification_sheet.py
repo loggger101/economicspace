@@ -9190,6 +9190,7 @@ def dead_keys(keys=None):
     import spacevalue.catalog as vc
 
     def names(pattern, column):
+        """Every `column` entry of a Stage 3 table, live or frozen."""
         found = set()
         for folder in ("campaign/stage3", "asteroid_pipeline/transportation"):
             for path in glob.glob(os.path.join(ROOT, folder, "**", pattern),
@@ -9210,6 +9211,7 @@ def dead_keys(keys=None):
             code += fh.read()
 
     def alive(key):
+        """Whether one register key still names something."""
         kind, _colon, name = key.partition(":")
         if kind == "row":
             return name in rows

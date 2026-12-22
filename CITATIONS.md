@@ -1183,7 +1183,10 @@ This file does not duplicate them. It says where they are.
 ⚠️  **The utility factors are the softest assumption in the pipeline** and have
 no citation because there is nothing to cite. They are a dial (MODEL.md,
 [What a kilogram is worth](MODEL.md#what-a-kilogram-is-worth)); this note is
-here so that nobody reads the gap in this file as an oversight.
+here so that nobody reads the gap in this file as an oversight. The
+verification worksheet sets the nearest published work beside each one, as it
+does for every value no work gives; `campaign/published.csv` holds those
+lines, and section 4 the works.
 
 ---
 
