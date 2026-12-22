@@ -403,8 +403,8 @@ Three of the additions matter more than the row count suggests:
   13× cheaper than xenon at two-thirds the Isp ($794/kg since spacecost
   `v0.10.0`, the centre of a $300-$2,100 band; 33× at the unsourced $300
   before it), and it pays for that with a much
-  worse tank (0.55 kg/L supercritical against xenon's 2.0, so 12.5% of its own
-  mass in COPV against 1.9%).
+  worse tank (0.872 kg/L supercritical against xenon's 1.868, so 7.9% of its
+  own mass by the COPV formula against the 5.1% Dawn flew for xenon).
 - **Iodine** stores as a *solid* at ambient pressure, ρ 4.93 kg/L, so its
   reservoir is 0.2% of the propellant it holds, the best storage density of
   anything flying. ThrustMe flew it in 2020. It wins a large share of targets
@@ -420,7 +420,11 @@ Three of the additions matter more than the row count suggests:
 Tank mass scales with the **volume** enclosed, not the propellant mass inside
 it. `tank_kg_per_L` is derived per class, a flight-anchored multiple of
 0.025 kg/L for the unpressurised classes, and `1.5·p/(PV/W)` off a 40 km COPV
-performance factor for the pressurised ones.
+performance factor for the pressurised ones. Xenon is the exception since
+spacecost `v0.24.0`: it carries the tank Dawn flew, 21.6 kg around 425 kg,
+because the COPV formula came out two and a half times lighter. No flown tank
+mass was found for argon, krypton or nitrogen, so they keep the formula and are
+flattered beside xenon.
 
 The percentage column below is therefore a *consequence* of the named
 propellant's density, not a property of the class: two propellants in the same
@@ -430,14 +434,14 @@ the whole point of putting volume in the model.
 | Storage class | Named propellant | Tank as % of that propellant's mass |
 |---|---|---|
 | sublimating solid | iodine (4.93 kg/L) | 0.2% |
-| supercritical gas, 10 MPa | xenon (2.0 kg/L) | 1.9% |
+| supercritical gas, 10 MPa | xenon (1.868 kg/L) | 5.1%, as Dawn flew it; the formula gives 2.05% |
 | storable liquid | MMH/NTO (1.16 kg/L) | 2.2% |
 | benign liquid | water (1.0 kg/L) | 2.3% |
 | mild cryogen | LOX (1.14 kg/L) | 2.5% |
 | solid motor | APCP (1.80 kg/L) | 6.9%, Star 48B measures 6.2-6.5% (short and long nozzle; Northrop Grumman *Propulsion Products Catalog*, 2016) |
 | deep cryogen, blended | hydrolox (0.361 kg/L) | 9.7%, Centaur III measures ~9.7% |
-| supercritical gas, 18 MPa | krypton (0.55 kg/L) | 12.5% |
-| supercritical gas, 30 MPa | cold gas N2 (0.25 kg/L) | 46% |
+| supercritical gas, 18 MPa | krypton (0.872 kg/L) | 7.9% |
+| supercritical gas, 30 MPa | cold gas N2 (0.302 kg/L) | 38% |
 | deep cryogen, neat | LH2 for NTP (0.0708 kg/L) | 53% |
 
 ### Launch vehicles: 76 rows
@@ -1021,9 +1025,9 @@ fourteen times the tank per kilogram burnt.
 
 `tank_kg_per_L` is derived per storage class and anchored on flight articles
 rather than asserted. As a fraction of the propellant it holds: **iodine 0.2%**
-(solid at ambient pressure), xenon 1.9%, kerolox 2.7%, an APCP motor case 6.9%
+(solid at ambient pressure), xenon 5.1% (Dawn's own tank), kerolox 2.7%, an APCP motor case 6.9%
 against Star 48B's measured 6.2-6.5%, hydrolox 9.7% against Centaur III's measured
-~9.7%, krypton 12.5%, cold gas 46%, and bare LH2 **53%**, which is what a
+~9.7%, krypton 7.9%, cold gas 38%, and bare LH2 **53%**, which is what a
 nuclear-thermal stage has to earn its 900 s against.
 
 The closed-form solver generalises with two scalars rather than going
@@ -1239,6 +1243,27 @@ for this module rather than out of scope, and `escape_direct_launch` re-arms it
 the day an escape-direct architecture exists. The test for this section is that
 the charge would be **right** and is still not asked for.
 
+## Three values kept far from the nearest published figure
+
+Four inputs stood furthest from anything published. Each was swapped for the
+published figure on about 4,200 archived bodies at all eight destinations
+(2026-12-21, [master v1.100.0](versions.md#master-v11000--transportation-v1320--calc-v14913)).
+One, the xenon tank, was adopted. The owner kept the other three, and this is
+what each is worth. Ranges are across the destinations; worse means cost over
+revenue rises.
+
+| value | in the model | nearest published | best mission | median body | why it is kept |
+|---|---|---|---|---|---|
+| refinery output | 100 kg a year per kg of plant | 7.28 to 13.3: NASA's lunar water plant and Mars propellant plant (Kleinhenz and Paz) | 0% to 17% worse | 0% to 13% worse | those plants make water and propellant, and no like-for-like rate for a mineral refinery was found. **The model is optimistic by this much if a refinery is no faster than they are** |
+| sintering energy | 1.0 kWh/kg | 19.2 to 27.2: microwave-sintered regolith simulant (Liu et al. 2025) | none (cislunar 0.1% better) | none | a denser product than a shielding block, and the answer does not depend on it |
+| return structure | 0.15 of the cargo | 0.74 to 0.84: the Cygnus cargo module (Culbertson 2014) | 2.2 to 4.1 times | 1.9 to 2.4 times | a pressurised module for a crewed station is an upper bound for an ore carrier, not a benchmark |
+
+**The return structure is the softest number the result rests on.** At
+Cygnus's ratio the best case, Mars surface, goes from 1.60x to between 4.26x
+and 4.72x, and the winning body changes at five destinations of eight. It has
+no like-for-like source, and finding one would settle more than any other
+input. None of the swaps, alone or together, makes a mission profitable.
+
 ## What the model does not capture
 
 Stated plainly so results aren't over-read:
@@ -1248,8 +1273,7 @@ Stated plainly so results aren't over-read:
   (development NRE, autonomy NRE, rig, capsule, contingency) run to
   billions, while the best bulk material is worth a few dollars per kg on
   Earth. The best case the model reaches today, `mars_surface` delivery plus
-  beneficiation plus a searched programme, costs 1.21x what it earns at calc
-  1.48.0 (see
+  beneficiation plus a searched programme, costs 1.60x what it earns (see
   [every destination at this release](README.md#every-destination-at-this-release-mars-surface-is-still-the-best-case)),
   and what put it there is the delivered price of a kilogram on Mars, not the
   asteroids. There is no "don't fly" option, so the ranking is really *which

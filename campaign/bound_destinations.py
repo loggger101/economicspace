@@ -4,7 +4,7 @@
     python campaign/bound_destinations.py [--rows N] [--dest NAME ...] [--cells NAME ...]
 
 `verify.py` checks the combo and rung bounds at the one destination Stage 2
-installed, and a bound can be right there and wrong elsewhere: calc 1.49.13's
+installed, and a bound can be right there and wrong elsewhere: calc 1.49.14's
 first draft passed 78,650 cislunar combos and broke at leo and earth_surface,
 whose winners reach an electric stage making its own return fuel.  Run this
 after any change to `_combo_key_bound`, `_payload_bound` or

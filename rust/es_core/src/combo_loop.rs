@@ -333,7 +333,7 @@ impl LoopGrid {
                         }
                     }
                     for (pm, &rtg) in power_rtg.iter().enumerate() {
-                        // calc 1.49.13: the bound is each power source's own
+                        // calc 1.49.14: the bound is each power source's own
                         let mut bkey: Option<(f64, f64)> = None;
                         let hslot = ci * 2 + isru as usize;
                         if bound_on {

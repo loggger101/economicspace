@@ -872,7 +872,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     between the ceiling and the ladder.  A searched cell that sells nothing
     capped, or never breaks a ceiling `_PLANTED_FLOOR` times too low, fails.
 
-    calc v1.49.13: `_payload_bound`'s floor is a function of the payload, so
+    calc v1.49.14: `_payload_bound`'s floor is a function of the payload, so
     every solve's rungs are also held to the floor at the payload it flew.
     The cheapest rung since the last solve is the next solve's: a nested solve
     finishes before its parent's ladder, or flies less than its parent.
