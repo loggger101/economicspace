@@ -47,7 +47,7 @@ pub(crate) fn py_pow(x: f64, y: f64) -> Option<f64> {
 }
 
 /// `_ops_cost_constants(ops_df)`, in its order.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Ops {
     pub hw_per_kg: f64,
     pub life_yr: f64,
@@ -74,7 +74,7 @@ pub struct Ops {
 }
 
 /// Everything the prologue reads, after Python's own conversions.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct In {
     pub ops: Ops,
     // the mass cascade (`float(...)`, `.get(..., default)` already applied)

@@ -23,6 +23,7 @@
 mod combo_loop;
 mod cost;
 mod csv_out;
+mod dv;
 mod records;
 mod evaluator;
 mod frame;
@@ -550,6 +551,8 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_records_defect")
         || cfg!(feature = "planted_prep_defect")
         || cfg!(feature = "planted_link_defect")
+        || cfg!(feature = "planted_body_defect")
+        || cfg!(feature = "planted_dv_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")
@@ -1504,6 +1507,7 @@ fn es_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<frame::M3fHandle>()?;
     m.add_class::<prefilter::Prefilter>()?;
     m.add_class::<combo_loop::LoopGrid>()?;
+    m.add_class::<dv::DvOptions>()?;
     // the kinds of `m3f_key`'s check 8 events; calc refuses a build without them
     m.add("M3F_EVENTS", ("solve", "ladder"))?;
     // calc's `_LOAD_RESIZE_TRIES`, which the native body-budget resize repeats

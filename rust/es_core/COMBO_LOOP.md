@@ -8,6 +8,15 @@
 
 ## Progress (newest first)
 
+### A body's handle and its Delta-v options, master v1.100.5 / calc v1.49.17 (2026-12-22)
+
+`M3fHandle.with_body` makes a body's handle from the run's, and `DvOptions`
+(`src/dv.rs`) resolves its Delta-v options. `body_ab.py`, `dv_ab.py`,
+`planted_body_defect` and `planted_dv_defect` hold them. The user closed the
+speed work here. What was left of a raw body's time in Python, for whoever
+returns to it: the winner's full row (`_evaluate_combo_at_ratio`), about a
+quarter, then `asteroid_context`.
+
 ### The winner's last frame, master v1.100.4 / calc v1.49.16 (2026-12-22)
 
 A key from the loop carries `_link`: the cap, depth, damping, relax and resize
