@@ -12,8 +12,8 @@ Every entry keeps the frozen value and range. None proposes a replacement. The
 rc- numbers are revision candidates in
 [General_Research](https://github.com/loggger101/General_Research); "current
 spacecost" means spacecost main at 0.18.4 (data contract 1.27.4) when the
-entries were written; since master v1.89.0 this repository is pinned to
-v0.23.0 (contract 1.31.1), which keeps each treatment named here but one:
+entries were written; since master v1.100.0 this repository is pinned to
+v0.24.0 (contract 1.32.0), which keeps each treatment named here but one:
 spacecost v0.21.0 adopted Epic Aerospace's $65/kg HTP listing (rc-319),
 which the two HTP entries below record. The frozen values are unchanged.
 

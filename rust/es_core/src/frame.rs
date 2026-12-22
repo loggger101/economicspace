@@ -842,7 +842,7 @@ pub(crate) fn key_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyD
 }
 
 /// What a combo adds to a body's handle that no body changes: calc's
-/// `_m3f_combo_static`, parsed once a run (calc 1.49.14).  `with_combo` reads
+/// `_m3f_combo_static`, parsed once a run (calc 1.49.15).  `with_combo` reads
 /// the same entries out of the whole dicts.
 pub(crate) struct ComboPrep {
     c: evaluator::Combo,
@@ -1410,7 +1410,7 @@ impl Parsed {
         Some(key)
     }
 
-    /// `_payload_bound(...)[0]` (calc 1.49.13), line for line: the bound with
+    /// `_payload_bound(...)[0]` (calc 1.49.14), line for line: the bound with
     /// its cost priced at the payload flown; calc's docstring is the proof.
     /// The outer None is a hand-back, the inner one no conclusion.
     fn payload_bound(&self, x: &evaluator::Cand, pass1: &crate::Outcome, sc: crate::prefilter::Sc,

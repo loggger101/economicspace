@@ -149,7 +149,7 @@ fn closes_with(leo: f64, terms: (bool, f64, f64, f64)) -> Option<bool> {
 
 #[pymethods]
 impl LoopGrid {
-    /// calc 1.49.14: it takes calc's `_m3f_combo_static` per combo.  calc
+    /// calc 1.49.15: it takes calc's `_m3f_combo_static` per combo.  calc
     /// refuses a build without it.
     #[classattr]
     const TAKES_STATICS: bool = true;
@@ -285,7 +285,7 @@ impl LoopGrid {
         // `close_terms_cache`, keyed (propellant, Delta-v option, ISRU)
         let mut terms_cache: Vec<Option<Terms>> = vec![None; self.props.len() * n_dv * 2];
         // the handles, per (combo, ISRU), as `_m3f_handle` caches them
-        // calc 1.49.14: Python builds the first that parses, and every other is
+        // calc 1.49.15: Python builds the first that parses, and every other is
         // derived from it and the combo's prep (`M3fHandle::derive`)
         enum Held<'py> { Py(Bound<'py, PyAny>), Rs(M3fHandle) }
         impl Held<'_> {
@@ -385,7 +385,7 @@ impl LoopGrid {
                         }
                     }
                     for (pm, &rtg) in power_rtg.iter().enumerate() {
-                        // calc 1.49.13: the bound is each power source's own
+                        // calc 1.49.14: the bound is each power source's own
                         let mut bkey: Option<(f64, f64)> = None;
                         if bound_on {
                             let native = match (hold!(ci, isru), dv[di]) {

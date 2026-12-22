@@ -184,6 +184,11 @@ class CalcConfig:
     # stage), run 0.038-0.45 historically (Motiwala, Mathias & Mattenberger
     # 2014, NTRS 20150000182).
     #
+    # The most sensitive of the unsourced inputs: at Cygnus's 0.74 to 0.84 the
+    # best mission costs 2.2 to 4.1 times as much for what it earns, by
+    # destination (MODEL.md, "Three values kept far from the nearest published
+    # figure").
+    #
     # Set to 0.0 to restore the pre-v1.10.0 fixed-mass behaviour.  Note that
     # doing so also restores an unbounded payload when ISRU is on and the
     # return is propulsive: with no payload-scaling term anywhere in the
@@ -1417,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.14"
+    pipeline_version: str = "1.49.15"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -9555,7 +9560,7 @@ def _payload_bound(
 ) -> Tuple[Optional[Tuple[float, float]], Callable[[float], float], float]:
     """`(key, floor, payload_max)`: the combo bound priced at the payload flown.
 
-    calc 1.49.13.  `_combo_key_bound`'s first bound sells the largest payload
+    calc 1.49.14.  `_combo_key_bound`'s first bound sells the largest payload
     and pays for an EMPTY return vehicle.  Here the cost floor is a function
     C(m, F) of the payload m and the feed F, the sale a function G(m, F), and
     the key is the best of G - C and G / C over every (m, F) a mission can fly.
@@ -9900,7 +9905,7 @@ def _combo_key_bound(
 ) -> Tuple[Tuple[float, float], float, float, float]:
     """`(key, payload_ub, gross_ub, cost_lb)` for one combo, every result of it.
 
-    calc 1.49.13: `key` is the lesser of the bound described here and
+    calc 1.49.14: `key` is the lesser of the bound described here and
     `_payload_bound`'s, which prices the cost at the payload flown.  A combo is
     one power source's then; with `power_mode` None it covers them all.
     `floors`, a list check 8 passes, receives that bound's cost floor by payload.
@@ -10310,7 +10315,7 @@ def _m3f_combo_dicts(asteroid_row: Row, vehicle: Row, propellant: Row,
 def _m3f_combo_static(vehicle: Row, propellant: Row,
                       config: CalcConfig) -> Tuple[Dict[str, Any], ...]:
     """What `_m3f_combo_dicts` adds that no body changes: the combo's dict
-    with no ISRU ratio, and its own entries of `s1` and `s2`.  calc 1.49.14:
+    with no ISRU ratio, and its own entries of `s1` and `s2`.  calc 1.49.15:
     `es_core.LoopGrid` parses these once a run."""
     vconsts = vehicle.get(_VEHICLE_CONSTS_KEY) or _vehicle_consts(vehicle)
     sc = (propellant.get(_SIZING_CONSTS_KEY)
@@ -10669,7 +10674,7 @@ _PHASE_DENSITIES: Tuple[Optional[pd.DataFrame], Dict[str, float]] = (None, {})
 def phase_densities(minerals: pd.DataFrame) -> Dict[str, float]:
     """Each mineral's density (kg/L), for those that state one.
 
-    calc 1.49.14: built once per table, held by reference as `_OPS_CACHE`
+    calc 1.49.15: built once per table, held by reference as `_OPS_CACHE`
     holds its own, since every body of a run reads the one table.  The dict is
     shared: nothing writes to it.
     """
@@ -11406,7 +11411,7 @@ def evaluate_asteroid(
                         continue
                 # calc 1.49.12: every slot that reaches this point is
                 # collected first, with its bound, and searched below.  calc
-                # 1.49.13: the bound is each power source's own.
+                # 1.49.14: the bound is each power source's own.
                 for power_mode in power_modes:
                     bound = None
                     if bound_on:

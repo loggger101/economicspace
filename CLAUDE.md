@@ -89,8 +89,8 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 
 ## Versions and release notes
 
-Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.12`, master `1.99.16` (checked by `verify_docs.py` check 2; the master
+Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
+calc `1.49.13`, master `1.100.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -429,7 +429,7 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   subtraction that cancels prints operands as `repr(float)`; computed table
   cells go through `claim()`. Check a page against a row where the clamps
   **bind** (synodic cap, salvage at N = 1, the payload's four ceilings), never
-  only the best case. Its part 1 ledgers every `CalcConfig` field. PDFs are
+  only the best case. Its "dials" part ledgers every `CalcConfig` field, after the calculation. PDFs are
   measured at the print stylesheet's width (`report_paper`); if the page count
   does not move with `--font`, the browser is shrinking an overflow. Never edit
   the file while a sweep runs.
@@ -447,6 +447,22 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   quoted where it names one, and an equation a published work states names
   it on its own row (`RELATIONS`), the work listed in CITATIONS.md section 4,
   which the page reads for its References part. Add the entry there first.
+- A named work is not a source for the value until it **gives** the value
+  (master v1.99.17): notes describe a whole row, so iodine's tank mass once
+  read as sourced to the paper on its first flight. `campaign/published.csv`
+  holds one published figure per quantity, keyed on the row, field, constant
+  or column the input opens on, and speaks before any quotation; the page
+  works out the verdict (`set_beside`), so never type one. `states` is the
+  same quantity, `near` another one, and only a value inside a `states`
+  figure counts as sourced. A new input, row or column needs a line there,
+  its work an entry in CITATIONS.md section 4, and its figure read from the
+  work, never remembered.
+- The page is for a reader outside the project (master v1.99.18): the
+  published work leads an input and the file that holds the value follows
+  (`source_first`), and `for_a_reader` drops review ids (`rc-...`),
+  provenance-file asides, paths into the pinned packages and paths on this
+  machine. An unbreakable path
+  shrank every printed page while `report_paper` passed.
 
 ## Code traps a reader will re-introduce
 
@@ -581,16 +597,18 @@ lists every file it touched.
   The pinned price release is `prices-2026-12-02b` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2 also
-  imports spacevalue itself, pinned to tag `v0.9.0`, for the names it re-exports
+  imports spacevalue itself, pinned to tag `v0.9.2`, for the names it re-exports
   (check 6 recomputes the installed table through them), and Stage 4 imports
   its `cargo` module, so a repin can move calc's numbers. The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence.
-- **Stage 3 is an adapter over spacecost, pinned to tag `v0.23.0`**, and
+- **Stage 3 is an adapter over spacecost, pinned to tag `v0.24.0`**, and
   spacevalue imports `spacecost.delivery` too, so a dropped name fails Stage 2
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds both packages' copies together.
+- **spacevalue names an exact spacecost tag**, so a spacecost-only repin needs a
+  pin-only spacevalue patch beside it (cut from the pinned tag, not its main).
 - **A spacecost table change is four steps**: edit there, bump its version if
   a number moves, tag a release, repin here. Repin with
   `pip install --force-reinstall --no-deps` (without `--no-deps` pip upgrades
