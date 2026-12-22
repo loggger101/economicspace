@@ -1422,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.18"
+    pipeline_version: str = "1.49.17"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -3895,7 +3895,7 @@ def _resolve_dv_options(dv_options, config: CalcConfig) -> List[tuple]:
     ]
 
 
-# calc 1.49.18: the constants `es_core.DvOptions` reads, by name, and the
+# calc 1.49.17: the constants `es_core.DvOptions` reads, by name, and the
 # object built from them for the config fields in `key`.
 _DV_CONSTS = (
     "V_EARTH_KM_S", "MU_EARTH_KM3_S2", "R_LEO_KM", "R_MOON_ORBIT_KM",
@@ -11442,7 +11442,7 @@ def evaluate_asteroid(
     # asteroid has two or three entries in.  Values and types are unchanged; only
     # the conversions stop repeating.  The options are the return modes worth
     # flying to this body, each with its best rendezvous apsis already resolved
-    # against the destination; from Rust where it answers (calc 1.49.18).
+    # against the destination; from Rust where it answers (calc 1.49.17).
     dv_resolved = _native_dv_options(asteroid_row, config)
     if dv_resolved is None:
         dv_resolved = _resolve_dv_options(

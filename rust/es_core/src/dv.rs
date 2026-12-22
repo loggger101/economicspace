@@ -1,4 +1,4 @@
-//! calc 1.49.18: a body's Delta-v options, `asteroid_dv_options` resolved to
+//! calc 1.49.17: a body's Delta-v options, `asteroid_dv_options` resolved to
 //! the scalars `evaluate_asteroid` reads (`dv_resolved`), in one call.
 //!
 //! A run's constants and config reads are taken once (`DvOptions::new`).  Of

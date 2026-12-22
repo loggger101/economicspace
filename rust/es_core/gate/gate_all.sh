@@ -169,7 +169,7 @@ echo "== STEP a body's handle derived from the run's (calc 1.49.17): every field
 $PY rust/es_core/body_ab.py "$OUT" 3000 $BEN < /dev/null 2>&1 | grep -A3 "^BODY_AB"; rec body_benef 0 ${PIPESTATUS[0]}
 $PY rust/es_core/body_ab.py "$OUT" 3000 $RAW < /dev/null 2>&1 | grep -A3 "^BODY_AB"; rec body_raw 0 ${PIPESTATUS[0]}
 
-echo "== STEP a body's Delta-v options (calc 1.49.18): every destination, every setting that changes them"
+echo "== STEP a body's Delta-v options (calc 1.49.17): every destination, every setting that changes them"
 $PY rust/es_core/dv_ab.py "$OUT" 20000 < /dev/null 2>&1 | grep -A1 "^DV_AB"; rec dv_options 0 ${PIPESTATUS[0]}
 
 echo "== STEP Stage 4's CSV written by es_core (master v1.99.8): pandas' bytes on every frame"

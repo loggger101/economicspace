@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""A body's Delta-v options from es_core (calc 1.49.18), held to Python's.
+"""A body's Delta-v options from es_core (calc 1.49.17), held to Python's.
 
     python rust/es_core/dv_ab.py [--expect-defect] OUT_DIR ROWS [DESTINATION...]
 
