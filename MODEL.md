@@ -1410,7 +1410,11 @@ Stated plainly so results aren't over-read:
   1.47.0 the default flies two electric units instead, an outbound one left at
   the body and a smaller return one that flies home (`separate_ep_units`,
   rc-246), and an Earth entry's heat shield scales with its entry speed
-  (`scale_tps_with_entry_speed`, rc-134); see versions.md master v1.85.0. Releases
+  (`scale_tps_with_entry_speed`, rc-134); see versions.md master v1.85.0.
+  Whether one shared unit or two flies is searched per candidate since calc
+  1.50.0 (`search_ep_layout`): the sizing loop is run to the end with the
+  choice made afresh on every pass, with one unit throughout and with two, and
+  the best of the three missions flies. Releases
   [v1.63.0](versions.md#master-v1630--calc-v1360) and
   [v1.66.0](versions.md#master-v1660--calc-v1390) have each one's effect.
 - **Sixteen more were flags and are the default since calc v1.45.0.** A
@@ -1426,6 +1430,13 @@ Stated plainly so results aren't over-read:
   the sixteen to `False` reproduces calc v1.44.0;
   [release v1.73.0](versions.md#master-v1730--calc-v1450) names them and has
   what moved.
+- **A mission that settles over a ceiling is solved again under it, up to four
+  times.** The payload that meets the ceiling is worked out exactly, but the
+  new solve re-sizes the plant and the stage and can settle a hair over in
+  turn. The first three aim at the ceiling; since calc 1.50.0 the fourth aims 1%
+  under it (`finish_settle_repairs`), the tolerance the sizing loop itself
+  settles to, so a mission rescued there is up to 1% lighter than it could be.
+  It stands in only for a refusal, never for a better answer.
 - **A poorly known orbit costs a lost target, not a wrong Δv.** Many top-ranked
   bodies have orbits fitted to a few days of observations. Pushed through the
   Δv estimator, their orbit covariance barely moves Δv (a few m/s for most),

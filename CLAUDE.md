@@ -130,6 +130,7 @@ are under `campaign/stage2/` and `campaign/stage3/`).
 | calc 1.27.0 / 1.28.0 | `repair_settled_overshoot`, `damp_sizing_loop` | True | False |
 | calc 1.29.0 | `launch_capacity_rtol` | 1e-9 | 0.0 |
 | calc 1.32.0 | `model_isru_processing` / `isru_processing_usd_per_kg` | True / 0.0 | False / 50.0 |
+| calc 1.50.0 | `search_ep_layout`, `finish_settle_repairs` | True | False |
 | calc 1.45.0 | sixteen General_Research method flags (versions.md master v1.73.0 lists them; `verify.RESET_FIELDS` holds them) | True | False |
 
 Traps in that table:
@@ -426,6 +427,9 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   must emit its anchor exactly once.
 - Reproduce the fixed point's stopping test term for term: the loop keeps its
   last pass, so the exit condition decides which mission you get.
+- `water_liberated_kg` holds both waters or neither since calc 1.35.0, and the
+  search goes on past purity when no rung below it closes: the derivation
+  must do both, or an ISRU row with a dry hold comes out lighter.
 - The sheet: a token's tolerance is the precision it was printed at; a
   subtraction that cancels prints operands as `repr(float)`; computed table
   cells go through `claim()`. Check a page against a row where the clamps
@@ -528,6 +532,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   synced or shared folder (it is unpickled); a change to `_read_catalog_csv`
   re-runs `campaign/catalog_cache_check.py` under both pandas versions. It is
   keyed by the catalog's path, so each new input folder writes another copy.
+- **A last repair stands in only for a refusal** (calc 1.50.0, `_exact`): an
+  optional repair or a refinement centre that takes a rescued answer makes a
+  mission worse. A held layout is not a bound on the pass-by-pass one, so all
+  three solves stay.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.

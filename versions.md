@@ -519,8 +519,14 @@ body. Nothing in the model changes here: this replaces the samples
   differently there. **It is erratic at the edge, not a gain**: 2020 WZ1, the
   furthest mover at `cislunar`, flown alone at six tank weights, closes at
   0.0382 and 0.0383 kg/L (61,819x and 71,778x), at none of 0.045, 0.055 and
-  0.07, and again at 0.0953 (1,989x). Which guard refuses it in between has not
-  been traced, nor have the other movers been flown this way.
+  0.07, and again at 0.0953 (1,989x).
+- **Corrected in [master v1.101.0](#master-v11010--calc-v1500): both the tail and
+  some of the losses were the search's, not the tank's.** The sizing loop could
+  hold to an engine layout that never closes, and refused a mission that
+  settled a hair over the vehicle's capacity after three repairs. Which
+  missions fell to either changed with the tank, so a heavier one could rescue
+  a body as well as lose one, and the last column of this table is higher than
+  the tank alone would make it.
 - **No wall clock is recorded**: the cells ran at idle priority beside other
   work, so runtimes stay run12's.
 - Each cell's record, with the archive's sha256, is

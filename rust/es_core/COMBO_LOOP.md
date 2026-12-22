@@ -8,6 +8,15 @@
 
 ## Progress (newest first)
 
+### The layout split and the last repair, master v1.101.0 / calc v1.50.0
+
+A frame with no layout of its own (`Cand::layout` 0) and two electric units on
+offer is evaluated three times, `FREE`, `ONE` and `TWO`, and keeps the best key,
+first on a tie (`src/frame.rs`); every repair under it inherits the layout, and
+`_link` carries it. `evaluator::aim` puts the fourth repair 1% under its
+ceiling. `planted_layout_defect` and `planted_aim_defect` hold them through
+`verify_sections.py --m3f`; `--m3a` counts split frames on its own rule.
+
 ### The winner's last frame, master v1.100.4 / calc v1.49.16 (2026-12-22)
 
 A key from the loop carries `_link`: the cap, depth, damping, relax and resize

@@ -817,8 +817,7 @@ class CalcConfig:
     # flown home, in launch mass (see `_ep_units_kg`): with a high-Isp return
     # the shared stage usually wins.  Either way no stage that burns on the
     # return leg is left behind.  Off, the one shared stage of earlier
-    # releases, one-way unless `carry_ep_home`.  The opt-in Rust sizing loop
-    # does not model it: with it on, the loop runs in Python.
+    # releases, one-way unless `carry_ep_home`.
     separate_ep_units:         bool  = True
     # Off, the sizing loop picks one stage or two afresh on every pass, by the
     # launch mass of that pass's loads, and can hold to one that never closes
