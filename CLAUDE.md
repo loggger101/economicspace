@@ -515,6 +515,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
 - **A native winner is evaluated from its last repair** (calc 1.49.16, `_link`):
   a new argument a repair passes itself, or a field a frame writes on a repaired
   answer, joins `_link` in the evaluator and in calc, or the row loses it.
+- **A body's handle is derived from the run's** (calc 1.49.17, `_native_body`):
+  an entry of `_m3f_body_dicts` read off the body joins `with_body` too, and a
+  Delta-v leg or constant joins `src/dv.rs`. `body_ab.py` and `dv_ab.py` see a
+  wrong field that no winner feels; `loop_ab.py` does not.
 - **Stage 4's CSV is written by `es_core.write_csv`** (calc 1.49.9), byte-identical
   to `to_csv(index=False, lineterminator="\r\n")`. A dtype or an object cell
   `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
