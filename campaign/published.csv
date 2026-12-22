@@ -1,0 +1,743 @@
+key,value,status,work,where,low,high,unit,says
+refining_kwh_per_kg:iron,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:nickel,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:cobalt,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:copper,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:nickel-iron,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:awaruite,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:kamacite,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:taenite,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:tetrataenite,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:cohenite,,near,Vogl et al. 2018,"abstract, p. 736",3.48,3.48,kWh/kg,"electricity per kilogram of liquid steel by hydrogen direct reduction, most of it the electrolyser: another feed and product"
+refining_kwh_per_kg:olivine,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:enstatite,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:pyroxene,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:orthopyroxene,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:plagioclase,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:spinel,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:phyllosilicates,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:oxides,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:silicates,,near,Liu et al. 2025,abstract,19.17,27.22,kWh/kg,"microwave sintering of two lunar regolith simulants, published as 69 and 98 MJ/kg: a denser product than the shielding block meant here"
+refining_kwh_per_kg:phosphorus,,near,Matos et al. 2021,"sec. 7.1, p. 30",,14,kWh/kg,"elemental phosphorus from phosphate rock in an electric furnace, 'up to' this much"
+refining_kwh_per_kg:carbonates,,near,McMillan et al. 2016,"appendix N, p. 162",0.4947,0.4947,kWh/kg,"the theoretical minimum for calcining limestone, published as 3.18 GJ per tonne of CaO, here per kilogram of CaCO3"
+refining_kwh_per_kg:sulfur,,near,Li et al. 2014,"abstract, p. 95",0.59,1.24,kWh/kg,"distilling sulfur out of zinc-leach residue, per kilogram of residue and per kilogram of sulfur"
+refining_kwh_per_kg:chromium,,near,Bleiwas 2011,"table 19, p. 48",18.5,18.5,kWh/kg,"the electrolysis step alone, after ferrochrome"
+refining_kwh_per_kg:magnetite,,near,NIST Chemistry WebBook,"magnetite, solid enthalpy of formation (Chase 1998)",1.345,,kWh/kg,"the least energy that can split magnetite into iron and oxygen, published as 1120.89 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:ammonia,,near,NIST Chemistry WebBook,"ammonia, enthalpy of sublimation (Overstreet and Giauque 1937)",0.5089,0.5089,kWh/kg,"the heat that turns a kilogram of ammonia ice to vapour once, published as 31.2 kJ/mol, with none recovered"
+refining_kwh_per_kg:carbon dioxide,,near,NIST Chemistry WebBook,"carbon dioxide, enthalpy of sublimation, five measurements",0.1591,0.1717,kWh/kg,"the heat that turns a kilogram of dry ice to vapour once, published as 25.2 to 27.2 kJ/mol, with none recovered"
+refining_kwh_per_kg:water,,near,Paz 2023,pp. 1-2,,,,sets out the step (freeze distillation and sub-micron filtration before electrolysis) and gives no energy for it
+refining_kwh_per_kg:schreibersite,,near,Gull et al. 2022,abstract and sec. 2,,,,"leaches phosphorus out of this mineral in a real meteorite with water, and reports no energy"
+density_gcm3:nickel-iron,,states,Handbook of Mineralogy,"Kamacite, D(calc.)",7.9,7.9,g/cm3,"calculated for kamacite, the main iron-nickel phase"
+density_gcm3:kamacite,,states,Handbook of Mineralogy,"Kamacite, D(calc.)",7.9,7.9,g/cm3,"calculated for kamacite, the main iron-nickel phase"
+density_gcm3:cohenite,,states,Handbook of Mineralogy,"Cohenite, D(meas.)",7.2,7.65,g/cm3,measured
+density_gcm3:schreibersite,,states,Handbook of Mineralogy,"Schreibersite, D(calc.)",7.12,7.44,g/cm3,calculated; the measured range is 7.0 to 7.3
+density_gcm3:troilite,,states,Handbook of Mineralogy,"Troilite, D(meas.)",4.67,4.79,g/cm3,"measured; Stage 2's figure is the one printed for troilite in Agrawal et al. 2016, table 1"
+density_gcm3:pyrrhotite,,states,Handbook of Mineralogy,"Pyrrhotite, D(meas.)",4.58,4.65,g/cm3,measured
+density_gcm3:pentlandite,,states,Handbook of Mineralogy,"Pentlandite, D(meas.)",4.6,5,g/cm3,measured
+density_gcm3:magnetite,,states,Handbook of Mineralogy,"Magnetite, D(meas.)",5.175,5.175,g/cm3,measured
+density_gcm3:carbon,,states,Handbook of Mineralogy,"Graphite, D(meas.)",2.09,2.23,g/cm3,"measured, for graphite"
+density_gcm3:plagioclase,,states,Handbook of Mineralogy,"Labradorite, D(meas.)",2.68,2.72,g/cm3,"measured, for labradorite, a mid-series plagioclase"
+density_gcm3:olivine,,states,Lee 2003,table 4,3.222,4.38,g/cm3,"the two ends of the olivine series, forsterite and fayalite"
+density_gcm3:water,,states,de Groot et al. 1997,p. 4,1,1,g/cm3,liquid water as stored for propulsion
+terrestrial_price_usd_per_kg:plagioclase,,states,U.S. Geological Survey,"Feldspar, p. 78",0.107,0.11,$/kg,"average unit value of marketable feldspar, 2021 to 2025, published per tonne"
+price_usd_per_kg:plagioclase,,states,U.S. Geological Survey,"Feldspar, p. 78",0.107,0.11,$/kg,"average unit value of marketable feldspar, 2021 to 2025, published per tonne"
+terrestrial_price_usd_per_kg:olivine,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+price_usd_per_kg:olivine,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+terrestrial_price_usd_per_kg:enstatite,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+price_usd_per_kg:enstatite,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+terrestrial_price_usd_per_kg:silicates,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+price_usd_per_kg:silicates,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+terrestrial_price_usd_per_kg:phyllosilicates,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+price_usd_per_kg:phyllosilicates,,near,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, the cheapest rock product with a national price, 2021 to 2025, published per tonne"
+terrestrial_price_usd_per_kg:carbonates,,states,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, most of which is limestone, 2021 to 2025, published per tonne"
+price_usd_per_kg:carbonates,,states,U.S. Geological Survey,"Stone (Crushed), average unit value",0.01326,0.0185,$/kg,"crushed stone, most of which is limestone, 2021 to 2025, published per tonne"
+terrestrial_price_usd_per_kg:carbon,,near,U.S. Geological Survey,"Graphite (Natural), average unit value of imports, amorphous",0.47,0.629,$/kg,"amorphous graphite, 2021 to 2025, published per tonne: a purer product than meteoritic carbon"
+price_usd_per_kg:carbon,,near,U.S. Geological Survey,"Graphite (Natural), average unit value of imports, amorphous",0.47,0.629,$/kg,"amorphous graphite, 2021 to 2025, published per tonne: a purer product than meteoritic carbon"
+in_space_utility:water,,near,de Groot et al. 1997,pp. 4 and 7,,,,"water split into hydrogen and oxygen on board and burned at over 350 s: the use this factor credits, with no price put on it"
+in_space_utility:ammonia,,near,Shaw et al. 1969,abstract,,,,"an ammonia resistojet run for 825 hours aboard ATS-4: the use this factor credits, with no price put on it"
+in_space_utility:carbon dioxide,,near,Lewis 2016,pp. 30 and 33,,,,"352 tonnes of carbon dioxide per 1000 tonnes of storable propellant made from asteroid gases: a use, not a price"
+in_space_utility:carbonates,,near,Lewis 2016,pp. 30 and 33,,,,"352 tonnes of carbon dioxide per 1000 tonnes of storable propellant made from asteroid gases: a use, not a price"
+in_space_utility:carbon,,near,Moses and Bushnell 2016,"sec. 3.1.2, p. 6",,,,"carbon and hydrogen made into plastics feedstock off Earth: a use, not a price"
+in_space_utility:organics,,near,Moses and Bushnell 2016,"sec. 3.1.2, p. 6",,,,"carbon and hydrogen made into plastics feedstock off Earth: a use, not a price"
+in_space_utility:silicates,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:olivine,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:enstatite,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:pyroxene,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:orthopyroxene,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:plagioclase,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:phyllosilicates,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:spinel,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:oxides,,near,Townsend et al. 1990,p. 6,,,,"shielding mass for one dose limit, liquid hydrogen to water to aluminium, as 1 to 5 to 11: rock shields like the heavier end, which is why it is credited far below water"
+in_space_utility:iron,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:nickel,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:cobalt,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:copper,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:nickel-iron,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:kamacite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:taenite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:cohenite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:schreibersite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:magnetite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:troilite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:pyrrhotite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:pentlandite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:daubreelite,,near,Lewis 1992,pp. 59 and 71,,,,"names iron and nickel from meteorite metal for structures in low orbit and warns of the processing it takes: a use, not a price"
+in_space_utility:oldhamite,,near,Lewis 1992,p. 59,,,,lists the by-products of asteroid metal and rock; no work found values this mineral in space
+class_density:S,,states,Carry 2012,"table 3, densities known to 20%",2.18,3.26,g/cm3,mean and one standard deviation over the 11 measured S-type bodies
+class_density:Sq,,states,Carry 2012,"table 3, densities known to 20%",3.23,3.63,g/cm3,mean and one standard deviation over the 2 measured Sq-type bodies
+class_density:B,,states,Carry 2012,"table 3, densities known to 20%",1.93,2.83,g/cm3,mean and one standard deviation over the 2 measured B-type bodies
+class_density:C,,states,Carry 2012,"table 3, densities known to 20%",0.75,1.91,g/cm3,mean and one standard deviation over the 5 measured C-type bodies
+class_density:Cb,,states,Carry 2012,"table 3, densities known to 20%",1.04,1.46,g/cm3,mean and one standard deviation over the 3 measured Cb-type bodies
+class_density:Ch,,states,Carry 2012,"table 3, densities known to 20%",1.12,1.7,g/cm3,mean and one standard deviation over the 9 measured Ch-type bodies
+class_density:X,,states,Carry 2012,"table 3, densities known to 20%",1.04,2.66,g/cm3,mean and one standard deviation over the 8 measured X-type bodies
+class_density:Xc,,states,Carry 2012,"table 3, densities known to 20%",4.05,5.67,g/cm3,mean and one standard deviation over the 2 measured Xc-type bodies
+class_density:Xe,,states,Carry 2012,"table 3, densities known to 20%",2.4,2.8,g/cm3,mean and one standard deviation over the 1 measured Xe-type body
+class_density:Xk,,states,Carry 2012,"table 3, densities known to 20%",3.57,4.87,g/cm3,mean and one standard deviation over the 3 measured Xk-type bodies
+class_density:K,,states,Carry 2012,"table 3, densities known to 20%",3.33,3.75,g/cm3,mean and one standard deviation over the 1 measured K-type body
+class_density:V,,states,Carry 2012,"table 3, densities known to 20%",0.86,3,g/cm3,mean and one standard deviation over the 3 measured V-type bodies
+class_density:T,,near,Carry 2012,table 3,0.07,5.15,g/cm3,"the one T-type with any density, 2.61 +/- 2.54"
+class_density:M,,near,Siltala and Granvik 2021,abstract,3.63,4.13,g/cm3,"16 Psyche, the best-measured M-type, 3.88 +/- 0.25: one body, not a class average"
+class_density:D,,near,Mueller et al. 2010,abstract,0.75,1.41,g/cm3,"the Patroclus pair, dark primitive Trojans, 1.08 +/- 0.33; Carry 2012 prints no usable D-type density"
+class_density:P,,near,Mueller et al. 2010,abstract,0.75,1.41,g/cm3,"the Patroclus pair, dark primitive Trojans, 1.08 +/- 0.33; Carry 2012 prints no usable D-type density"
+class_albedo:D,,states,Popescu et al. 2018,p. 9,0.05,0.11,-,"peak and spread of the low-albedo D-types with a WISE albedo, 176 bodies"
+class_albedo:S,,states,Popescu et al. 2018,p. 10,0.16,0.36,-,"peak and spread of 1,882 S-types with a WISE albedo"
+class_albedo:V,,states,Popescu et al. 2018,p. 10,0.231,0.473,-,centre and spread of the V-types with a WISE albedo
+class_albedo:M,,states,Mainzer et al. 2011,"table 1, p. 22",0.088,0.162,-,median and standard deviation of 33 Tholen M-types
+class_albedo:C,0.062,states,Mainzer et al. 2019,the survey's albedos,0.062,0.062,-,"median over the 22,018 C-types with a published class and a measured albedo in the Stage 1 catalog"
+class_albedo:B,0.067,states,Mainzer et al. 2019,the survey's albedos,0.067,0.067,-,"median over the 3,723 B-types with a published class and a measured albedo in the Stage 1 catalog"
+class_albedo:X,0.08,states,Mainzer et al. 2019,the survey's albedos,0.08,0.08,-,"median over the 7,932 X-types with a published class and a measured albedo in the Stage 1 catalog"
+class_albedo:Xk,0.1055,states,Mainzer et al. 2019,the survey's albedos,0.1055,0.1055,-,median over the 64 Xk-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:T,0.111,states,Mainzer et al. 2019,the survey's albedos,0.111,0.111,-,median over the 47 T-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:P,0.052,states,Mainzer et al. 2019,the survey's albedos,0.052,0.052,-,median over the 255 P-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:K,0.184,states,Mainzer et al. 2019,the survey's albedos,0.184,0.184,-,"median over the 1,046 K-types with a published class and a measured albedo in the Stage 1 catalog"
+class_albedo:L,0.203,states,Mainzer et al. 2019,the survey's albedos,0.203,0.203,-,"median over the 1,781 L-types with a published class and a measured albedo in the Stage 1 catalog"
+class_albedo:Q,0.252,states,Mainzer et al. 2019,the survey's albedos,0.252,0.252,-,median over the 335 Q-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:Sq,0.244,states,Mainzer et al. 2019,the survey's albedos,0.244,0.244,-,median over the 157 Sq-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:Xc,0.088,states,Mainzer et al. 2019,the survey's albedos,0.088,0.088,-,median over the 73 Xc-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:Xe,0.199,states,Mainzer et al. 2019,the survey's albedos,0.199,0.199,-,median over the 43 Xe-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:Ch,0.052,states,Mainzer et al. 2019,the survey's albedos,0.052,0.052,-,median over the 398 Ch-types with a published class and a measured albedo in the Stage 1 catalog
+class_albedo:Cb,0.055,states,Mainzer et al. 2019,the survey's albedos,0.055,0.055,-,median over the 82 Cb-types with a published class and a measured albedo in the Stage 1 catalog
+const:TUG_ISP_S,,states,Borowski et al. 2019,slide 7,465.5,465.5,s,the RL10B-2 upper-stage engine at a mixture ratio of 5.88
+const:TUG_DRY_MASS_FRAC,0.1,states,NASA Marshall Space Flight Center,p. 9,0.1131,0.1131,-,"the ICPS upper stage, published as 3.7 t empty and 32.7 t fuelled"
+const:TUG_DRY_MASS_FRAC,0.2,states,NASA Manned Spacecraft Center,p. 44,0.2059,0.2059,-,"the Apollo 10 lunar module descent stage, published as 4,703 lb dry and 18,134 lb of propellant"
+const:LANDER_DRY_MASS_FRAC,0.2,states,NASA Manned Spacecraft Center,p. 44,0.2059,0.2059,-,"the Apollo 10 lunar module descent stage, published as 4,703 lb dry and 18,134 lb of propellant"
+const:DOWNLEG_CAPSULE_DRY_FRAC,,near,Parcero et al. 2022,"Hayabusa table, p. 23",16.31,16.31,-,"Hayabusa's capsule less its payload, per kilogram of payload, published as 18 kg and 1.04 kg: a tiny sample capsule, not a cargo carrier"
+const:DOWNLEG_TPS_FRAC,,near,Parcero et al. 2022,"Hayabusa table, p. 23",0.43,0.43,-,Hayabusa's heat shield and insulation as a share of its whole capsule: the small-capsule end of the range
+field:heat_shield_frac_of_payload,,near,Parcero et al. 2022,"Hayabusa table, p. 23",0.43,0.43,-,Hayabusa's heat shield and insulation as a share of its whole capsule: the small-capsule end of the range
+field:tps_reference_entry_km_s,,states,Dec and Braun 2006,table 2,11,11,km/s,the lunar-return entry their first PICA thickness is for
+field:tps_entry_speed_exponent,,states,Dec and Braun 2006,table 2,1.108,1.108,-,"the slope between their two PICA thicknesses, 8.324 cm at 11 km/s and 10.873 cm at 14 km/s"
+entry:_DEMAND_SHARE_BY_CLASS['propellant'],,near,Kornuta et al. 2019,p. 3,,,,"gives lunar propellant demand of 450 to 1,640 t a year and nothing for the other classes"
+entry:_DEMAND_SHARE_BY_CLASS['structural'],,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found splits a depot's imports by class
+entry:_DEMAND_SHARE_BY_CLASS['shielding'],,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found splits a depot's imports by class
+entry:_DEMAND_SHARE_BY_CLASS['chemical'],,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found splits a depot's imports by class
+entry:IN_SPACE_ANNUAL_DEMAND_KG['lunar_surface'],,near,Kornuta et al. 2019,"p. 3, scenario 1",100000,100000,kg/yr,"propellant demand of a Moon-only customer, the smallest of seven scenarios"
+row:Propellant tank recurring cost,,near,NASA Office of Inspector General,p. 23,7838,7838,$/kg,"a whole upper stage, the second ICPS at $29 million, over its 3.7 t empty mass (SLS Reference Guide, p. 9): engine and avionics included, so a tank alone is cheaper"
+row:Eclipse / night-side dark fraction,,states,Stubbs and Wang 2012,p. 275,0.434,0.637,-,"the dark share over Vesta's surface, published as the Sun being visible 36.3 to 56.6% of the year"
+row:Power-system row baseline dark period,,states,Kascak et al. 2001,p. 1,0.5833,0.5833,h,"the space station's eclipse, published as 35 minutes of a 92-minute orbit"
+field:default_rotation_period_h,,near,Warner et al. 2009,the whole database,,,,"the lightcurve database most measured periods come from; this prior is an older catalog's median, used where a body has none"
+field:max_fleet_ships,,setting,,,,,,where the fleet search stops
+field:programme_search_steps,,setting,,,,,,how finely the fleet search samples
+field:concentration_search_steps,,setting,,,,,,how finely the ratio search samples
+field:nre_amortization_missions,,setting,,,,,,the programme size when it is not searched
+field:max_dv_outbound_m_s,,setting,,,,,,a guard against mangled orbit data
+field:max_mission_duration_yr,,setting,,,,,,the longest mission the search will offer
+const:_LOAD_RESIZE_TRIES,,setting,,,,,,how many smaller loads the search tries
+sym:floor_out,,setting,,,,,,a guard: the least delta-v a leg is ever charged
+sym:floor_ret,,setting,,,,,,a guard: the least delta-v a leg is ever charged
+annual_market_kg:unlimited,,setting,,,,,,"Stage 2's way of writing no ceiling, for a commodity whose world market no mission can fill"
+sym:tau_fit,,near,JPL NHATS,2000 SG344,8.164e-06,0.0002854,yr per m/s,"two trajectories to one asteroid, 3.549 km/s in 370 days and 11.402 km/s in 34: real trips trade speed for time, so one line through them is a simplification"
+refining_kwh_per_kg:troilite,,near,NIST Chemistry WebBook,"iron sulfide, troilite, solid enthalpy of formation (Chase 1998)",0.3213,,kWh/kg,"the least energy that can split troilite into iron and sulfur, published as 101.67 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:pyrrhotite,,near,NIST Chemistry WebBook,"iron sulfide, troilite, solid enthalpy of formation (Chase 1998)",0.3213,,kWh/kg,"the least energy that can split troilite into iron and sulfur, published as 101.67 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:pentlandite,,near,NIST Chemistry WebBook,"iron sulfide, troilite, solid enthalpy of formation (Chase 1998)",0.3213,,kWh/kg,"the least energy that can split troilite into iron and sulfur, published as 101.67 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:niningerite,,near,NIST Chemistry WebBook,"iron sulfide, troilite, solid enthalpy of formation (Chase 1998)",0.3213,,kWh/kg,"the least energy that can split troilite into iron and sulfur, published as 101.67 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:daubreelite,,near,NIST Chemistry WebBook,"iron sulfide, troilite, solid enthalpy of formation (Chase 1998)",0.3213,,kWh/kg,"the least energy that can split troilite into iron and sulfur, published as 101.67 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:oldhamite,,near,NIST Chemistry WebBook,"iron sulfide, troilite, solid enthalpy of formation (Chase 1998)",0.3213,,kWh/kg,"the least energy that can split troilite into iron and sulfur, published as 101.67 kJ/mol; no real process reaches it"
+refining_kwh_per_kg:carbon,,near,Chen and Ewert 2023,"table 3, p. 7, and p. 6",2.954,7.385,kWh/kg,"three pyrolysis reactors that turn crew trash into gas, published as 0.96 to 2.4 kW for the 7.8 kg a day four people make, here as if run all day"
+refining_kwh_per_kg:organics,,near,Chen and Ewert 2023,"table 3, p. 7, and p. 6",2.954,7.385,kWh/kg,"three pyrolysis reactors that turn crew trash into gas, published as 0.96 to 2.4 kW for the 7.8 kg a day four people make, here as if run all day"
+density_gcm3:ammonia,,states,Olovsson and Templeton 1959,p. 5,0.86,0.86,g/cm3,"solid ammonia at -196 C, calculated from its crystal cell; warmer ice is a little lighter"
+row:LEO  →  GTO (perigee burn),,states,Vallado 2013,vis-viva,2455,2455,m/s,"worked from the equation: the burn at 200 km that raises the far side to 42,164 km"
+row:GTO  →  GEO (circularise + plane change),,states,Vallado 2013,vis-viva and the law of cosines,1836,1836,m/s,"worked from the equations: one burn at 42,164 km that rounds the orbit and takes out 28.5 degrees"
+row:Mars arrival  →  1-sol orbit (MOI),,states,Vallado 2013,vis-viva,898.1,898.1,m/s,"worked from the equation, within 0.3% of it: capture at 250 km into a one-day orbit, arriving at 2.65 km/s"
+entry:DOWNLEG_DEPARTURE_DV_M_S['leo'],,near,International Academy of Astronautics,"fig. 3.2, p. 36",40,40,m/s,"a controlled re-entry from 200 km to a 60 km low point; the rest is margin for a steeper, safer entry"
+const:DV_LEO_DEORBIT_KM_S,,near,International Academy of Astronautics,"fig. 3.2, p. 36",0.04,0.04,km/s,"a controlled re-entry from 200 km to a 60 km low point; the rest is margin for a steeper, safer entry"
+entry:DOWNLEG_DEPARTURE_DV_M_S['gto'],,states,Vallado 2013,vis-viva,15.9,15.9,m/s,"worked from the equation: at the far side of the transfer orbit, dropping the near side from 200 to 50 km"
+entry:DOWNLEG_DEPARTURE_DV_M_S['geo'],,states,Vallado 2013,vis-viva,1488,1493,m/s,"worked from the equation: leaving 42,164 km for a low point between 100 and 50 km"
+entry:DOWNLEG_DEPARTURE_DV_M_S['cislunar'],,states,Benson et al. 2025,slide 5,400,450,m/s,the transfer between a lunar trajectory and the Gateway's orbit
+entry:DOWNLEG_DEPARTURE_DV_M_S['lunar_surface'],,near,NASA History Office,lunar-orbit phase tables,2762,2827,m/s,"Apollo ascents as flown, 1,847 to 1,852 m/s, plus the 915 to 975 m/s home that a NASA return-vehicle study gives (NASA-CR-186677, table 4B)"
+entry:DOWNLEG_DV_BEFORE_V090['lunar_surface'],,near,NASA History Office,lunar-orbit phase tables,2762,2827,m/s,"Apollo ascents as flown, 1,847 to 1,852 m/s, plus the 915 to 975 m/s home that a NASA return-vehicle study gives (NASA-CR-186677, table 4B)"
+entry:DOWNLEG_DEPARTURE_DV_M_S['mars_orbit'],,near,Drake 2009,"fig. 4-2, p. 37",1563,1563,m/s,"the burn for home from the same orbit on a fast crewed return; this value is the slowest, cheapest return"
+entry:DOWNLEG_DEPARTURE_DV_M_S['mars_surface'],,near,Lewis et al. 2020,table 2,,,,"3,950 m/s for the climb to a 100 km orbit with no reserves; 4,100 is used for it here, and 2,100 for the burn home worked from vis-viva"
+entry:DELIVERY_CHAINS['mars_surface'],3600.0,states,Drake 2009,"fig. 4-2, p. 37",3545,4103,m/s,the burn for Mars over the 2028 to 2046 opportunities
+entry:DELIVERY_CHAINS['mars_surface'],800.0,near,Drake 2009,"table 4-3, p. 47",595,595,m/s,the powered part of a landing on Mars
+entry:DELIVERY_CHAINS['lunar_surface'],1870.0,near,NASA History Office,lunar-orbit phase tables,2042,2077,m/s,"Apollo descents as flown on missions 15, 16 and 17; later tables use 2,050"
+const:_DV_NRHO_TO_LUNAR_SURFACE_BEFORE_1300,,near,NASA History Office,lunar-orbit phase tables,2.772,2.807,km/s,"Apollo descents as flown plus the 730 m/s from the Gateway's orbit to low lunar orbit (Whitley and Martinez 2015, table 3); later runs use 2.78"
+const:_INSPACE_PLANT_LIFE_YR,,near,Leucht et al. 2024,technology shortfalls,5,5,yr,the life NASA asks of lunar digging systems; this is the rated life of station-class hardware instead
+const:DOWNLEG_BATCH_KG,,near,NASA OIG IG-18-016,p. 18,2507,2507,kg,the cargo a Dragon capsule brings home; a bulk carrier is assumed to bring four times that
+field:isru_processing_usd_per_kg,0.0,setting,,,,,,"a retired charge, zero since the plant and its power are costed as steps of their own"
+const:ISRU_OPEX_BEFORE_V132,,near,Kornuta et al. 2019,propellant demand scenario 3,500,500,$/kg,"the lowest price of seven at which propellant made on the Moon is offered for sale; this is a charge for making it on the spot, which later releases replaced with the plant and its power"
+field:isru_processing_usd_per_kg,,near,Kornuta et al. 2019,propellant demand scenario 3,500,500,$/kg,"the lowest price of seven at which propellant made on the Moon is offered for sale; this is a charge for making it on the spot, which later releases replaced with the plant and its power"
+terrestrial_price_usd_per_kg:water,,near,U.S. Environmental Protection Agency,average residential water rate,0.002412,0.002412,$/kg,"tap water in 2024, published as $9.13 per 1,000 gallons, delivered to a house rather than bought in bulk"
+price_usd_per_kg:water,,near,U.S. Environmental Protection Agency,average residential water rate,0.002412,0.002412,$/kg,"tap water in 2024, published as $9.13 per 1,000 gallons, delivered to a house rather than bought in bulk"
+terrestrial_price_usd_per_kg:carbon dioxide,,states,International Energy Agency,p. 21,0.003,0.4,$/kg,"what buyers pay, published as $3 to $15 a tonne from ammonia makers under long contracts and $400 a tonne for small, very pure lots"
+price_usd_per_kg:carbon dioxide,,states,International Energy Agency,p. 21,0.003,0.4,$/kg,"what buyers pay, published as $3 to $15 a tonne from ammonia makers under long contracts and $400 a tonne for small, very pure lots"
+terrestrial_price_usd_per_kg:organics,,near,U.S. Energy Information Administration,"annual averages, 2021 to 2025",0.4897,0.7319,$/kg,"crude oil, published as $65.39 to $94.90 a barrel and put per kilogram at the 37 to 42 degrees API the contract allows: another tarry organic mixture, already liquid"
+price_usd_per_kg:organics,,near,U.S. Energy Information Administration,"annual averages, 2021 to 2025",0.4897,0.7319,$/kg,"crude oil, published as $65.39 to $94.90 a barrel and put per kilogram at the 37 to 42 degrees API the contract allows: another tarry organic mixture, already liquid"
+const:TUG_PROPELLANT_USD_PER_KG_BEFORE_V0160,,near,Defense Logistics Agency Energy,hydrogen and oxygen lines,3.671,3.684,$/kg,"one part hydrogen to six of oxygen at the price U.S. government users pay, published as $10.69 a pound and $322.28 to $335.89 a ton: delivery and overhead included"
+ref_cost_usd_per_kg:hydrolox  (LH2 / LOX),,near,Defense Logistics Agency Energy,hydrogen and oxygen lines,3.671,3.684,$/kg,"one part hydrogen to six of oxygen at the price U.S. government users pay, published as $10.69 a pound and $322.28 to $335.89 a ton: delivery and overhead included"
+isp_vac_s:FEEP  (indium field emission),,near,Krejci et al. 2018,p. 3,3200,5000,s,the two operating points published with their thrust and power; faster exhaust than that has no published power beside it
+thruster_efficiency:FEEP  (indium field emission),,near,Krejci et al. 2018,p. 3,0.1648,0.2043,-,"thrust times exhaust speed over twice the power, from 0.42 mN at 3,200 s on 40 W and 0.25 mN at 5,000 s on 30 W: the value used here is far kinder"
+cost_usd_per_kg:Krypton  (Hall),,near,Bryan et al. 2023,sec. 1,267,267,$/kg,"the bulk gas price, published as about $1 a litre, at 3.75 grams a litre"
+tank_mass_frac:Xenon  (Hall / ion),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
+tank_mass_frac:Krypton  (Hall),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
+tank_mass_frac:FEEP  (indium field emission),,near,Krejci et al. 2018,the thruster module,,,,"weighs the module whole, 0.9 kg with its indium and reservoir inside, so the reservoir alone is not known"
+annual_market_kg:water,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand over seven scenarios, from the Moon alone to every customer together"
+annual_market_kg:ammonia,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand over seven scenarios, from the Moon alone to every customer together"
+annual_market_kg:carbon dioxide,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:carbonates,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:organics,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:magnetite,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:nickel-iron,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:pentlandite,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:pyrrhotite,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+annual_market_kg:silicates,,near,Kornuta et al. 2019,p. 3,,,,forecasts propellant alone; no work found gives a depot's imports of this class
+field:surplus_price_fraction,,near,Bogmans et al. 2024,results,,,,"finds that demand for copper and zinc hardly responds to price, and for crude oil and coal by less than 0.2% per 1%: a flooded market can lose more than the half assumed here, and 0 and 1 bound it"
+field:nre_recurring_overlap_fraction,,near,Johnson et al. 2026,"industry cost factors, PDF p. 12",,,,"prices developing a lunar plant and building it apart, at $63,000 and $25,200 a kilogram, so none of one sits inside the other; this share exists because the hardware rate used here does not say whether it is free of development cost"
+annual_market_kg:carbon,,setting,,,,,,Stage 2's round figure for a world market no mission can fill
+class_albedo:X,,near,Mainzer et al. 2019,the survey's albedos,0.08,0.08,-,"median over the 7,932 X-types with a published class and a measured albedo in today's Stage 1 catalog; this older run used an earlier table"
+const:G0_M_S2,,states,Tiesinga et al. 2021,standard acceleration of gravity,9.80665,9.80665,m/s2,exact by definition
+const:_G_SI,,states,Tiesinga et al. 2021,Newtonian constant of gravitation,6.6743e-11,6.6743e-11,m3/(kg s2),the recommended value
+const:MU_EARTH_KM3_S2,,states,Petit and Luzum 2010,table 1.1,398600.4418,398600.4418,km3/s2,"the Earth's gravitational constant, published in m3/s2"
+const:V_EARTH_KM_S,,states,NASA NSSDCA,"Earth Fact Sheet, mean orbital velocity",29.78,29.78,km/s,as printed there
+const:R_LEO_KM,,states,Petit and Luzum 2010,table 1.1,6578.1366,6578.1366,km,"the Earth's equatorial radius, 6,378.1366 km, plus the 200 km of the low orbit NASA's launch tables use (Askins 2021, NTRS 20210016306)"
+const:R_GEO_KM,,states,NASA-STD-8719.14C,"sec. 3.2, p. 13",42164.1366,42164.1366,km,"the 35,786 km altitude of a geostationary orbit plus the Earth's equatorial radius, 6,378.1366 km"
+const:K_DIAMETER_KM,,states,Fowler and Chillemi 1992,the diameter formula,1329,1329,km,the constant in the equation itself
+const:R_MOON_ORBIT_KM,,states,NASA NSSDCA,"Moon Fact Sheet, semi-major axis",384400,384400,km,published as 0.3844 million km
+const:MU_MARS_KM3_S2,,states,JPL Solar System Dynamics,"Mars GM, MAR097",42828.37362,42828.37362,km3/s2,"the gravitational constant of Mars alone, without its moons"
+const:R_MARS_1SOL_PERIAPSIS_KM,,states,Drake 2009,p. 22,3646.2,3646.2,km,"the low point of the orbit, 250 km up, plus the equatorial radius of Mars, 3,396.2 km (NASA NSSDCA, Mars Fact Sheet)"
+const:R_MARS_1SOL_APOAPSIS_KM,,states,Drake 2009,p. 22,37189.2,37189.2,km,"the high point of the orbit, 33,793 km up, plus the equatorial radius of Mars, 3,396.2 km (NASA NSSDCA, Mars Fact Sheet)"
+const:A_MARS_AU,,states,Bollman et al. 1966,"table 2-1, p. 12",1.523679,1.523679,AU,the mean distance of Mars from the Sun
+entry:DELIVERY_ARCHITECTURES['mars_orbit']['window_phasing_au'],,states,Bollman et al. 1966,"table 2-1, p. 12",1.523679,1.523679,AU,the mean distance of Mars from the Sun
+entry:DELIVERY_ARCHITECTURES['mars_surface']['window_phasing_au'],,states,Bollman et al. 1966,"table 2-1, p. 12",1.523679,1.523679,AU,the mean distance of Mars from the Sun
+entry:DELIVERY_ARCHITECTURES['cislunar']['window_phasing_au'],,states,NASA NSSDCA,"Earth Fact Sheet, semi-major axis",1.0,1.0,AU,"published as 149.598 million km, which is one astronomical unit"
+entry:DELIVERY_ARCHITECTURES['earth_surface']['window_phasing_au'],,states,NASA NSSDCA,"Earth Fact Sheet, semi-major axis",1.0,1.0,AU,"published as 149.598 million km, which is one astronomical unit"
+entry:DELIVERY_ARCHITECTURES['geo']['window_phasing_au'],,states,NASA NSSDCA,"Earth Fact Sheet, semi-major axis",1.0,1.0,AU,"published as 149.598 million km, which is one astronomical unit"
+entry:DELIVERY_ARCHITECTURES['gto']['window_phasing_au'],,states,NASA NSSDCA,"Earth Fact Sheet, semi-major axis",1.0,1.0,AU,"published as 149.598 million km, which is one astronomical unit"
+entry:DELIVERY_ARCHITECTURES['leo']['window_phasing_au'],,states,NASA NSSDCA,"Earth Fact Sheet, semi-major axis",1.0,1.0,AU,"published as 149.598 million km, which is one astronomical unit"
+entry:DELIVERY_ARCHITECTURES['lunar_surface']['window_phasing_au'],,states,NASA NSSDCA,"Earth Fact Sheet, semi-major axis",1.0,1.0,AU,"published as 149.598 million km, which is one astronomical unit"
+sym:eps,23.44,states,Petit and Luzum 2010,table 1.1,23.4393,23.4393,deg,"the tilt of the Earth's equator to its orbit, published as 84,381.406 seconds of arc"
+const:MARS_LANDED_MASS_FRACTION,,states,Edquist et al. 2022,table 3,0.2851,0.3045,-,"the two heaviest rovers landed: 899 of 3,153 kg for Curiosity and 1,026 of 3,369 kg for Perseverance"
+const:MARS_EDL_TPS_SHARE,,states,Dwyer Cianciolo et al. 2020,"table 5, p. 10",0.0891,0.1041,-,"the share in two designs that land 20 tonnes, published as 3,454 kg of heat shield in 38,786 kg thrown away and 3,634 in 34,910"
+const:MARS_EDL_STRUCTURE_SHARE,,states,Dwyer Cianciolo et al. 2020,"table 5, p. 10",0.252,0.3137,-,"the share in two designs that land 20 tonnes, published as 12,168 kg of structure in 38,786 kg thrown away and 8,796 in 34,910"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['cislunar'],,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"forecasts of propellant demand, from the Moon alone to every customer together"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['leo'],,near,Kornuta et al. 2019,propellant demand scenario 3,1260000,1260000,kg/yr,"a forecast of propellant demand in low orbit alone, to refuel upper stages"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['geo'],,near,McDowell 2026,table 22,,,,counts 613 active satellites in the geostationary band; the 72.7 kg of station-keeping propellant a year this model gives each is its own
+entry:IN_SPACE_ANNUAL_DEMAND_KG['gto'],,near,McDowell 2026,"table 14(e), p. 38",81600,102000,kg/yr,"34 launches to this orbit in 2025, times about 6 tonnes a satellite (Toson et al. 2016) of which 40 to 50% is propellant (Byers 1989): what is launched there, not what anyone buys there"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['mars_orbit'],,near,Sanders and Kleinhenz 2024,p. 3,100000,,kg/yr,"published as hundreds of tonnes a year for crewed transport to Mars, a vision with no budget"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['mars_surface'],,near,Sanders and Kleinhenz 2024,p. 3,10000,100000,kg/yr,"published as tens of tonnes of commodities a year, a vision with no budget"
+field:beneficiation_recovery,,near,Kabemba et al. 2025,batch flotation results,0.8325,0.9437,-,"how much platinum-group metal and gold flotation recovers from eight ores on Earth, with water and gravity"
+field:contingency_fraction,,near,National Research Council 2010,cost growth in prior studies,0.23,0.77,-,"how far NASA science missions have overrun on average, which is what a reserve is there to cover"
+field:demand_elasticity,,near,Bogmans et al. 2024,results,,0.3,-,"measured demand for lead and tin at 0.2 to 0.3 and copper and zinc near zero, over 1960 to 2021; nobody has measured the platinum-group metals"
+field:ep_target_thrust_yr,,near,Sjauw et al. 2016,trip-time sweep,1.643,3.285,yr,"a 150 kW solar-electric cargo stage flying 50 tonnes to Mars, swept over 600 to 1,200 days, 975 in the main case"
+field:learning_curve_rate,,near,Terzi and Nicoli 2026,abstract and table S2,0.788,0.94,-,"what a doubling of all mass ever launched leaves of the price of launch, published as falls of 21.2% overall and about 6% within one rocket family: launches, not spacecraft"
+field:max_concentration_ratio,,near,Sibanye-Stillwater 2026,table 57,59.5,62.4,-,"feed over concentrate at the Rustenburg platinum concentrators, 2021 to 2025"
+field:max_dark_period_h,,near,Fincannon 2007,the worst polar site,73,117,h,storage NASA sized for the longest night at the Moon's south pole
+field:max_mining_duration_yr,,near,Cohen et al. 2013,p. 65,1,5,yr,"how long a whole prospecting mission is asked to last, travel included"
+field:max_mining_fraction,1.0,setting,,,,,,"no limit, so the digging time, the hold and the rocket decide what comes home"
+field:max_mining_fraction,,near,Keszthelyi et al. 2017,the whole report,,,,adapts the method for assessing mineral resources to asteroids and gives no share that one mission could take; this one is the older runs' own caution
+field:mining_hardware_kg,,near,Mueller et al. 2016,RASSOR 2.0,66,66,kg,"a NASA digging robot for the Moon, without the anchoring, power and mission systems this mass has to hold"
+field:mining_rate_kg_per_day_per_kg_rig,,near,Sowers 2020,p. 88,0.0063,0.115,kg/day/kg,"propellant a day per kilogram of two lunar plant designs, one that digs and one that heats the ground"
+field:return_structure_frac_of_payload,,near,Culbertson 2014,slide 4,0.7389,0.8385,-,"the Cygnus cargo module, 1,677 kg for 2,000 kg of cargo and 1,995 for 2,700: a pressurised module for a crewed station, where an ore carrier needs neither"
+field:return_vehicle_dry_kg,,near,Bierhaus et al. 2018,spacecraft dry mass,880,880,kg,"the whole OSIRIS-REx spacecraft, instruments included; this is only the part that does not grow with the cargo"
+field:station_keeping_floor_yr,,near,Antreasian et al. 2021,operations at Bennu,2.4,2.4,yr,"how long OSIRIS-REx worked at its asteroid, December 2018 to May 2021, for one sample; this is the least time a stay is charged"
+row:Spacecraft development (NRE),,states,The Planetary Society,"OSIRIS-REx, 2011 to 2016",588500000,837700000,$,"development without the launch vehicle: $588.5M in the dollars of the day, $837.7M in 2026 dollars by the consumer price index"
+row:Mission operations,,states,The Planetary Society,"OSIRIS-REx, 2017 to 2025",25800000,40800000,$/yr,"$25.8M a year as spent and $31.4M as planned, the plan $40.8M in 2026 dollars by the consumer price index"
+row:Autonomous mining control & AI (NRE),,near,The Planetary Society,"Mars 2020, development and launch",,2463000000,$,"the whole Perseverance rover mission, of which its self-driving and sampling software is an unpublished part"
+row:Beneficiation / on-site processing energy,,near,Kulkarni et al. 2024,"tables 2 and 4, p. 10",1884,1884,Wh/kg,"a small bench that concentrates ilmenite from simulated lunar soil, 61 Wh on 300 g of feed; its authors expect less at scale"
+row:Berthing adapter recurring cost,,near,NASA OIG IG-16-025,p. 8,61600,61600,$/kg,"$32.4M to develop the space station's docking adapters over the 526 kg of one: development, not a repeat build"
+row:Cost of capital (WACC),,states,McKeown et al. 2024,the proposed standard rate,0.1,0.1,/yr,"the discount rate proposed for space-resource projects, against 7.6 to 8.2% for aerospace and mining firms today"
+row:Depot berthing & handover operations,,near,NASA OIG IG-18-016,average price of a cargo mission,,191300000,$,"a whole cargo mission to the space station, launch and spacecraft included, of which berthing and handover are an unpublished part"
+row:Drilling / excavation energy,,states,U.S. Department of Energy 2007,exhibit 24,5.718,5.718,Wh/kg,"drilling, blasting and digging at U.S. metal mines, published as 17,700 Btu a short ton: hard rock, in Earth gravity"
+row:Regolith handling & transfer energy,,states,U.S. Department of Energy 2007,exhibit 24,24.2,24.2,Wh/kg,"diesel haulage at U.S. metal mines, published as 74,900 Btu a short ton: trucks over kilometres, in Earth gravity"
+row:Electric propulsion system recurring cost,,near,NASA OIG IG-24-003,p. 12,12180000,12180000,$/kW,"the Gateway's power and propulsion spacecraft, $730.9M for 60 kW: a whole spacecraft and its development, where this is thrusters and their power units alone"
+row:Energy storage round-trip efficiency,,states,Schmitz et al. 2023,table 3,0.9,0.9,-,charge and discharge of a lithium-ion spacecraft battery
+row:Energy storage usable specific energy,,states,Schmitz et al. 2023,table 3,140,140,Wh/kg,"175 Wh/kg at 80% depth of discharge, for the battery alone; this value allows for its wiring and thermal control too"
+row:Expendable upper stage recurring cost,,near,NASA Office of Inspector General,p. 23,7838,7838,$/kg,"the second ICPS, a hydrogen upper stage bought for $29M, over its 3.7 t empty mass (SLS Reference Guide, p. 9)"
+row:FAA Part 450 licensing (launch only),,near,Federal Aviation Administration 2019,p. 4913,,,,"puts the paperwork of a first licence at 2,903 hours and gives no cost; the safety case behind it is the rest"
+row:FAA Part 450 licensing compliance,,near,Federal Aviation Administration 2019,p. 4913,,,,"puts the paperwork of a first licence at 2,903 hours and gives no cost; the safety case behind it is the rest"
+row:Heat shield / TPS for Earth return,,near,NASA Discovery Program Office 2015,question T-21,,,,"prices a woven heat shield by its size, $3M, $6M and $11M at 1, 2 and 3 m across, and gives no mass to divide by"
+const:DOWNLEG_TPS_USD_PER_KG,,near,NASA Discovery Program Office 2015,question T-21,,,,"prices a woven heat shield by its size, $3M, $6M and $11M at 1, 2 and 3 m across, and gives no mass to divide by"
+row:In-space processing plant throughput,,near,Kleinhenz and Paz 2021,the propellant plant,7.28,13.3,kg/yr/kg,"a lunar water plant, and a Mars propellant plant by the same authors in 2017: NASA's only published designs, and far slower than this"
+const:_INSPACE_PLANT_THROUGHPUT_KG_YR,,near,Kleinhenz and Paz 2021,the propellant plant,7.28,13.3,kg/yr/kg,"a lunar water plant, and a Mars propellant plant by the same authors in 2017: NASA's only published designs, and far slower than this"
+row:ISRU propellant plant throughput,,states,Kleinhenz and Paz 2021,"pp. 3, 8 and 14 to 16",7.28,7.28,kg/yr/kg,11.67 t of propellant in 225 days from 2.6 t of plant
+row:LEO  →  TLI (trans-lunar injection),,states,NASA History Office,translunar injection tables,3050,3200,m/s,the Apollo missions as flown
+entry:DELIVERY_CHAINS['lunar_surface'],3150.0,states,NASA History Office,translunar injection tables,3050,3200,m/s,the Apollo missions as flown
+row:LEO  →  cislunar NRHO depot,,states,Benson et al. 2025,slide 5,3540,3590,m/s,"3,140 m/s to leave for the Moon (NASA-CR-195527, table 2.1) plus 400 to 450 m/s into the Gateway's orbit, from two different missions"
+row:LEO  →  trans-Mars injection,,states,Drake 2009,"fig. 4-2, p. 37",3545,4103,m/s,the burn for Mars over the 2028 to 2046 opportunities
+row:LLO  →  lunar surface (descent),,states,NASA History Office,lunar-orbit phase tables,2042,2077,m/s,"Apollo descents as flown on missions 15, 16 and 17"
+row:TLI  →  low lunar orbit (LOI),,states,NASA History Office,lunar-orbit phase tables,900,900,m/s,"Apollo's burn into lunar orbit, published to 0.1 km/s"
+row:TLI  →  NRHO insertion,,states,Benson et al. 2025,slide 5,0.4,0.45,km/s,the burn into the Gateway's orbit after a fast transfer
+const:DV_NRHO_INSERTION_KM_S,,states,Benson et al. 2025,slide 5,0.4,0.45,km/s,the burn into the Gateway's orbit after a fast transfer
+const:DV_NRHO_TO_LUNAR_SURFACE_KM_S,,states,Whitley and Martinez 2016,table 3,2.772,2.807,km/s,"0.73 km/s from the Gateway's orbit to low lunar orbit, plus Apollo descents as flown, 2.042 to 2.077 km/s (Apollo by the Numbers)"
+const:DV_MARS_RETROPROP_KM_S,0.8,near,Drake 2009,"table 4-3, p. 47",0.595,0.595,km/s,the powered part of a landing on Mars
+row:Mars entry  →  surface (retroprop),0.8,near,Drake 2009,"table 4-3, p. 47",0.595,0.595,km/s,the powered part of a landing on Mars
+const:DV_AEROBRAKE_TRIM_KM_S,,near,Cerimele et al. 2017,p. 9,0.015,0.04,km/s,"the burns that raise and tidy an orbit after aerocapture at Mars, 40 m/s budgeted there and 15 in a second design (Polsgrove et al. 2016, NTRS 20160004402)"
+row:NEA  →  LEO delivery (aerobraked),,near,Cerimele et al. 2017,p. 9,0.015,0.04,km/s,"the burns that raise and tidy an orbit after aerocapture at Mars, 40 m/s budgeted there and 15 in a second design (Polsgrove et al. 2016, NTRS 20160004402)"
+row:Launch insurance,,states,Gallagher 2024,first quarter,10,10,%,"the market premium, up from about 6% a year before"
+row:Launch vehicle reliability,,near,Cross and Vesely 2018,first-flight failure probability,0.866,0.9102,-,"a new rocket's first flight, without and with proven parts; Falcon 9, long proven, exceeds 99% over some 620 launches (SpaceX prospectus, June 2026, p. 58)"
+row:Mining payload recurring cost,,near,The Planetary Society,"OSIRIS-REx, 2011 to 2016",668800,668800,$/kg,development and building of the whole spacecraft over its 880 kg dry (Bierhaus et al. 2018): a repeat build costs less
+const:_INSPACE_PLANT_USD_PER_KG,,near,The Planetary Society,"OSIRIS-REx, 2011 to 2016",668800,668800,$/kg,development and building of the whole spacecraft over its 880 kg dry (Bierhaus et al. 2018): a repeat build costs less
+row:Mining reliability growth exponent,,states,MIL-HDBK-189C,table II,0.23,0.64,-,"growth rates of past military programmes, one-shot and time-based together"
+row:Mining rig maximum trips,,near,Sandvik 2019,p. 6,0.9126,2.282,-,"hours between major rebuilds of underground mining machines, 10,000 to 25,000, in stays of 1.25 years worked without a break: on Earth each ends in a workshop"
+row:Mining system first-of-kind success probability,,near,Evans et al. 2012,deployment record,0.8455,0.8455,-,"missions with no deployment fault at NASA Goddard, at least 104 of 123 since 19 faults are on record; the value itself is 11 successes in the 13 digging and sampling mechanisms flown so far, which its row lists"
+row:Mining system mature success probability,,near,Shapiro et al. 1995,volume I,0.9,0.9,-,"satellites of 1958 to 1983 with no deployment fault, about nine in ten of almost 400: whole satellites, not single mechanisms"
+row:Power processing unit specific mass,,states,Bontempo et al. 2020,"table 2 and text, p. 4",4.672,4.672,kg/kW,"the NEXT-C unit, 34.5 kg for 7.0 kW out at 94.8% efficiency"
+row:Power system (solar + battery),,near,Surampudi et al. 2002,sec. 2.6,1100,2544,$/W,"solar arrays alone in the dollars of the 1990s and 2001, no battery included"
+const:_INSPACE_POWER_USD_PER_W,,near,Surampudi et al. 2002,sec. 2.6,1100,2544,$/W,"solar arrays alone in the dollars of the 1990s and 2001, no battery included"
+row:Power system specific mass,,near,Schmitz et al. 2023,p. 8,150,184,W/kg,"arrays alone at the Earth's distance: a roll-out array (JPL D-101316, table 3-3) and the Lucy spacecraft's; battery, regulators and structure bring the whole system far below them"
+row:Return capsule recurring cost,,near,JPL Stardust Press Kit,"quick facts, p. 6",,,,gives the 46 kg of a returned capsule and only whole-mission costs beside it; no published work prices a capsule
+const:DOWNLEG_CAPSULE_USD_PER_KG,,near,JPL Stardust Press Kit,"quick facts, p. 6",,,,gives the 46 kg of a returned capsule and only whole-mission costs beside it; no published work prices a capsule
+row:Rig salvage fraction,,near,NASA CR-3349,average salvage value,0.05,0.9,-,"solar power satellites, 5 to 10% of cost for a working one and 60 to 90% for a demonstrator: shares of cost, where this is a share of what is left of it"
+row:Sample recovery operations,,near,The Planetary Society,"OSIRIS-REx, 2017 to 2023",,210000000,$,"all of that mission's operations, of which the recovery in Utah is an unpublished part"
+const:DOWNLEG_RECOVERY_USD,,near,The Planetary Society,"OSIRIS-REx, 2017 to 2023",,210000000,$,"all of that mission's operations, of which the recovery in Utah is an unpublished part"
+row:Spacecraft mean time between failures,,near,Grile and Bettinger 2024,abstract,,,,fits survival curves to deep-space craft of 1991 to 2020 and prints no fitted figure there; flown lives run from Hayabusa's trouble at 4 years to the Voyagers past 45
+row:Surface lander recurring cost,,near,NASA OIG IG-24-013,Nova-C task order,120700,180200,$/kg,a lunar delivery at its first and its later price over the lander's 677 kg dry: launch and operations included
+row:Third-party liability insurance,,states,U.S. Government Accountability Office,GAO-12-899 and GAO-17-366,510000,990000,$,"about 1% of the cover a launch has to carry, which averaged $99M in 2012 and $51M in 2016; a first flight of its kind is taken to pay more"
+row:Volatile cargo containment,,near,Jones 2017,p. 4,0.2058,0.2058,-,"the Shuttle's pressurised drinking-water tank, 21.2 kg around 103 kg; this is only the seal and shade added to a hold already counted"
+row:Water liberation energy (bound water),,near,Calla et al. 2019,sec. 3.3.1,2000,17000,Wh/kg,"water driven out of simulated Mars soil by microwaves, published as 2, 7 and 17 Wh a gram"
+payload_leo_kg:Falcon Heavy (expendable),,states,Zapata 2017,p. 16,63800,63800,kg,with nothing recovered; no figure is published for a flight that recovers its boosters
+payload_leo_kg:Falcon Heavy (reusable side cores),,states,Zapata 2017,p. 16,63800,63800,kg,with nothing recovered; no figure is published for a flight that recovers its boosters
+payload_leo_kg:New Glenn,,states,NASA OIG IG-22-003,"figure 8, p. 27",45000,45000,kg,published as 45 t; not yet flown
+payload_leo_kg:H3 (24L),,near,Wikipedia H3 article,summary table,16000,16000,kg,"to the height of the space station, 420 km; the maker's own page prints no figure for low orbit"
+payload_leo_kg:Long March 5,,states,State Council Information Office 2018,the article,25000,25000,kg,published as 25 tonnes
+payload_leo_kg:Long March 7,,states,China Daily 2025,quoting the maker,13500,13500,kg,published as 13.5 tonnes
+fairing_volume_m3:Falcon Heavy (expendable),,states,SpaceX Falcon User's Guide,fig. 12-5,157,157,m3,"the usable space inside the standard fairing, worked out from the drawing's dimensions"
+fairing_volume_m3:Falcon Heavy (reusable side cores),,states,SpaceX Falcon User's Guide,fig. 12-5,157,157,m3,"the usable space inside the standard fairing, worked out from the drawing's dimensions"
+fairing_volume_m3:Falcon 9 (reusable),,states,SpaceX Falcon User's Guide,fig. 12-5,157,157,m3,"the usable space inside the standard fairing, worked out from the drawing's dimensions"
+fairing_volume_m3:New Glenn,,states,Blue Origin New Glenn Payload User's Guide,fig. 5-2,458,458,m3,"the standard payload volume, as printed"
+fairing_volume_m3:H3 (24L),,near,Kawasaki Heavy Industries,"H3 fairing, type L",93.3,220,m3,"no usable volume is published: the outside, 16.4 m by 5.2 m, times the 27 to 63% that is usable in fairings with a published drawing"
+fairing_volume_m3:Long March 7,,near,China Daily 2025,quoting the maker,,,,"gives this rocket's payload; it flies a cargo ship with no fairing at all, so no fairing volume exists to publish"
+usd_per_kg_to_leo:Falcon Heavy (expendable),,states,NASA OIG IG-24-001,p. 24,2351,2790,$/kg,"$178M paid for the Europa Clipper launch down to SpaceX's own $150M of 2017, over the 63.8 t it lifts"
+usd_per_kg_to_leo:Falcon Heavy (reusable side cores),1702.0,states,University of Maryland X-Hab 2025,"table 19, p. 109",1702,1702,$/kg,"SpaceX's $97M of 2022, over the 57 t this older table gave it; that payload itself has no published source, and today's table uses 30 t"
+usd_per_kg_to_leo:Falcon 9 (reusable),,states,SatBase 2026,the new list price,4229,4253,$/kg,SpaceX's list price of $74M over the 17.4 to 17.5 t of its heaviest loads flown
+usd_per_kg_to_leo:New Glenn,,near,Wikipedia New Glenn article,summary table,1511,2444,$/kg,a reported $68M to $110M over 45 t; the maker publishes no price
+usd_per_kg_to_leo:H3 (24L),,near,JAXA 2026,"president's briefing, June",3200,3300,$/kg,"a cost goal, 60% above the smallest version's $33M, over the 16 to 16.5 t it lifts"
+usd_per_kg_to_leo:Long March 5,,near,FAA AST 2018,Long March 5 fact sheet,,,,prints the price as undisclosed; the figure here is an estimate
+usd_per_kg_to_leo:Long March 7,,near,FAA AST 2018,Long March 5 fact sheet,,,,prints the price as undisclosed; the figure here is an estimate
+cost_usd_per_kg:Xenon  (Hall / ion),,states,SETS Space 2024,cost section,5000,12000,$/kg,spacecraft-grade xenon
+cost_usd_per_kg:Argon  (Hall / ion),,states,SETS Space 2024,cost section,7,15,$/kg,bulk argon
+cost_usd_per_kg:Iodine  (Hall / gridded),,states,U.S. Geological Survey,"Iodine, p. 2",73,73,$/kg,the 2025 average price of crystal iodine
+cost_usd_per_kg:FEEP  (indium field emission),,states,U.S. Geological Survey,"Indium, pp. 99-100",250,390,$/kg,"refined indium in the United States, 2022 to 2025"
+cost_usd_per_kg:Water  (gridded ion / ECR),,near,U.S. Environmental Protection Agency,average residential water rate,0.002412,0.002412,$/kg,"tap water in 2024, published as $9.13 per 1,000 gallons; thruster water has to be purer"
+cost_usd_per_kg:hydrolox  (LH2 / LOX),,near,Defense Logistics Agency Energy,hydrogen and oxygen lines,3.672,3.685,$/kg,"one part hydrogen to six of oxygen at the price U.S. government users pay, published as $10.69 a pound and $322.28 to $335.89 a ton: delivery and overhead included"
+dv_penalty_factor:Xenon  (Hall / ion),,near,Woodcock 2000,p. 7,1.562,1.875,-,leaving the Earth slowly takes 5 to 6 km/s where a rocket burn takes about 3.2; this model uses one factor for every leg
+dv_penalty_factor:Krypton  (Hall),,near,Woodcock 2000,p. 7,1.562,1.875,-,leaving the Earth slowly takes 5 to 6 km/s where a rocket burn takes about 3.2; this model uses one factor for every leg
+dv_penalty_factor:Argon  (Hall / ion),,near,Woodcock 2000,p. 7,1.562,1.875,-,leaving the Earth slowly takes 5 to 6 km/s where a rocket burn takes about 3.2; this model uses one factor for every leg
+dv_penalty_factor:Iodine  (Hall / gridded),,near,Woodcock 2000,p. 7,1.562,1.875,-,leaving the Earth slowly takes 5 to 6 km/s where a rocket burn takes about 3.2; this model uses one factor for every leg
+dv_penalty_factor:Water  (gridded ion / ECR),,near,Woodcock 2000,p. 7,1.562,1.875,-,leaving the Earth slowly takes 5 to 6 km/s where a rocket burn takes about 3.2; this model uses one factor for every leg
+dv_penalty_factor:FEEP  (indium field emission),,near,Woodcock 2000,p. 7,1.562,1.875,-,leaving the Earth slowly takes 5 to 6 km/s where a rocket burn takes about 3.2; this model uses one factor for every leg
+dv_penalty_factor:hydrolox  (LH2 / LOX),,states,Vallado 2013,the two-burn transfer,1,1,-,"the textbook transfer assumes short, sharp burns, which is what a chemical stage makes, so nothing is added"
+isp_vac_s:Xenon  (Hall / ion),,states,Monheiser et al. 2021,the thruster's operating range,1400,4160,s,NASA's NEXT-C ion thruster
+isp_vac_s:hydrolox  (LH2 / LOX),,states,Jue 2003,engine characteristics,452,452,s,the Space Shuttle main engine in vacuum
+isp_vac_s:Krypton  (Hall),,near,Jacobson and Manzella 2003,"appendix, p. 8",2039,2039,s,a 50 kW laboratory thruster running on krypton at 300 V
+isp_vac_s:Iodine  (Hall / gridded),,near,Nguyen and Steele 2015,p. 19,2000,2000,s,"what a full-scale iodine thruster is aimed at, a target and not a measurement"
+isp_vac_s:Argon  (Hall / ion),,near,NASA Small Spacecraft Systems Virtual Institute,"ch. 4, p. 90",,,,names the argon thruster of the Starlink satellites and prints no performance or mass for it
+thruster_efficiency:Argon  (Hall / ion),,near,NASA Small Spacecraft Systems Virtual Institute,"ch. 4, p. 90",,,,names the argon thruster of the Starlink satellites and prints no performance or mass for it
+thruster_kg_per_n:Argon  (Hall / ion),,near,NASA Small Spacecraft Systems Virtual Institute,"ch. 4, p. 90",,,,names the argon thruster of the Starlink satellites and prints no performance or mass for it
+isp_vac_s:Water  (gridded ion / ECR),,near,Nakagawa et al. 2019,measured performance,606,724,s,"a CubeSat miniature of this kind of thruster, published as 665 +/- 59 s at best"
+thruster_efficiency:Water  (gridded ion / ECR),,near,Nakagawa et al. 2019,measured performance,,,,"measures a CubeSat miniature of this kind of thruster, too small for its mass and losses to carry over"
+thruster_kg_per_n:Water  (gridded ion / ECR),,near,Nakagawa et al. 2019,measured performance,,,,"measures a CubeSat miniature of this kind of thruster, too small for its mass and losses to carry over"
+thruster_efficiency:Xenon  (Hall / ion),,states,Monheiser et al. 2021,full power,0.6998,0.6998,-,"thrust times exhaust speed over twice the power, from 235 mN and 4,160 s at 6.85 kW"
+thruster_efficiency:Krypton  (Hall),,near,Jacobson and Manzella 2003,"appendix, p. 8",0.5,0.5,-,"a 50 kW laboratory thruster running on krypton at 300 V, its power supply's losses not counted"
+thruster_efficiency:Iodine  (Hall / gridded),,near,Rafalskyi et al. 2021,pp. 412 and 413,,,,"flew the first iodine thruster, 1.3 mN on under 65 W; its best thrust and best exhaust speed are not at one setting, so no efficiency follows from them"
+thruster_kg_per_n:Xenon  (Hall / ion),,states,Oleson and McGuire 2011,pp. 37 and 38,53.81,57.2,kg/N,"the NEXT ion thruster, 12.7 kg bare and 13.5 kg with its harness, at 236 mN"
+thruster_kg_per_n:Krypton  (Hall),,near,NASA Small Spacecraft Systems Virtual Institute,table 4-10,56,69,kg/N,small krypton thrusters on the market
+thruster_kg_per_n:Iodine  (Hall / gridded),,near,Rafalskyi et al. 2021,pp. 412 and 413,923.1,923.1,kg/N,"the whole CubeSat system, propellant and electronics included, 1.2 kg for 1.3 mN; this is the head of a cargo-size thruster"
+thruster_kg_per_n:FEEP  (indium field emission),,states,Krejci et al. 2018,the thruster module,2571,2571,kg/N,"the whole module, 0.9 kg for 0.35 mN"
+tank_mass_frac:Argon  (Hall / ion),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown, 5.1 to 13% of their load; argon packs far less into the same bottle"
+tank_mass_frac:Iodine  (Hall / gridded),,near,World Health Organization 2020,"table 1.1, p. 2",,,,"gives the density of solid iodine, 4.93 kg a litre, which sizes the reservoir; no flown iodine reservoir is weighed apart from its thruster"
+tank_mass_frac:Water  (gridded ion / ECR),,near,Jones 2017,p. 4,0.2058,0.2058,-,"the Shuttle's drinking-water tank, built to hold pressure for a crew"
+tank_mass_frac:hydrolox  (LH2 / LOX),,near,NASA Marshall Space Flight Center,p. 9,0.1276,0.1276,-,"a whole hydrogen upper stage, engine included, 3.7 t empty around 29 t of propellant"
+isru_feed_kg_per_kg:hydrolox  (LH2 / LOX),,states,Prohaska et al. 2022,standard atomic weights,1.277,1.277,kg/kg,"water to give one part hydrogen for six of oxygen, from the weights of the atoms; the value here counts them as whole numbers, 9 parts for 7"
+isru_feed_kg_per_kg:Water  (gridded ion / ECR),,states,Nakagawa et al. 2019,the propellant,1,1,kg/kg,the thruster runs on the water itself
+terrestrial_price_usd_per_kg:ammonia,,states,U.S. Geological Survey 2025,Nitrogen,0.485,0.485,$/kg,"U.S. Gulf ammonia in 2024, published as $440 a short ton"
+price_usd_per_kg:ammonia,,states,U.S. Geological Survey 2025,Nitrogen,0.485,0.485,$/kg,"U.S. Gulf ammonia in 2024, published as $440 a short ton"
+row:Mining rig service life,,near,Leucht et al. 2024,technology shortfalls,5,5,yr,the life NASA asks of lunar digging systems; 15 is the low end for hardware of the space station's class
+phase:kamacite:M,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:kamacite:Xk,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:kamacite:X,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:kamacite:Xc,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:nickel-iron:M,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:nickel-iron:Xk,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:nickel-iron:X,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:nickel-iron:Xc,,near,Elkins-Tanton et al. 2020,abstract,0.3,0.6,-,"all the metal of 16 Psyche, the largest metal-rich asteroid, published by volume; the share here is shared out as in an iron meteorite with 9% nickel"
+phase:taenite:M,,near,Elkins-Tanton et al. 2020,abstract,,,,"puts all the metal of 16 Psyche at 30 to 60% by volume; this is a tenth of it, as in an iron meteorite with 9% nickel"
+phase:taenite:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,"puts all the metal of 16 Psyche at 30 to 60% by volume; this is a tenth of it, as in an iron meteorite with 9% nickel"
+phase:taenite:X,,near,Elkins-Tanton et al. 2020,abstract,,,,"puts all the metal of 16 Psyche at 30 to 60% by volume; this is a tenth of it, as in an iron meteorite with 9% nickel"
+phase:taenite:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,"puts all the metal of 16 Psyche at 30 to 60% by volume; this is a tenth of it, as in an iron meteorite with 9% nickel"
+phase:enstatite:M,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:enstatite:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:enstatite:X,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:enstatite:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:plagioclase:M,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:plagioclase:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:plagioclase:X,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:plagioclase:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:olivine:M,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:olivine:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:olivine:X,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:olivine:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:silicates:M,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:silicates:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:silicates:X,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:silicates:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:pyroxene:M,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:pyroxene:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:pyroxene:X,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:pyroxene:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:orthopyroxene:M,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:orthopyroxene:Xk,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:orthopyroxene:X,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:orthopyroxene:Xc,,near,Elkins-Tanton et al. 2020,abstract,,,,leaves 40 to 70% of 16 Psyche for rock; no measurement divides that among its minerals
+phase:kamacite:B,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:C,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:Cb,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:F,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:Cg,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:Ch,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:G,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:Cgh,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:D,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:Z,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:P,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:T,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:B,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:C,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:Cb,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:F,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:Cg,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:Ch,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:G,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:Cgh,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:D,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:Z,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:P,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:taenite:T,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:B,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:C,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:Cb,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:F,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:Cg,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:Ch,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:G,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:Cgh,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:D,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:Z,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:P,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:nickel-iron:T,,near,King et al. 2015,"table 1, p. 154",,,,"lists what two meteorites of the water-rich kind are made of, with no metal among it, so this share is a ceiling"
+phase:kamacite:S,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Sq,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Q,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Sk,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Sl,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Sa,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Sr,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:kamacite:Sv,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:S,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Sq,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Q,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Sk,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Sl,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Sa,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Sr,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:taenite:Sv,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:S,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Sq,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Q,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Sk,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Sl,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Sa,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Sr,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:tetrataenite:Sv,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:S,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Sq,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Q,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Sk,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Sl,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Sa,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Sr,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:nickel-iron:Sv,,near,Jarosewich 1990,ordinary chondrites,0.0356,0.178,-,"all the metal of the three kinds of ordinary chondrite, the meteorites these asteroids match"
+phase:schreibersite,,near,Handbook of Mineralogy,one page each,,,,describes it as a mineral of meteorites; no asteroid's share of it has been measured
+phase:cohenite,,near,Handbook of Mineralogy,one page each,,,,describes it as a mineral of meteorites; no asteroid's share of it has been measured
+phase:troilite,,near,Handbook of Mineralogy,one page each,,,,describes it as a mineral of meteorites; no asteroid's share of it has been measured
+phase:niningerite,,near,Handbook of Mineralogy,one page each,,,,describes it as a mineral of meteorites; no asteroid's share of it has been measured
+phase:oldhamite,,near,Handbook of Mineralogy,one page each,,,,describes it as a mineral of meteorites; no asteroid's share of it has been measured
+phase:daubreelite,,near,Handbook of Mineralogy,one page each,,,,describes it as a mineral of meteorites; no asteroid's share of it has been measured
+phase:phyllosilicates:B,,near,King et al. 2015,"table 1, p. 154",0.81,0.84,-,"two meteorites of the CI kind, published by volume; the model leaves much of the body unnamed, so its share is lower"
+phase:phyllosilicates:C,,near,King et al. 2015,"table 1, p. 154",0.81,0.84,-,"two meteorites of the CI kind, published by volume; the model leaves much of the body unnamed, so its share is lower"
+phase:phyllosilicates:Cb,,near,King et al. 2015,"table 1, p. 154",0.81,0.84,-,"two meteorites of the CI kind, published by volume; the model leaves much of the body unnamed, so its share is lower"
+phase:phyllosilicates:F,,near,King et al. 2015,"table 1, p. 154",0.81,0.84,-,"two meteorites of the CI kind, published by volume; the model leaves much of the body unnamed, so its share is lower"
+phase:magnetite:B,,near,King et al. 2015,abstract and table 1,0.06,0.1,-,"meteorites of the CI kind, published by volume"
+phase:magnetite:C,,near,King et al. 2015,abstract and table 1,0.06,0.1,-,"meteorites of the CI kind, published by volume"
+phase:magnetite:Cb,,near,King et al. 2015,abstract and table 1,0.06,0.1,-,"meteorites of the CI kind, published by volume"
+phase:magnetite:F,,near,King et al. 2015,abstract and table 1,0.06,0.1,-,"meteorites of the CI kind, published by volume"
+phase:pyrrhotite:B,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pyrrhotite:C,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pyrrhotite:Cb,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pyrrhotite:F,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pentlandite:B,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pentlandite:C,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pentlandite:Cb,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:pentlandite:F,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:troilite:B,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:troilite:C,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:troilite:Cb,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:troilite:F,,near,King et al. 2015,abstract and table 1,0.04,0.07,-,"all the sulfides together in meteorites of the CI kind, published by volume"
+phase:carbonates:B,,near,King et al. 2015,"table 1, p. 154",0.02,0.05,-,"meteorites of the CI kind, published by volume"
+phase:carbonates:C,,near,King et al. 2015,"table 1, p. 154",0.02,0.05,-,"meteorites of the CI kind, published by volume"
+phase:carbonates:Cb,,near,King et al. 2015,"table 1, p. 154",0.02,0.05,-,"meteorites of the CI kind, published by volume"
+phase:carbonates:F,,near,King et al. 2015,"table 1, p. 154",0.02,0.05,-,"meteorites of the CI kind, published by volume"
+phase:olivine:B,,near,King et al. 2015,"table 1, p. 154",0.01,0.02,-,"two meteorites of the CI kind, published by volume"
+phase:olivine:C,,near,King et al. 2015,"table 1, p. 154",0.01,0.02,-,"two meteorites of the CI kind, published by volume"
+phase:olivine:Cb,,near,King et al. 2015,"table 1, p. 154",0.01,0.02,-,"two meteorites of the CI kind, published by volume"
+phase:olivine:F,,near,King et al. 2015,"table 1, p. 154",0.01,0.02,-,"two meteorites of the CI kind, published by volume"
+phase:phyllosilicates:Cg,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
+phase:phyllosilicates:Ch,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
+phase:phyllosilicates:G,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
+phase:phyllosilicates:Cgh,,near,Howard et al. 2015,the CM meteorites,0.7,0.9,-,"meteorites of the CM kind; the model leaves much of the body unnamed, so its share is lower"
+phase:olivine:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:olivine:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:olivine:G,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:olivine:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:G,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:pyroxene:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds that olivine and pyroxene together make up most of what is not clay in meteorites of the CM kind
+phase:magnetite:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:magnetite:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:magnetite:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:magnetite:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pyrrhotite:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pyrrhotite:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pyrrhotite:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pyrrhotite:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pentlandite:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pentlandite:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pentlandite:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:pentlandite:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:troilite:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:troilite:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:troilite:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:troilite:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:carbonates:Cg,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:carbonates:Ch,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:carbonates:G,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:carbonates:Cgh,,near,Howard et al. 2015,the CM meteorites,,,,finds it a few percent or less in meteorites of the CM kind
+phase:magnetite:D,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"
+phase:magnetite:Z,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"
+phase:magnetite:P,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"
+phase:magnetite:T,,near,Izawa et al. 2010,table 3,0.06,0.17,-,"pieces of the Tagish Lake meteorite, the best match for these asteroids"
+phase:carbonates:D,,near,Izawa et al. 2010,table 3,0.04,0.24,-,"one carbonate, siderite, in pieces of the Tagish Lake meteorite"
+phase:carbonates:Z,,near,Izawa et al. 2010,table 3,0.04,0.24,-,"one carbonate, siderite, in pieces of the Tagish Lake meteorite"
+phase:carbonates:P,,near,Izawa et al. 2010,table 3,0.04,0.24,-,"one carbonate, siderite, in pieces of the Tagish Lake meteorite"
+phase:carbonates:T,,near,Izawa et al. 2010,table 3,0.04,0.24,-,"one carbonate, siderite, in pieces of the Tagish Lake meteorite"
+phase:pyrrhotite:D,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pyrrhotite:Z,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pyrrhotite:P,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pyrrhotite:T,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pentlandite:D,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pentlandite:Z,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pentlandite:P,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:pentlandite:T,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:troilite:D,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:troilite:Z,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:troilite:P,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:troilite:T,,near,Izawa et al. 2010,table 3,0.1,0.18,-,"one sulfide, pyrrhotite, in pieces of the Tagish Lake meteorite"
+phase:silicates:D,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:silicates:Z,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:silicates:P,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:silicates:T,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:olivine:D,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:olivine:Z,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:olivine:P,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:olivine:T,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:phyllosilicates:D,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:phyllosilicates:Z,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:phyllosilicates:P,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:phyllosilicates:T,,near,Izawa et al. 2010,table 3,,,,finds the pieces of the Tagish Lake meteorite too unlike one another to give one figure for their rock
+phase:carbon:D,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:carbon:Z,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:carbon:P,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:carbon:T,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:organics:D,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:organics:Z,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:organics:P,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:organics:T,,near,Hiroi et al. 2001,Tagish Lake,0.04,0.05,-,all the carbon in the Tagish Lake meteorite; how it splits between the two forms here is assumed
+phase:carbon:B,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:C,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:Cb,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:F,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:Cg,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:Ch,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:G,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon:Cgh,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:B,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:C,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:Cb,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:F,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:Cg,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:Ch,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:G,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:organics:Cgh,,near,Alexander et al. 2007,the organic matter,,,,finds 70 to 99% of the organic carbon of these meteorites in the insoluble form counted here as carbon
+phase:carbon,,near,Alexander et al. 2007,the organic matter,,,,"measures carbon in water-rich meteorites; none is measured for this kind of asteroid, and the share here is one percent or so"
+phase:organics,,near,Alexander et al. 2007,the organic matter,,,,"measures carbon in water-rich meteorites; none is measured for this kind of asteroid, and the share here is one percent or so"
+phase:water:C,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:Cb,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:F,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:Cg,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:Ch,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:G,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:Cgh,,near,Yokoyama et al. 2023,p. 8,0.0684,0.0684,-,"the sample brought back from the asteroid Ryugu, a surface sample of one body"
+phase:water:B,,near,Lauretta et al. 2024,p. 2481,0.075,0.085,-,"the sample brought back from the asteroid Bennu, counting all its hydrogen as water"
+phase:water:D,,near,Jones et al. 1990,p. 187,,0.5,-,how much ice the bodies like these may have formed with; none has been measured inside one
+phase:water:Z,,near,Jones et al. 1990,p. 187,,0.5,-,how much ice the bodies like these may have formed with; none has been measured inside one
+phase:water:P,,near,Jones et al. 1990,p. 187,,0.5,-,how much ice the bodies like these may have formed with; none has been measured inside one
+phase:water:T,,near,Jones et al. 1990,p. 187,,0.5,-,how much ice the bodies like these may have formed with; none has been measured inside one
+phase:water:X,,near,Jones et al. 1990,p. 187,,0.5,-,how much ice the bodies like these may have formed with; none has been measured inside one
+phase:water:Xc,,near,Jones et al. 1990,p. 187,,0.5,-,how much ice the bodies like these may have formed with; none has been measured inside one
+phase:water:M,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Xk,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Xe,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:E,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:A,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:K,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:L,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:O,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:R,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:V,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:S,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Sq,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Q,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Sk,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Sl,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Sa,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Sr,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:water:Sv,,near,Rivkin et al. 2000,survey of 27 M-types,,,,"sees traces of water-bearing minerals on the surface of over a third of them and can give no amount inside, so none is credited"
+phase:carbon dioxide,,near,Rubin et al. 2019,table 2,,,,"counts 4.7 molecules of carbon dioxide and 0.67 of ammonia to every 100 of water in comet 67P, and the body's ice is shared out so"
+phase:ammonia,,near,Rubin et al. 2019,table 2,,,,"counts 4.7 molecules of carbon dioxide and 0.67 of ammonia to every 100 of water in comet 67P, and the body's ice is shared out so"
+phase:olivine:S,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Sq,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Q,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Sk,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Sl,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Sa,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Sr,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:olivine:Sv,,near,Dunn et al. 2010,table 5,0.5,0.5,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:S,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Sq,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Q,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Sk,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Sl,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Sa,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Sr,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:orthopyroxene:Sv,,near,Dunn et al. 2010,table 5,0.21,0.21,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:S,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Sq,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Q,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Sk,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Sl,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Sa,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Sr,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:pyroxene:Sv,,near,Dunn et al. 2010,table 5,0.05,0.05,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:S,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Sq,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Q,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Sk,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Sl,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Sa,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Sr,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:plagioclase:Sv,,near,Dunn et al. 2010,table 5,0.1,0.1,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:S,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Sq,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Q,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Sk,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Sl,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Sa,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Sr,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:troilite:Sv,,near,Dunn et al. 2010,table 5,0.055,0.055,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:S,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Sq,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Q,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Sk,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Sl,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Sa,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Sr,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:chromite:Sv,,near,Dunn et al. 2010,table 5,0.005,0.005,-,"the mean of two kinds of ordinary chondrite by X-ray, to the nearest percent or so"
+phase:merrillite:S,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Sq,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Q,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Sk,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Sl,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Sa,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Sr,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:merrillite:Sv,,near,Jones et al. 2014,LL chondrites,0.004,0.004,-,the meteorites these asteroids match
+phase:chlorapatite:S,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Sq,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Q,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Sk,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Sl,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Sa,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Sr,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:chlorapatite:Sv,,near,Jones et al. 2014,LL chondrites,0.002,0.002,-,the meteorites these asteroids match
+phase:pyroxene:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:orthopyroxene:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:plagioclase:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:olivine:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:chromite:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:ilmenite:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:kamacite:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:nickel-iron:V,,near,Mittlefehldt 2015,the HED meteorites,,,,"describes the meteorites from Vesta, nearly equal parts pyroxene and feldspar; the split here is rounded from that"
+phase:enstatite:E,,near,Grady et al. 2013,the aubrite meteorites,0.75,0.98,-,"the meteorites these asteroids match, published by volume"
+phase:enstatite:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:kamacite:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:plagioclase:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:troilite:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:niningerite:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:oldhamite:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:daubreelite:Xe,,near,Keil 1968,enstatite chondrites,,,,describes the meteorites these asteroids match; the split here is assumed
+phase:spinel:K,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:spinel:L,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:perovskite:K,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:perovskite:L,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:hibonite:K,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:hibonite:L,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:olivine:K,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:olivine:L,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:pyroxene:K,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:pyroxene:L,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:plagioclase:K,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:plagioclase:L,,near,Sunshine et al. 2008,the spectra,,,,"finds these asteroids rich in the oldest, calcium-rich grains; it gives no amount of each mineral"
+phase:phyllosilicates,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:silicates,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:olivine,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:enstatite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:pyroxene,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:orthopyroxene,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:plagioclase,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:kamacite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:taenite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:nickel-iron,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:magnetite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:carbonates,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:pyrrhotite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:pentlandite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:spinel,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:perovskite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:hibonite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:chromite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:ilmenite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:merrillite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:chlorapatite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+phase:tetrataenite,,near,Carry 2012,table 3,,,,pairs each kind of asteroid with a kind of meteorite; no share of this mineral is measured for this one
+sym:kappa,,near,Cannon et al. 2023,"table 2, p. 4",0.3973,2.915,x,"how far iron meteorites spread around the 37 ppm of platinum-group metals and gold that a factor of one stands for, published as 14.70 to 107.86 ppm without the gold; no way is known to tell from afar where an asteroid falls"
+sym:r_EI,,states,Hopkins et al. 2009,"table 5, p. 8",6500.1366,6500.1366,km,"the 122 km at which NASA counts entry as begun, plus the Earth's equatorial radius, 6,378.1366 km; this model counts from 125 km"
+fairing_volume_m3:Long March 5,,near,Sohu 2024,quoting the maker's design office,69.8,164,m3,"no usable volume is published: the outside, 5.2 m by 12.267 m, times the 27 to 63% that is usable in fairings with a published drawing"

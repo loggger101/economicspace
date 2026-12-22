@@ -909,6 +909,36 @@ _CLASS_SCOPE = {
         "this body.")}
 
 
+# {column: the catalog column naming who published it}, so a body's value is
+# credited to the one survey it came from and not to all four Stage 1 merges
+# (General_Research rc-872).
+_PROVIDER = {
+    "semi_major_axis_au": "orbit_provider", "eccentricity": "orbit_provider",
+    "inclination_deg": "orbit_provider",
+    "absolute_magnitude_h": "h_provider", "diameter_km": "diameter_provider",
+    "rotation_period_h": "rotation_period_provider",
+    "albedo": "albedo_provider"}
+
+
+def body_provider(C, column):
+    """"JPL SBDB, elements at epoch JD ..." for a body column whose catalog
+    row names its provider, else ''."""
+    who = C["body"].get(_PROVIDER.get(column, ""))
+    if not isinstance(who, str) or not who.strip():
+        return ""
+    text = "Published by %s" % who.strip()
+    if _PROVIDER[column] == "orbit_provider":
+        epoch = C["body"].get("element_epoch_jd")
+        solved = C["body"].get("orbit_solution_date")
+        if present(epoch):
+            text += ", osculating elements at epoch JD %s %s" % (
+                P(float(epoch)), str(C["body"].get("element_epoch_timescale")
+                                     or "").replace("nan", ""))
+        if present(solved):
+            text += ", orbit solution of %s" % str(solved)[:10]
+    return D.esc(text.strip())
+
+
 def class_scope(C, what):
     """The scope sentence for an unmeasured body's class fallback, or ''."""
     measured = (C.get("albedo_measured") if what == "albedo"
@@ -1077,9 +1107,17 @@ def stage2_kwh(S, C, mineral, value):
     """Register one Stage 2 row's refining energy once; return its key."""
     key = "kwh_" + re.sub(r"\W+", "_", mineral).strip("_")
     if key not in S.tag:
+        cell = C["minerals"][C["minerals"]["name"] == mineral].iloc[0]
         S.put(key, "e_kWh,%s" % mineral, "%s refining energy, as Stage 2 "
               "states it" % mineral, value, "kWh/kg",
-              cite_column(C, mineral, "refining_kwh_per_kg"))
+              cite_column(C, mineral, "refining_kwh_per_kg")
+              if present(cell.get("refining_kwh_per_kg")) else
+              read_from(stage2_path(), line=py_dict_line(
+                  stage2_path(), "IN_SPACE_PROCESSING_KWH_PER_KG", mineral),
+                  entry="IN_SPACE_PROCESSING_KWH_PER_KG['%s']" % mineral)
+              + ".  The table this run read has no column for the energy; "
+              "this one gives its <i>in_space_processing_usd_per_kg</i> back "
+              "exactly.")
     return key
 
 
@@ -1126,11 +1164,16 @@ def refining_kwh(C, name, value):
     at the installed constants, or None.
 
     A frozen table from before the energy column (mineral_value 1.11.0) does
-    not say what energy it used, and a table those constants do not reproduce
-    was written with others: both are cited at the cell instead.
+    not say what energy it used, so the installed release's own figure is
+    tried.  A cell those constants do not reproduce was written with others,
+    and is cited where it stands.
     """
     kwh = (C["minerals"][C["minerals"]["name"] == name]
            .iloc[0].get("refining_kwh_per_kg"))
+    if not present(kwh):
+        import spacevalue
+        kwh = (spacevalue.catalog.IN_SPACE_PROCESSING_KWH_PER_KG
+               .get(name))
     w, life, hw, rate = [float(code_value(stage2_path(), c[3]))
                          for c in _REFINERY_CONSTANTS]
     if not present(kwh) or not math.isclose(
@@ -1281,7 +1324,8 @@ def cite_entry(path, name, key):
 # so a release that moves a number loses the sentence instead of keeping a
 # stale one; the market ceilings also on the destination, whose budget they
 # split.  Printed in a 'now' span, which part 18 strips before it looks for a
-# source: a recorded limit is not backing, and NEED BACKING stands.
+# source: a recorded limit is not backing, and campaign/published.csv is what
+# sets a published figure beside the value.
 _FE_NI = ("kamacite", "taenite", "nickel-iron")
 _SILICATES = ("olivine", "enstatite", "plagioclase", "silicates")
 _STRUCTURAL = _FE_NI + ("cohenite", "schreibersite", "troilite")
@@ -1490,6 +1534,9 @@ def cite_body(C, column, what=""):
     if what:
         # A clause the joiner ends with a full stop opens a sentence.
         bits.append(what[:1].upper() + what[1:])
+    who = body_provider(C, column)
+    if who:
+        bits.append(who)
     # The provenance labels themselves are said once, glossed, in the body's
     # stamp at the head of its part (`body_stamp`): the taxonomy fields stood
     # under every phase nine times over, and the diameter's label under the
@@ -2182,7 +2229,9 @@ def part_body(S, out):
                         % D.diameter_provenance(C["body"])))
     rho = S.put("rho", "rho", "bulk density", C["rho"], "g/cm3",
                 cite_body(C, "density_gcm3",
-                          "measured" if bool(C["body"].get("density_measured"))
+                          "estimated for this body itself, from its pull on a moon, "
+                          "a spacecraft or sunlight, not from its class"
+                          if bool(C["body"].get("density_measured"))
                           else "NOT measured: the taxonomy estimate")
                 + class_scope(C, "rho"))
     phi = S.put("phi", "phi_min", "mineable fraction of the body",
@@ -2241,7 +2290,10 @@ def part_body(S, out):
         S.put("m", "m", "mass of the body", B["body_kg"], "kg",
               cite_body(C, "estimated_mass_kg",
                         "the mass the model reads for the mineable and "
-                        "depletion bounds"))
+                        "depletion bounds" + (
+                            "" if C["body"].get("mass_measured") in (
+                                True, "True") else
+                            ".  " + SPHERE_MARK)))
     else:
         S.step("m", "m", "mass of the body", "rho_SI * V",
                "%s * %s" % (P(rho * 1000.0), P(B["vol"])), B["mass"], "kg",
@@ -2400,6 +2452,39 @@ def part_prices(S, out):
             # made of (rc-982), a blend of three rows; before it, all of it
             # at the TPS row, which is what a table priced earlier reads.
             blend = row is None and bool(rates.get("entry_blend"))
+            kinds = (("tps", "TPS", "Heat shield / TPS for Earth return",
+                      "heat shield"),
+                     ("str", "STRUCTURE", "Return capsule recurring cost",
+                      "structure"),
+                     ("oth", None, "Expendable upper stage recurring cost",
+                      "propulsion and the rest"))
+            shares = [sd.MARS_EDL_TPS_SHARE, sd.MARS_EDL_STRUCTURE_SHARE]
+            shares.append(1.0 - shares[0] - shares[1])
+            each = [float(C["ops"][C["ops"]["category"] == k[2]]
+                          .iloc[0]["value"]) if blend else 0.0 for k in kinds]
+            worked = blend and (shares[0] * each[0] + shares[1] * each[1]
+                                + shares[2] * each[2]) == rates["entry"]
+        if any(leg["kind"] != "burn" for leg in steps) and worked:
+            for (key, const, category, what), rate in zip(kinds, each):
+                if const:
+                    S.put("edl_f_" + key, "f_%s,edl" % key,
+                          "%s's share of what an entry throws away" % what,
+                          getattr(sd, "MARS_EDL_%s_SHARE" % const), "-",
+                          cite_code(spacecost_delivery_path(),
+                                    "MARS_EDL_%s_SHARE" % const))
+                S.put("edl_h_" + key, "h_%s,edl" % key,
+                      "%s, per kilogram thrown away" % what, rate, "$/kg",
+                      cite_ops(C, category))
+            S.step("h_edl", "h_edl", "the entry system an edl leg discards",
+                   "f_tps h_tps + f_str h_str + (1 - f_tps - f_str) h_oth",
+                   "%s * %s + %s * %s + (1 - %s - %s) * %s"
+                   % (P(shares[0]), P(each[0]), P(shares[1]), P(each[1]),
+                      P(shares[0]), P(shares[1]), P(each[2])),
+                   rates["entry"], "$/kg",
+                   ["edl_f_tps", "edl_h_tps", "edl_f_str", "edl_h_str",
+                    "edl_h_oth"], "each kilogram at the rate of what it is "
+                   "made of")
+        elif any(leg["kind"] != "burn" for leg in steps):
             S.put("h_edl", "h_edl", "the entry system an edl leg discards",
                   rates["entry"], "$/kg",
                   cite_stage3_row(
@@ -3047,8 +3132,18 @@ def part_prices(S, out):
                                   "water": "ice"}.get(name, name))
         work = S.claim("%s * %s" % (P(frac), P(price)), frac * price,
                        "%s contribution" % name)
+        # What a laboratory found, beside each share the class assumes.
+        beside = (published_figure(("input", "", "f_" + name, "", frac, "-",
+                                    column), C)
+                  if "<b>Read from" in column else None)
+        # Marked as a citation of its own: `_CITE` stops at the first closing
+        # tag, so inside the other it spilled where that one carried a note.
+        measured = ("" if not beside else "%s  %s" % (
+            "" if plain(column).strip()[-1:] in ".:!?" else ".",
+            cited("<span class='src'>%s%s.</span>"
+                  % (beside[1][:1].upper(), beside[1][1:]))))
         rows.append([D.esc(name), P(frac), "$" + P(price), work,
-                     "$" + P(frac * price), cited(column)])
+                     "$" + P(frac * price), cited(column) + measured])
     S.block(D.table(["phase", "mass fraction f_c", "$/kg P_c",
                      "contribution worked out", "contribution $/kg",
                      "where the fraction comes from"], rows, "wide"),
@@ -4050,16 +4145,18 @@ def plant_rating_steps(S, out):
     final_sym = "w_solar" if rtg else "w_plant"
     final_what = ("what a solar plant would give here" if rtg
                   else "plant specific power")
-    w1 = S.put("w_1AU", "w_1AU", "array specific power, rated at 1 AU",
+    w1 = S.put("w_1AU", "w_1AU", "solar power system at 1 AU, battery and "
+               "power management included",
                C["w_1au"], "W/kg", cite_ops(C, "Power system specific mass"))
     if 0.1 < C["a_au"] < 100.0:
-        S.step("w_bare", "w_bare", "the same array, at this body's distance",
+        S.step("w_bare", "w_bare", "the same system, at this body's distance",
                "w_1AU / (a * a)", "%s / (%s * %s)" % (P(w1), P(C["a_au"]),
                                                        P(C["a_au"])),
                C["w_bare"], "W/kg", ["w_1AU", "a"],
-               "sunlight falls off as the square of the distance")
+               "sunlight falls off as the square of the distance; the "
+               "model scales the whole system's rating by it")
     else:
-        S.step("w_bare", "w_bare", "the same array, at this body's distance",
+        S.step("w_bare", "w_bare", "the same system, at this body's distance",
                "w_1AU: outside 0.1 < a < 100 AU the model falls back to the "
                "1 AU rating", P(w1), C["w_bare"], "W/kg", ["w_1AU", "a"],
                "calc's solar_specific_power_w_per_kg, which refuses to "
@@ -4086,11 +4183,12 @@ def plant_rating_steps(S, out):
     S.put("dark_max", "dark_max", "ceiling on the modelled night",
           C["max_dark_h"], "h", cite_config("max_dark_period_h"))
     S.step("dark_h", "dark_h", "the night, as modelled",
-           "min(P_rot / 2, dark_max)",
-           "min(%s / 2, %s)" % (P(C["rot_h"]), P(C["max_dark_h"])),
-           C["dark_h"], "h", ["rot", "dark_max"],
-           "half a rotation, capped: a slow rotator would otherwise buy a "
-           "battery sized for a week of darkness")
+           "min(P_rot * f_dark, dark_max)",
+           "min(%s * %s, %s)" % (P(C["rot_h"]), P(C["dark_frac"]),
+                                 P(C["max_dark_h"])),
+           C["dark_h"], "h", ["rot", "dark_frac", "dark_max"],
+           "the dark share of a rotation, capped: a slow rotator would "
+           "otherwise buy a battery sized for a week of darkness")
     S.step("oversize", "oversize", "how much bigger the array has to be",
            "((1 - f) + f / eta) / (1 - f)",
            "((1 - %s) + %s / %s) / (1 - %s)" % (P(f), P(f), P(eta), P(f)),
@@ -4147,7 +4245,8 @@ def fixed_point_steps(S, out):
     S.put("d0", "d_0", "return-vehicle dry-mass floor",
           C["cfg"].return_vehicle_dry_kg, "kg",
           cite_config("return_vehicle_dry_kg"))
-    S.put("f_str", "f_str", "ore restraint per kg of payload",
+    S.put("f_str", "f_str", "return structure per kg of payload: "
+          "restraint, tankage and berthing or parachute",
           C["cfg"].return_structure_frac_of_payload, "-",
           cite_config("return_structure_frac_of_payload"))
     S.put("c_seal", "c_seal", "volatile containment per kg of water",
@@ -4520,7 +4619,7 @@ def repair_link_steps(S, out, rep, n, last):
               "%s." % (ref("stack"), solve) + under)
         S.put("f_1" + sx, "f_%d" % n, "the structure fraction it settled "
               "on", rep["f_eff"], "-",
-              "<b>Derived on this page</b>: the ore restraint plus seal of "
+              "<b>Derived on this page</b>: the return structure plus seal of "
               "%s, for %s." % (ref("settled"), solve) + under)
         S.put("coef_1" + sx, "coef_%d" % n, "the returning stack's "
               "multiplier then", fit["coef"], "-",
@@ -5011,20 +5110,33 @@ def window_steps(S, out):
     # cap BINDS on every near-Earth body whose period is within ~10% of the
     # destination's, so a formula without it is wrong exactly there.
     if not (0.05 < C["a_au"] < 100.0) or DV["a_dest"] <= 0:
-        S.step("synodic", "S_syn", "synodic period",
+        S.step("synodic", "S_win", "time between launch windows, as "
+               "scheduled",
                "1: a = %s AU lies outside 0.05 < a < 100 AU, the geometry "
                "calc's synodic term covers, and it answers one year there"
                % P(C["a_au"]), "1", DV["synodic"], "yr", ["a"])
     else:
-        S.step("synodic", "S_syn", "synodic period",
-               "min(1 / |1 / T_ast - 1 / T_dest|, 10)",
-               "min(1 / |1 / %s - 1 / %s|, 10)"
-               % (exact(DV["t_ast"]), exact(DV["t_dest"])),
-               DV["synodic"], "yr", ["T_ast", "T_dest"],
-               "capped at ten years: a body whose period nearly matches "
-               "the destination's would otherwise wait for ever")
+        # Two steps, because they are two things: how often the planets line
+        # up is physics, and ten years is a scheduling limit the model sets
+        # (General_Research rc-1017).
+        beat = abs(1.0 / DV["t_ast"] - 1.0 / DV["t_dest"])
+        if beat:
+            S.step("synodic_raw", "S_syn", "synodic period",
+                   "1 / |1 / T_ast - 1 / T_dest|",
+                   "1 / |1 / %s - 1 / %s|"
+                   % (exact(DV["t_ast"]), exact(DV["t_dest"])),
+                   1.0 / beat, "yr", ["T_ast", "T_dest"],
+                   "how often the two orbits line up again")
+        S.step("synodic", "S_win", "time between launch windows, as "
+               "scheduled", "min(S_syn, 10)" if beat else
+               "10: the two periods are the same, so they never line up "
+               "again", "min(%s, 10)" % P(1.0 / beat) if beat else "10",
+               DV["synodic"], "yr",
+               ["synodic_raw"] if beat else ["T_ast", "T_dest"],
+               "ten years is the model's own limit, not an orbit's: past it "
+               "a real mission takes a dearer transfer instead of waiting")
     S.step("t_win", "t_win", "expected wait for a departure window",
-           "S_syn / 2" if C["windows"] else "0: windows are not modelled",
+           "S_win / 2" if C["windows"] else "0: windows are not modelled",
            ("%s / 2" % P(DV["synodic"])) if C["windows"] else "0",
            DV["window_wait"], "yr", ["synodic"],
            "this punishes near-Earth bodies hardest: their periods are "
@@ -5389,7 +5501,9 @@ def part_settled(S, out):
            "0.25 * V_fair * 1000 * rho",
            "0.25 * %s * 1000 * %s" % (P(C["fairing_m3"]), P(C["rho"])),
            M["vol_cap"], "kg", ["V_fair", "rho"],
-           "a quarter of the fairing, at the ore's bulk density")
+           "a quarter of the fairing, at the ore's bulk density; the quarter "
+           "is an engineering allowance typed in calc, and no published "
+           "return vehicle sets it")
     # The payload FLOWN.  Part 6 ends on what the rocket equation can carry;
     # the model then takes the smallest of that and three physical ceilings
     # (`_evaluate_combo_at_ratio`'s settle-up: what the body allows, what the
@@ -5535,7 +5649,7 @@ def part_settled(S, out):
     S.step("m_seal", "m_seal", "volatile containment mass", "c_frac * m_pay",
            "%s * %s" % (P(M["c_frac"]), P(pay)),
            M["m_containment"], "kg", ["c_frac", "m_pay"])
-    S.step("f_eff", "f", "ore restraint plus the sealed hold",
+    S.step("f_eff", "f", "return structure plus the sealed hold",
            "f_str + c_frac",
            "%s + %s" % (P(C["cfg"].return_structure_frac_of_payload),
                         P(M["c_frac"])),
@@ -6087,7 +6201,7 @@ def part_clock(S, out):
            C["cfg"].max_mission_duration_yr - M["duration"], "yr",
            ["T_max", "T_miss"],
            "a candidate over the limit is refused, not charged")
-    S.step("T_cad", "T_cad", "campaign cadence", "max(t_stay, S_syn)",
+    S.step("T_cad", "T_cad", "campaign cadence", "max(t_stay, S_win)",
            "max(%s, %s)" % (P(M["stay"]), P(DV["synodic"])),
            M["cadence"], "yr", ["stay", "synodic"],
            "the dig paces this programme"
@@ -7123,7 +7237,22 @@ def part_cost(S, out):
                             P(C["val"]("Mining payload recurring cost",
                                        used=False))),
                K["rig_total"], "$", ["m_rig", "c_rig"])
-    if C["gr"]["model_rig_calendar_cadence"]:
+    aged = C["gr"]["model_rig_calendar_cadence"]
+    if not (C["rig_trip_limit"] and M["trips"] > 0):
+        # With the cap on campaigns off, years are all that wear it out
+        # (General_Research rc-935).
+        S.step("rig_used", "util", "how much of the rig's life this uses",
+               "min(1, (t_stay + (W - 1) T_cad) / L_rig)" if aged else
+               "min(1, W t_stay / L_rig)",
+               ("min(1, (%s + (%s - 1) * %s) / %s)"
+                % (P(M["stay"]), P(K["share"]), P(M["cadence"]),
+                   P(C["val"]("Mining rig service life", used=False))))
+               if aged else "min(1, %s * %s / %s)"
+               % (P(K["share"]), P(M["stay"]),
+                  P(C["val"]("Mining rig service life", used=False))),
+               K["used"], "-", ["Wc", "stay"] + (["T_cad"] if aged else [])
+               + ["L_rig"], "no cap on campaigns, so years alone wear it out")
+    elif aged:
         # Elapsed time, on the cadence the bound was taken on; and once that
         # binds `trips`, the duty life is the table's maximum, not `trips`.
         S.step("rig_used", "util", "how much of the rig's life this uses",
@@ -7176,7 +7305,7 @@ def part_cost(S, out):
               cite_config("learning_curve_rate"))
         n_m = P_["n"]
         expo = math.log(rate, 2)
-        S.step("lc_exp", "beta_LC", "Wright's-law exponent", "log(b_LC, 2)",
+        S.step("lc_exp", "beta_LC", "learning-curve exponent", "log(b_LC, 2)",
                "log(%s, 2)" % P(rate), expo, "-", ["lc_rate"])
         # Every term written out, however many: an ellipsis is a Python
         # literal, so "1 ^ b + ... + 320 ^ b" PARSED, and the check rightly
@@ -7215,7 +7344,8 @@ def part_cost(S, out):
                   ", ".join(str(k) for k in range(1, n_m + 1))), sub,
                K["lc"], "-",
                (["T_learning"] if n_m > LC_GROUP else []) + ["lc_exp", "N"],
-               "Wright's law: each doubling of units costs b_LC of the last")
+               "each doubling of units makes the next unit cost b_LC of what "
+               "it did, and the mission pays the mean over the programme")
     else:
         S.put("lc", "LC", "learning-curve factor", K["lc"], "-",
               cite_config("model_learning_curve")
@@ -8624,6 +8754,9 @@ _COLUMN_I = re.compile(r"<i>([a-z0-9_]+)</i>")
 # drift apart.  Followed by the row's column and a closing parenthesis.
 OFF_MARK = "Not charged on this run (read off the row's "
 
+# How the mass of a body nobody has weighed is described: Stage 1 sized it.
+SPHERE_MARK = "Not weighed: Stage 1 sized it as the sphere above"
+
 # The reference-quote source Stage 2 writes on EVERY commodity row of the
 # table this page read, if there is one; see `input_backing`.  Set per page
 # by `part_backing`, which has the table.
@@ -8721,8 +8854,11 @@ RELATIONS = (
      "absolute magnitude and albedo", ("Fowler and Chillemi 1992",)),
     (re.compile(r"^w_1AU / \(a \* a\)$"), "the inverse-square law of "
      "sunlight", ("Wertz et al. 2011",)),
-    (re.compile(r"^log2\(b_LC\)$|k \^ beta_LC$"), "Wright's learning curve",
-     ("Wright 1936",)),
+    # The MEAN OF UNIT COSTS, which is Crawford's form; Wright's 1936 curve is
+    # drawn on the cumulative average, and at 0.85 and N = 100 the two are
+    # 0.44 and 0.34 (Delionback, pp. 6-7, tells them apart).
+    (re.compile(r"^log\(b_LC, 2\)$|k \^ beta_LC$"), "the learning curve in "
+     "its unit-cost (Crawford) form", ("Delionback 1975", "Wright 1936")),
 )
 
 
@@ -8871,6 +9007,305 @@ def row_cites(sentences):
     return "the row's notes cite %s" % quoted(sentences)
 
 
+# A NAMED WORK IS NOT ALWAYS THE VALUE'S SOURCE.  "Stardust's press kit gives
+# no capsule cost, so $150k/kg is a scenario" names a source and says it does
+# not set the number.  Where every sentence that names a work says that, the
+# value is a judgement with the work as its nearest comparator, and the page
+# says so.
+_NOT_THE_VALUE = re.compile(
+    r"\bscenarios?\b|\bcomparators?\b|\bno (?:institutional|published|"
+    r"same-boundary|primary|registered)\b|\bnearest record\b|\banalogues?\b|"
+    r"\bfor scale\b|\bnot a (?:derived|replacement|guarantee)\b|"
+    r"\bgeneric mission-model selections\b", re.I)
+
+
+# NAMING A WORK IS NOT STATING THE VALUE.  A row's notes describe the whole
+# row, so iodine's tank mass read as sourced because the notes name the paper
+# on its first flight.  A quoted sentence backs a value only where it prints
+# it: the same number, a power of ten or a percentage apart where the unit
+# differs, or a range that holds it.
+_SCALE = {"k": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "billion": 1e9,
+          "%": 1e-2, "percent": 1e-2}
+_FIGURE = re.compile(
+    r"(?<![\w.])(\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?)"
+    r"(?:\s*(?:-|\u2013|to|and)\s*\$?(\d[\d,]*(?:\.\d+)?))?"
+    r"\s?(%|percent\b|million\b|billion\b|[kMB](?![A-Za-z]))?")
+# Numbers that place a citation and state nothing.
+_LOCATOR = re.compile(
+    r"\brc-\d+|\bNTRS \d+|\b(?:Table|Fig(?:ure)?s?|Sec|sec|pp?|eqs?|Eq|ch|"
+    r"slide|Rev|Vol|v|No|T|Annex|Appendix|Ver)\.? ?\d[\w.:-]*"
+    r"|\b[A-Z]{2,}[/-][\w./-]*\d[\w./-]*|\b(?:19|20)\d\d\b(?!\.\d)", re.I)
+
+
+def states_value(sentence, value):
+    """Whether `sentence` prints `value`, or a range that holds it."""
+    if not isinstance(value, numbers.Real) or isinstance(value, bool):
+        return False
+    v = abs(float(value))
+    for low, high, unit in _FIGURE.findall(
+            _LOCATOR.sub(" ", plain(sentence))):
+        scale = _SCALE.get(unit.lower() if len(unit) > 1 else
+                           {"k": "k", "M": "m", "B": "b"}.get(unit, unit), 1.0)
+        a = float(low.replace(",", ""))
+        if high:
+            b = float(high.replace(",", ""))
+            if a < b and a * scale <= v <= b * scale:
+                return True
+        for text in (low, high):
+            if not text:
+                continue
+            digits = text.replace(",", "").split("e")[0]
+            room = 0.5000001 * 10.0 ** -(len(digits.split(".")[1])
+                                         if "." in digits else 0)
+            if "e" in text:
+                room *= 10.0 ** int(text.split("e")[1])
+            x = float(text.replace(",", ""))
+            sharp = len(digits.replace(".", "").strip("0")) >= 3
+            for unit_step in ((1.0, 1e3, 1e6, 1e-3, 1e-6) if sharp
+                              else (1.0,)):
+                if x and abs(x * scale * unit_step - v) <= (
+                        room if "." in digits or sharp else 1e-9
+                        ) * scale * unit_step:
+                    return True
+    return False
+
+
+def weighed(sentences_found, value):
+    """'source' where a quoted sentence prints the value as its own finding,
+    'judgement' where none does or each says its work is a comparator."""
+    return ("source" if any(states_value(s, value)
+                            and not _NOT_THE_VALUE.search(s)
+                            for s in sentences_found) else "judgement")
+
+
+def live_row_sources(loc, value):
+    """(status, html) from today's copy of a frozen Stage 3 row, or None.
+
+    Only where `loc` is a cell of a frozen table and the live table holds the
+    same value in the same row and column: a row whose number has moved since
+    is a different claim.
+    """
+    table = os.path.basename(loc.get("path") or "")
+    if (table not in _LOADER_OF or not loc.get("row") or
+            not str(loc.get("path")).startswith("campaign/stage3")):
+        return None
+    live = os.path.join(ROOT, "asteroid_pipeline", "transportation", table)
+    if not os.path.exists(live) or not isinstance(value, numbers.Real):
+        return None
+    rows = stage3_table(live)
+    hit = rows[rows[_LOADER_OF[table][1]] == loc["row"]]
+    if not len(hit) or loc.get("column") not in rows.columns:
+        return None
+    try:
+        same = float(hit.iloc[0][loc["column"]]) == float(value)
+    except (TypeError, ValueError):
+        return None
+    found, _struck = withdrawn(named_sources(D.esc(
+        str(hit.iloc[0].get("notes") or ""))))
+    if not same or not found:
+        return None
+    return weighed(found, value), ("the same row and value in today's table cite %s"
+                            % quoted(found))
+
+
+# THE NEAREST PUBLISHED FIGURE FOR EVERY VALUE NO WORK STATES.  Read from
+# campaign/published.csv, one line per value: the work (listed in full in
+# CITATIONS.md section 4), the page or table, the figure as a range, and what
+# it measured.  `states` lines measure the same quantity, `near` ones another
+# product or boundary, `setting` ones mark a choice about the search and not a
+# fact about the world, and `none` says a search found nothing.  The verdict
+# is worked out here from the numbers, never typed there.
+PUBLISHED_CSV = os.path.join(ROOT, "campaign", "published.csv")
+_PUBLISHED = {}
+
+
+def published_lines():
+    """{key: [line, ...]} of campaign/published.csv, read once."""
+    if not _PUBLISHED:
+        import csv
+        with open(PUBLISHED_CSV, encoding="utf-8", newline="") as fh:
+            for line in csv.DictReader(fh):
+                if line["status"] not in ("states", "near", "setting", "none"):
+                    raise AssertionError("published.csv: %r is no status"
+                                         % line["status"])
+                _PUBLISHED.setdefault(line["key"], []).append(line)
+        works = set(x["work"] for v in _PUBLISHED.values() for x in v
+                    if x["work"])
+        unknown = sorted(works - set(bibliography()))
+        if unknown:
+            raise AssertionError("published.csv names %s, which CITATIONS.md "
+                                 "section 4 does not list" % unknown)
+    return _PUBLISHED
+
+
+def published_keys(row, C):
+    """The published.csv keys one input row answers to, nearest first."""
+    _k, _tag, sym, _q, value, _u, source = row
+    locs = parse_locs(source)
+    first = locs[0] if locs and locs[0]["primary"] else {}
+    keys = []
+    base = os.path.basename(first.get("path") or "")
+    column, name = first.get("column"), first.get("row")
+    if base.startswith("mineral_value_catalog"):
+        if column == "annual_market_kg" and float(value) >= 1e15:
+            keys.append("annual_market_kg:unlimited")
+        keys.append("%s:%s" % (column, name))
+    elif str(column).startswith("comp_") and sym != "kappa":
+        # A mineral's share of the body, by the body's class.
+        cls = str(C["body"].get("comp_class")
+                  or C["body"].get("spectral_type") or "")
+        phase = re.sub("^f_", "", str(sym))
+        keys += ["phase:%s:%s" % (phase, cls), "phase:%s" % phase]
+    elif base.startswith("asteroid_catalog.") or column in (
+            "density_gcm3", "albedo_assumed_for_diameter"):
+        kind = {"density_gcm3": "class_density",
+                "albedo_assumed_for_diameter": "class_albedo"}.get(column)
+        cls = str(C["body"].get("spectral_type") or "")
+        if kind:
+            keys += ["%s:%s" % (kind, cls), "%s:%s" % (kind, cls[:1])]
+    keys += ["row:%s" % loc["row"] for loc in locs
+             if loc.get("row") and os.path.basename(loc["path"])
+             in ("operational_costs.csv", "delta_v_segments.csv")]
+    # A propellant row holds many quantities, so its key names the column;
+    # the run's own tank fraction is keyed on the propellant it is of.
+    keys += ["%s:%s" % ("tank_mass_frac" if column == "tank_mass_frac"
+                        else loc.get("column"), loc["row"]) for loc in locs
+             if loc.get("row") and os.path.basename(loc["path"])
+             in ("propellants.csv", "launch_vehicles.csv")]
+    for loc in locs:
+        keys += ["%s:%s" % (k, loc[k]) for k in ("constant", "field", "entry")
+                 if loc.get(k)]
+    keys = [re.sub("^constant:", "const:", k) for k in keys]
+    keys = [re.sub(r"^entry:IN_SPACE_PROCESSING_KWH_PER_KG\['(.+)'\]$",
+                   r"refining_kwh_per_kg:\1", k) for k in keys]
+    return keys + ["sym:%s" % sym]
+
+
+def dead_keys(keys=None):
+    """The published.csv keys that name nothing: no row of a Stage 3 table
+    on disk or frozen, no mineral, no config field and no constant.  A line
+    nothing can match is a source the page has silently stopped giving."""
+    import csv
+    import glob
+    import spacevalue.catalog as vc
+
+    def names(pattern, column):
+        """Every `column` entry of a Stage 3 table, live or frozen."""
+        found = set()
+        for folder in ("campaign/stage3", "asteroid_pipeline/transportation"):
+            for path in glob.glob(os.path.join(ROOT, folder, "**", pattern),
+                                  recursive=True):
+                with open(path, encoding="utf-8-sig", newline="") as fh:
+                    found |= set(r[column] for r in csv.DictReader(fh))
+        return found
+
+    rows = (names("operational_costs.csv", "category")
+            | names("delta_v_segments.csv", "segment"))
+    items = (names("propellants.csv", "name")
+             | names("launch_vehicles.csv", "name")
+             | set(vc.IN_SPACE_PROCESSING_KWH_PER_KG) | {"unlimited"})
+    code = ""
+    for path in (calc_path(), spacecost_delivery_path(), stage2_path(),
+                 os.path.join(ROOT, "campaign", "worked_calculation.py")):
+        with open(path, encoding="utf-8") as fh:
+            code += fh.read()
+
+    def alive(key):
+        """Whether one register key still names something."""
+        kind, _colon, name = key.partition(":")
+        if kind == "row":
+            return name in rows
+        if kind == "field":
+            return re.search(r"^    %s\s*:" % re.escape(name), code, re.M)
+        if kind in ("const", "entry"):
+            return re.search(r"^%s\b" % re.escape(name.split("[")[0]), code,
+                             re.M)
+        if kind in ("sym", "class_density", "class_albedo"):
+            return True
+        return (name.split(":")[0] if kind == "phase" else name) in items
+
+    return sorted(k for k in (published_lines() if keys is None else keys)
+                  if not alive(k))
+
+
+def half_unit(text):
+    """Half a unit in the last place `text` prints: how far a figure may
+    be from what it stands for and still be the same figure."""
+    mantissa, _e, power = str(text).lower().partition("e")
+    places = len(mantissa.split(".")[1]) if "." in mantissa else 0
+    return 0.5000001 * 10.0 ** (int(power or 0) - places)
+
+
+def set_beside(value, low_text, high_text):
+    """How `value` sits against a published range, in words.  Two figures
+    are the same where they agree to the places of the coarser one."""
+    v = abs(float(value))
+    low = float(low_text) if low_text else None
+    high = float(high_text) if high_text else None
+    room = max([half_unit(repr(v))]
+               + [half_unit(x) for x in (low_text, high_text) if x])
+    if low is not None and v < low - room:
+        gap = low / v if v else float("inf")
+        return False, ("%s%% below it" % P(100.0 * (1.0 - v / low), 2)
+                       if gap < 2.0 else "%s times smaller" % P(gap, 2))
+    if high is not None and v > high + room:
+        gap = v / high if high else float("inf")
+        return False, ("%s%% above it" % P(100.0 * (gap - 1.0), 2)
+                       if gap < 2.0 else "%s times larger" % P(gap, 2))
+    if low is not None and low == high:
+        return True, ("the same" if v == low else "the same once rounded")
+    if (low is not None and v < low) or (high is not None and v > high):
+        return True, "at its end once rounded"
+    return True, "inside it" if low is not None and high is not None else (
+        "above that floor" if low is not None else "under that ceiling")
+
+
+def published_figure(row, C):
+    """(status, html) beside an input no citation backs, or None."""
+    table = published_lines()
+    line = next((x for k in published_keys(row, C) for x in table.get(k, ())
+                 if not x["value"] or float(x["value"]) == float(row[4])),
+                None)
+    if line is None:
+        return None
+    says = D.esc(line["says"])
+    if line["status"] == "setting":
+        return "setting", ("a setting of the search, not a fact about the "
+                           "world, so there is nothing to source: %s" % says)
+    if line["status"] == "none":
+        return "needs", ("a judgement: no published figure was found for %s"
+                         % says)
+    low = float(line["low"]) if line["low"] else None
+    high = float(line["high"]) if line["high"] else None
+    where = "%s, %s" % (cite_works((line["work"],)), D.esc(line["where"]))
+    if low is None and high is None:
+        return "judgement", ("no published work measures this.  Nearest: "
+                             "%s: %s" % (where, says))
+    span = (P(low) if low == high else
+            "%s to %s" % (P(low), P(high))
+            if low is not None and high is not None else
+            "at least %s" % P(low) if low is not None else
+            "up to %s" % P(high))
+    unit = "" if line["unit"] == "-" else " " + D.esc(line["unit"])
+    inside, words = set_beside(row[4], line["low"], line["high"])
+    if line["status"] == "states":
+        return ("source" if inside else "judgement"), (
+            "published: %s: %s%s (%s).  The value used here is %s"
+            % (where, span, unit, says, words))
+    return "judgement", (
+        "no published work measures this.  Nearest: %s: %s%s (%s).  The "
+        "value used here is %s" % (where, span, unit, says, words))
+
+
+def body_row(row):
+    """Whether an input is a measured column of the asteroid catalog: its
+    mineral shares are not, they follow the body's class."""
+    locs = parse_locs(row[6])
+    return (bool(locs) and os.path.basename(
+        locs[0].get("path") or "").startswith("asteroid_catalog.")
+        and not str(locs[0].get("column")).startswith("comp_"))
+
+
 def input_backing(row):
     """(status, html) for one INPUT: 'source', 'derived' or 'needs'.
 
@@ -8899,10 +9334,13 @@ def input_backing(row):
         return "off", ("not charged on this run, so the value is the term's "
                        "identity, which no source is needed for; the run's "
                        "own <i>%s</i> settles it" % D.esc(column))
+    if SPHERE_MARK in source:
+        return "derived", ("worked out above, as the density times the "
+                           "volume of a sphere; those two carry the sources")
     # `cite_body` writes both forms with " &middot; row "; the run's own
     # `tank_mass_frac` also opens on profitability_catalog and is not a body
     # column, so the separator is what tells them apart.
-    if (base == "asteroid_catalog.csv"
+    if (base.startswith("asteroid_catalog.")
             or (first.get("row") is not None
                 and same_file(first.get("file"),
                               _HERE["files"].get("output_filename"))
@@ -8912,7 +9350,11 @@ def input_backing(row):
         if "NOT measured" in source:
             return "needs", ("not measured for this body: %s" % quoted(
                 [s for s in sentences(source) if "NOT measured" in s]))
-        return "source", COMPOSITION if column.startswith("comp_") else SURVEYS
+        who = re.search(r"Published by ([^,.<]+)", plain(source))
+        return "source", (
+            COMPOSITION if column.startswith("comp_") else
+            "%s, as the Stage 1 catalog records it; <b>CITATIONS.md</b> "
+            "section 1" % D.esc(who.group(1)) if who else SURVEYS)
     if base.startswith("mineral_value_catalog"):
         if "<i>in_space_utility</i>" in source:
             return "needs", ("an engineering judgement: <b>CITATIONS.md</b> "
@@ -8920,9 +9362,11 @@ def input_backing(row):
                              "cite for a utility factor")
         if "terrestrial quote" in quantity:
             if "No quote" in source:
-                return "needs", ("the row carries no price quote, and "
-                                 "Stage 2 prices a missing terrestrial "
-                                 "price as zero")
+                return "judgement", (
+                    "no market quotes this mineral, so there is no price to "
+                    "cite; Stage 2 counts it as zero, the lowest it could "
+                    "be, and the mineral is worth only what its elements or "
+                    "its use in space are")
             # To the end of the clause, through a dot inside a name
             # ("metals.dev") but not the one that ends it.
             quotes = re.findall(r"(?:reference|live) quote from "
@@ -8937,7 +9381,8 @@ def input_backing(row):
             label = catch_all_label()
             kept = [q for q in quotes
                     if not (label and q.startswith("reference quote from "
-                                                   + label))]
+                                                   + label))
+                    and "placeholder" not in q]
             if kept:
                 return "source", quoted(kept)
             if quotes and not named_sources(notes):
@@ -8947,7 +9392,7 @@ def input_backing(row):
                                  % D.esc(label))
         found = named_sources(notes)
         if found:
-            return "source", row_cites(found)
+            return weighed(found, _v), row_cites(found)
         return "needs", ("the row's notes name no published source for "
                          "this column")
     # A FALLBACK STANDING IN FOR A MISSING MEASUREMENT IS NOT BACKED BY THE
@@ -8964,7 +9409,8 @@ def input_backing(row):
         doc = field_docs(module).get(field) or {}
         found = named_sources(doc.get("help") or "")
         if found:
-            return "source", ("the field's comment: %s" % quoted(found))
+            return weighed(found, _v), ("the field's comment: %s"
+                                        % quoted(found))
         return "needs", ("a setting: its comment (<b>%s</b>) names no "
                          "published source" % D.esc(field_line(field,
                                                                module)))
@@ -8974,9 +9420,16 @@ def input_backing(row):
     # the source of a figure its notes never sourced.
     if ".csv" in base:
         found, struck = withdrawn(named_sources(notes))
+        if not found:
+            # THE FROZEN COPY PREDATES THE CITATION, NOT THE VALUE.  Where
+            # today's table holds the same number in the same cell, what its
+            # notes cite stands behind that number.
+            now = live_row_sources(first, _v)
+            if now:
+                return now
         gone = ", ".join("&ldquo;%s&rdquo;" % D.esc(t) for t in struck)
         if found:
-            return "source", row_cites(found) + (
+            return weighed(found, _v), row_cites(found) + (
                 ".  It also cites %s, which the installed spacecost release "
                 "withdrew" % gone if struck else "")
         if struck:
@@ -8985,14 +9438,18 @@ def input_backing(row):
                              % gone)
         return "needs", "the row's notes name no published source"
     if notes and named_sources(notes):
-        return "source", "its citation names %s" % quoted(
-            named_sources(notes))
+        return weighed(named_sources(notes), _v), "its citation names %s" % (
+            quoted(named_sources(notes)))
     found = named_sources(source)
     if found:
-        return "source", "its citation names %s" % quoted(found)
+        return weighed(found, _v), "its citation names %s" % quoted(found)
     if where.startswith("campaign/worked_calculation.py"):
         return "needs", "a constant fixed in the derivation's own source, "\
                         "with no reference given"
+    for loc in locs[1:]:
+        now = live_row_sources(loc, _v)
+        if now:
+            return now
     if where.startswith(("modules/", _SITE)):
         return "needs", "the model's own constant, with no reference given"
     return "needs", "the row's notes name no published source"
@@ -9064,6 +9521,11 @@ def tag_link(tag, where="b"):
     return '<a href="#%s-%s">%s</a>' % (where, tag, tag)
 
 
+# What each flag prints.  A status not here prints no flag.
+FLAGS = {"needs": "needs backing", "judgement": "judgement",
+         "setting": "setting"}
+
+
 def part_backing(S, out):
     """One entry per tagged row: where it came from, what stands behind it,
     and how this page verifies it.
@@ -9089,15 +9551,36 @@ def part_backing(S, out):
             for t in r[8]:
                 spent_by.setdefault(t, []).append(r[1])
     key_of = dict((tag, key) for key, tag in S.tag.items())
-    status = {}
+    status, beside = {}, {}
     for r in rows:
         if r[0] == "input":
-            status[r[1]] = input_backing(r)
+            state, why = input_backing(r)
+            # The register speaks first: it holds a figure for this very
+            # quantity, where a row's notes describe the whole row.  It has
+            # nothing to say of a term not charged, a value worked out here
+            # or a body's own measured figures.
+            found = (published_figure(r, C)
+                     if state not in ("off", "derived")
+                     and not (state == "source" and body_row(r)) else None)
+            if found:
+                beside[r[1]] = found[1]
+                state, why = found
+            status[r[1]] = (state, why)
     # A step needs backing where it SPENDS an input that does: naming the
     # inputs it spends directly keeps each entry to what that line consumes,
     # and the count upstream says how far the gap reaches without repeating
     # sixty tags under every cost line.
     flagged = set(t for t, (s, _h) in status.items() if s == "needs")
+    judged = set(t for t, (s, _h) in status.items() if s == "judgement")
+    # The published figure is printed on the input's own row as well, once
+    # per figure: fourteen phases share one utility comparator.
+    for part in S.parts:
+        for n, r in enumerate(part["rows"]):
+            if r[0] == "input" and r[1] in beside:
+                part["rows"][n] = r[:6] + (
+                    "%s%s  <span class='src'>%s%s.</span>" % (
+                        r[6], "" if plain(r[6]).strip()[-1:] in ".:!?" else
+                        ".", beside[r[1]][:1].upper(), beside[r[1]][1:]),)
 
     def upstream(tag, seen):
         """Every input tag reachable from `tag` through the steps it spends."""
@@ -9111,10 +9594,14 @@ def part_backing(S, out):
     S.part("backing", "Backing, row by row",
            "Every tagged row above, with the published source it rests on, "
            "quoted exactly where its citation names one, and how this page "
-           "verifies it.  <b>(needs backing)</b> marks an input nothing "
-           "outside this repository stands behind (a setting, a "
-           "judgement, a constant given with no reference, a value not "
-           "measured for this body) and a step that spends one, naming "
+           "verifies it.  <b>(setting)</b> marks a choice about how the "
+           "search is run, which has no source because it is not a fact; "
+           "<b>(judgement)</b> a value no published work gives, printed "
+           "with the nearest one that does exist, what that measured, and "
+           "how far apart the two are (a value given as published falls "
+           "here too when it sits outside the published range); <b>(needs backing)</b> an input "
+           "nothing published was found near, and a step that spends one, "
+           "naming "
            "those it spends and then how many inputs upstream of it need "
            "backing in all.  A term the run did not charge is not flagged: "
            "its value is the term's identity (a factor of one, a rate of "
@@ -9135,8 +9622,8 @@ def part_backing(S, out):
             # The citation's opening clause, as text: cut at the joiner the
             # `cite_*` helpers use, it can end inside a span it opened.
             origin = D.esc(plain((r[6] or "").split(".  ")[0]))
-            backed = ("<b class=\"nb\">(needs backing)</b> " + why
-                      if state == "needs" else why)
+            backed = ("<b class=\"nb\">(%s)</b> %s" % (FLAGS[state], why)
+                      if state in FLAGS else why)
             by = spent_by.get(tag)
             if by:
                 bits.append("spent by %s"
@@ -9157,6 +9644,7 @@ def part_backing(S, out):
         else:
             state = ("needs" if any(t in flagged for t in r[8])
                      else "steps")
+            weighs = [t for t in r[8] if t in judged]
             # Said in a word or two, because it is said 206 times: the
             # stock phrases were half of part 18's fifteen pages, and the
             # heading defines each of them once.
@@ -9171,6 +9659,10 @@ def part_backing(S, out):
             if gaps:
                 backed = ("<b class=\"nb\">(needs backing)</b> spends %s; %s"
                           % (", ".join(tag_link(t) for t in gaps), backed))
+            if weighs:
+                backed += "; spends the judgement%s %s" % (
+                    "" if len(weighs) == 1 else "s",
+                    ", ".join(tag_link(t) for t in weighs))
             if reach:
                 backed += ("; %s upstream %s backing"
                            % (reach, "needs" if reach == 1 else "need"))
@@ -9195,7 +9687,9 @@ def part_backing(S, out):
                     % (tag, tag_link(tag, "r"), D.esc(r[2]), D.esc(r[3]),
                        origin, backed, "; ".join(bits)))
     S.backing = dict((t, s) for t, (s, _h) in status.items())
-    S.block('<div class="tw"><table class="wide backing"><thead><tr>'
+    S.block('<div class="tw"><table class="wide backing"><colgroup>'
+            '<col class="k1"><col class="k2"><col class="k3"><col class="k4">'
+            '<col class="k5"></colgroup><thead><tr>'
             '<th>tag</th><th>quantity</th><th>read from</th>'
             '<th>the source it rests on</th><th>how this page verifies it'
             '</th></tr></thead><tbody>%s</tbody></table></div>'
@@ -9215,27 +9709,32 @@ def report_backing(sheet, html, quiet=False):
     inline = set(re.findall(r'<td class="tag" id="r-([IS]\d+)">'
                             r'(?:(?!</tr>).)*?class="nb"', html, re.S))
     flagged = set(t for t, s in getattr(sheet, "backing", {}).items()
-                  if s == "needs")
+                  if s in FLAGS)
     missing = sorted(tags - set(entries))
     stray = sorted(set(entries) - tags)
     twice = sorted(t for t in set(entries) if entries.count(t) > 1)
     unflagged = sorted(flagged - inline)
     wrongly = sorted(inline - flagged)
     n_in = sum(1 for t in tags if t.startswith("I"))
-    need_in = sum(1 for t in flagged if t.startswith("I"))
-    need_st = sum(1 for t in flagged if t.startswith("S"))
+    states = list(getattr(sheet, "backing", {}).items())
+    need_in = sum(1 for t, s in states if t[0] == "I" and s == "needs")
+    need_st = sum(1 for t, s in states if t[0] == "S" and s == "needs")
+    judged = sum(1 for _t, s in states if s == "judgement")
+    settings = sum(1 for _t, s in states if s == "setting")
     derived = sum(1 for t, s in getattr(sheet, "backing", {}).items()
                   if s == "derived")
     off = sum(1 for t, s in getattr(sheet, "backing", {}).items()
               if s == "off")
     if not quiet:
         print("  backing    %d of %d tags have one entry; inputs: %d named a "
-              "source, %d derived here, %d a term not charged, %d NEED "
-              "BACKING; steps: %d spend an input that needs backing; %d "
+              "source, %d derived here, %d a term not charged, %d a "
+              "setting, %d a judgement with the nearest published figure "
+              "beside it, %d NEED BACKING; steps: %d spend an input that "
+              "needs backing; %d "
               "missing, %d stray, %d twice, %d flag(s) not on their row"
               % (len(tags) - len(missing), len(tags),
-                 n_in - need_in - derived - off, derived, off, need_in,
-                 need_st,
+                 n_in - need_in - derived - off - judged - settings,
+                 derived, off, settings, judged, need_in, need_st,
                  len(missing), len(stray), len(twice),
                  len(unflagged) + len(wrongly)))
         for what, tags_ in (("no entry", missing), ("no such tag", stray),
@@ -9266,6 +9765,17 @@ def part_references(S, out):
                 found = relation(r[4])
                 for work in (found[1] if found else ()):
                     used.setdefault(work, []).append(r[1])
+            elif r[0] == "input":
+                # A figure of campaign/published.csv set beside the value.
+                for work in bibliography():
+                    if 'href="#%s"' % bib_anchor(work) in str(r[6]):
+                        used.setdefault(work, []).append(r[1])
+            elif r[0] == "block":
+                # And a mineral's share, in the ore table's own cells.
+                table = re.findall(r'id="r-(T\d+)"', r[1])[:1]
+                for work in bibliography():
+                    if 'href="#%s"' % bib_anchor(work) in r[1]:
+                        used.setdefault(work, []).extend(table)
     page = plain(" ".join(str(r[6]) for part in S.parts for r in part["rows"]
                           if r[0] == "input"))
     bib = bibliography()
@@ -9275,7 +9785,8 @@ def part_references(S, out):
     S.part("references", "References",
            "The published works this page names an equation or a constant "
            "by, in full, as CITATIONS.md section 4 lists them.  Beside each, "
-           "the steps that use a relation it states; a work with none is "
+           "the steps that use a relation it states and the inputs a figure "
+           "of its is set beside; a work with none is "
            "the source a constant's citation above quotes.  Every other "
            "source on the page is quoted where it is used, from the notes "
            "of the row or the comment of the line its citation opens.")
@@ -9299,6 +9810,8 @@ def register_findings(relations=None, bib=None):
     relations = RELATIONS if relations is None else relations
     bib = bibliography() if bib is None else bib
     named = set(w for _p, _n, works in relations for w in works)
+    named |= set(line["work"] for lines in published_lines().values()
+                 for line in lines if line["work"])
     with open(os.path.abspath(__file__), encoding="utf-8") as fh:
         source = fh.read()
     unlisted = sorted(named - set(bib))
@@ -9326,23 +9839,26 @@ def report_references(sheet, html, quiet=False):
     """Every relation's works beside its equation and listed in full."""
     bare, unlinked, twice, n_steps, n_works = references_findings(sheet, html)
     unlisted, uncited = register_findings()
+    dead = dead_keys()
     if not quiet:
         print("  references %d step(s) use a published relation and name its "
               "work(s) beside the equation; %d work(s) listed in full from "
               "CITATIONS.md; %d without the source beside them, %d cited "
               "with no entry, %d listed twice; register: %d named and not "
-              "in CITATIONS.md, %d listed there and cited by nothing"
+              "in CITATIONS.md, %d listed there and cited by nothing, %d "
+              "published.csv key(s) that name nothing"
               % (n_steps, n_works, len(bare), len(unlinked), len(twice),
-                 len(unlisted), len(uncited)))
+                 len(unlisted), len(uncited), len(dead)))
         for what, items in (("no source beside the equation", bare),
                             ("cited with no entry", unlinked),
                             ("listed twice", twice),
                             ("not in CITATIONS.md", unlisted),
-                            ("cited by nothing", uncited)):
+                            ("cited by nothing", uncited),
+                            ("names nothing", dead)):
             for item in items:
                 print("     ! %-24s %s" % (item, what))
     return (len(bare) + len(unlinked) + len(twice) + len(unlisted)
-            + len(uncited))
+            + len(uncited) + len(dead))
 
 
 def references_self_test(sheet, html):
@@ -9367,7 +9883,12 @@ def references_self_test(sheet, html):
              register_findings(RELATIONS + ((re.compile("x"), "planted",
                                              ("Nobody 1999",)),))[0]),
             ("a CITATIONS.md entry nothing cites",
-             register_findings(bib=bib)[1])):
+             register_findings(bib=bib)[1]),
+            ("a published.csv line for a row no table has",
+             dead_keys(["row:A row no table has", "field:no_such_field",
+                        "const:NO_SUCH_CONSTANT", "phase:nosuchite"])
+             == sorted(["row:A row no table has", "field:no_such_field",
+                        "const:NO_SUCH_CONSTANT", "phase:nosuchite"]))):
         if caught:
             print("  self-test  %s is caught: the references check can fail"
                   % what)
@@ -9382,7 +9903,7 @@ def backing_self_test(sheet, html):
     failed = 0
     entry = re.search(r'<tr><td class="tag" id="b-[IS]\d+">.*?</tr>', html,
                       re.S)
-    flag = re.search(r'<span class="nb">\(needs backing\)</span>', html)
+    flag = re.search(r'<span class="nb">\([a-z ]+\)</span>', html)
     for what, planted in (
             ("deleting a backing entry",
              html[:entry.start()] + html[entry.end():] if entry else None),
@@ -9418,13 +9939,21 @@ def backing_self_test(sheet, html):
               "band.</span>")),
         ("a source in the citation's own words", "source", planted(
             read_from(calc_path(), line=1, constant="K")
-            + ": per NASA SP-8007.")),
+            + ": 1.0, per NASA SP-8007.")),
+        ("a work named beside another quantity", "judgement", planted(
+            read_from(ops, row="R", column="value")
+            + ".  <span class='src'>Source: NASA SP-8007, which first flew "
+              "it in 2020 at 3.7 kN.</span>")),
+        ("a value a work calls a scenario", "judgement", planted(
+            read_from(ops, row="R", column="value")
+            + ".  <span class='src'>The 1.0 is a SCENARIO beside NASA "
+              "SP-8007.</span>")),
         ("a body value not measured", "needs", planted(
             read_from(os.path.join(ROOT, "asteroid_pipeline",
                                    "asteroid_catalog.csv"), row="B",
                       column="density_gcm3")
             + ".  NOT measured: a class mean.")),
-        ("a mineral with no quote", "needs", planted(
+        ("a mineral with no quote", "judgement", planted(
             read_from(mv, row="m", column="terrestrial_price_usd_per_kg",
                       blank="0")
             + ".  <span class='src'>No quote: priced as zero.</span>",
@@ -9433,7 +9962,7 @@ def backing_self_test(sheet, html):
     if title:
         cases.append(("a live source beside a withdrawn one", "source",
                       planted(read_from(ops, row="R", column="value")
-                              + ".  <span class='src'>Anchor: NASA NEXT-C.  "
+                              + ".  <span class='src'>Anchor: NASA NEXT-C, 1.0.  "
                               "Once from (%s 2023).</span>" % title)))
     # The catch-all quote label, planted as the label of a made-up table, so
     # the case runs whatever the page's own table carries.
@@ -9447,7 +9976,8 @@ def backing_self_test(sheet, html):
                 quote + "<span class='src'>Bulk industrial use.</span>",
                 "m terrestrial quote")),
             ("the catch-all beside notes that name a source", "source",
-             planted(quote + "<span class='src'>Per USGS MCS 2025.</span>",
+             planted(quote + "<span class='src'>1.0 $/kg, USGS MCS 2025."
+                             "</span>",
                      "m terrestrial quote")),
             ("a quote with a source of its own", "source", planted(
                 read_from(mv, row="m", column="terrestrial_price_usd_per_kg")
@@ -9475,11 +10005,21 @@ def backing_self_test(sheet, html):
     failed += planted_dv is not None
     cases.append(("a standard by its number", "source", planted(
         read_from(ops, row="R", column="value") + ".  <span class='src'>"
-        "MIL-HDBK-189 puts alpha at 0.3-0.6.</span>")))
+        "MIL-HDBK-189 puts alpha at 0.3-1.6.</span>")))
     cases.append(("a typed constant that names no source", "needs", planted(
         read_from(spacecost_delivery_path(), line=1, constant="TUG_ISP_S")
         + ".  An upper-stage figure typed there, deliberately not the "
           "hydrolox row's.")))
+    # The register's verdict, worked out from a value and a published range.
+    cases += [("%s beside %s to %s" % (v, lo or "none", hi or "none"), want,
+               set_beside(v, lo, hi)) for v, lo, hi, want in (
+        (12.5, "12", "15", (True, "inside it")),
+        (10.0, "12", "15", (False, "17% below it")),
+        (45.0, "12", "15", (False, "3 times larger")),
+        (0.1, "0.1131", "0.1131", (True, "the same once rounded")),
+        (73.0, "73", "73", (True, "the same")),
+        (0.2, "0.5", "", (False, "2.5 times smaller")),
+        (0.2, "", "0.5", (True, "under that ceiling")))]
     for what, want, got in cases:
         if got == want:
             print("  self-test  %s: %s, as it should be" % (what, got))
@@ -9578,6 +10118,11 @@ tr.grp td{padding-top:.3rem;}
    `/` of a long token), and `break-word` is only the last resort for a
    token with none. */
 .wide td{overflow-wrap:break-word;}
+/* The source is the long column of the backing part, so it gets the width. */
+.backing{table-layout:fixed;}
+.backing col.k1{width:5%%} .backing col.k2{width:18%%}
+.backing col.k3{width:22%%} .backing col.k4{width:38%%}
+.backing col.k5{width:17%%}
 /* A short hyphenated word (a date, `E-chondrite`, `on-site`) stays on one
    line; `typeset` wraps it. */
 .nw{white-space:nowrap;}
@@ -9765,8 +10310,9 @@ def render_row(row, backing=None, said=None):
     tag = row[1]
     cell = '<td class="tag" id="r-%s"><a href="#b-%s">%s</a></td>' % (
         tag, tag, tag)
-    flag = (' <span class="nb">(needs backing)</span>'
-            if (backing or {}).get(tag) == "needs" else "")
+    state = (backing or {}).get(tag)
+    flag = (' <span class="nb">(%s)</span>' % FLAGS[state]
+            if state in FLAGS else "")
     if kind == "input":
         _k, tag, symbol, quantity, value, unit, source = row
         if said is not None:
@@ -9897,6 +10443,12 @@ def footer(out, sheet):
                   key=lambda t: (t[0], int(t[1:])))
     # The list is the inputs, so it sits beside them: after the steps it read
     # as the steps' tags.
+    held = [sum(1 for s in flags.values() if s == kind)
+            for kind in ("judgement", "setting")]
+    bits.append("<p>%d inputs marked <b>(judgement)</b>, each with the "
+                "nearest published figure and how far off it is, and %d "
+                "marked <b>(setting)</b>, a choice about the search with "
+                "nothing to source.</p>" % tuple(held))
     bits.append("<p>%s rows marked <b>(needs backing)</b>: %d inputs nothing "
                 "outside this repository stands behind (%s), and %d steps "
                 "that spend one.  Each is listed with its reason in %s.</p>"

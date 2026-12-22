@@ -761,7 +761,7 @@ def s_nomenclature(out):
          prec(val("Autonomous mining control & AI (NRE)"), 10), "$", "A"],
         ["zeta", "contingency reserve", prec(cfg.contingency_fraction, 4),
          "-", "A"],
-        ["beta", "learning curve (Wright)",
+        ["beta", "learning curve, unit-cost form",
          prec(cfg.learning_curve_rate, 4) if terms["learning"]
          else "not charged", "-", "A"],
         ["r_c", "cost of capital",
@@ -2437,14 +2437,17 @@ def solar_plant_terms(C, name="w_plant"):
             prec(C["storage_eff"], 4), prec(C["dark_frac"], 4),
             prec(C["oversize"], 12)),
          "the sunlit hours run the load AND recharge the store"),
-        ("dark_h", "= min(P_rot / 2, %s) = min(%s, %s) = %s h"
-         % (prec(C["max_dark_h"], 6), prec(C["rot_h"] / 2.0, 8),
+        ("dark_h", "= min(P_rot f, %s) = min(%s, %s) = %s h"
+         % (prec(C["max_dark_h"], 6),
+            prec(C["rot_h"] * C["dark_frac"], 8),
             prec(C["max_dark_h"], 6), prec(C["dark_h"], 8)),
          "the night, %s"
          % ("CLAMPED: this body turns too slowly to size a store for"
             if C.get("dark_clamped") else
-            "half a rotation, under the ceiling" if C.get("rot_measured") else
-            "half a rotation; none is measured, so the catalog median is "
+            "the dark share of a rotation, under the ceiling"
+            if C.get("rot_measured") else
+            "the dark share of a rotation; none is measured, so the catalog "
+            "median is "
             "used")),
         ("excess_h", "= max(0, dark_h - baseline) = max(0, %s - %s) = %s h"
          % (prec(C["dark_h"], 6), prec(C["baseline_dark_h"], 6),
@@ -3659,7 +3662,8 @@ def s_cost(out):
     if lc != 1.0:
         rig_terms.insert(0, ("lc", "= (1/N) sum(k^log2(beta)), k = 1..%d = %s"
                              % (P["n"], prec(lc, 15)),
-                             "Wright's law, cumulative average: every "
+                             "the learning curve on each unit's cost, "
+                             "averaged over the units built: every "
                              "recurring article is built at %s of unit one"
                              % pct(lc, 1)))
     cont = C["cfg"].contingency_fraction

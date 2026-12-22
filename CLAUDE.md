@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.12`, master `1.99.16` (checked by `verify_docs.py` check 2; the master
+calc `1.49.12`, master `1.99.17` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -447,6 +447,16 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   quoted where it names one, and an equation a published work states names
   it on its own row (`RELATIONS`), the work listed in CITATIONS.md section 4,
   which the page reads for its References part. Add the entry there first.
+- A named work is not a source for the value until it **gives** the value
+  (master v1.99.17): notes describe a whole row, so iodine's tank mass once
+  read as sourced to the paper on its first flight. `campaign/published.csv`
+  holds one published figure per quantity, keyed on the row, field, constant
+  or column the input opens on, and speaks before any quotation; the page
+  works out the verdict (`set_beside`), so never type one. `states` is the
+  same quantity, `near` another one, and only a value inside a `states`
+  figure counts as sourced. A new input, row or column needs a line there,
+  its work an entry in CITATIONS.md section 4, and its figure read from the
+  work, never remembered.
 
 ## Code traps a reader will re-introduce
 
