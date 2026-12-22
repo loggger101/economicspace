@@ -154,6 +154,39 @@ impl LoopGrid {
     #[classattr]
     const TAKES_STATICS: bool = true;
 
+    /// calc 1.49.16: the winner's key carries `_link` (`frame::linked_dict`).
+    #[classattr]
+    const LINKS_WINNER: bool = true;
+
+    /// Whether the dicts still hold the very objects this grid was built from:
+    /// `props`: (propellant, pre-filter constants, sizing constants);
+    /// `vehicles`: (vehicle, its constants); the names they are stored under.
+    #[staticmethod]
+    fn current(props: Bound<'_, PyList>, vehicles: Bound<'_, PyList>, pf_key: Bound<'_, PyAny>,
+               sizing_key: Bound<'_, PyAny>, vehicle_key: Bound<'_, PyAny>) -> PyResult<bool> {
+        // `d.get(key) is want`, where None is also "absent"
+        let holds = |d: &Bound<'_, PyAny>, key: &Bound<'_, PyAny>, want: &Bound<'_, PyAny>| -> PyResult<bool> {
+            Ok(match d.downcast::<PyDict>()?.get_item(key)? {
+                Some(v) => v.is(want),
+                None => want.is_none(),
+            })
+        };
+        for it in props.iter() {
+            let t = it.downcast_into_exact::<PyTuple>()?;
+            let d = t.get_item(0)?;
+            if !holds(&d, &pf_key, &t.get_item(1)?)? || !holds(&d, &sizing_key, &t.get_item(2)?)? {
+                return Ok(false);
+            }
+        }
+        for it in vehicles.iter() {
+            let t = it.downcast_into_exact::<PyTuple>()?;
+            if !holds(&t.get_item(0)?, &vehicle_key, &t.get_item(1)?)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     /// `combos`: (propellant index, LEO capacity, ok) per combo in the run's
     /// order; `props`: (pre-filter constants or None, sizing constants or
     /// None) per propellant; `stage1`: (g0, model_tank_mass,
@@ -441,7 +474,7 @@ impl LoopGrid {
                             None => (None, (f64::NEG_INFINITY, f64::NEG_INFINITY)),
                             Some(k) => {
                                 let key = frame::selection_key(&Some(k), on_profit);
-                                (Some(frame::key_dict(py, &k)?.into_any()), key)
+                                (Some(frame::linked_dict(py, &k)?.into_any()), key)
                             }
                         });
                     }

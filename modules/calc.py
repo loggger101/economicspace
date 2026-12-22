@@ -1422,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.15"
+    pipeline_version: str = "1.49.16"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -5249,7 +5249,8 @@ def _load_rust():
             or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES
             or not hasattr(es_core, "Prefilter")
             or not getattr(getattr(es_core, "LoopGrid", None),
-                           "TAKES_STATICS", False)):
+                           "TAKES_STATICS", False)
+            or not getattr(es_core.LoopGrid, "LINKS_WINNER", False)):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -11011,10 +11012,9 @@ def _native_loop_grid(combos, config):
           float(config.return_vehicle_dry_kg), float(config.mining_hardware_kg))
     g = _LOOP_GRID
     if (g.get("combos") is combos and g["s1"] == s1
-            and all(q.get(_PREFILTER_CONSTS_KEY) is a
-                    and q.get(_SIZING_CONSTS_KEY) is b
-                    for q, a, b in g["pconsts"])
-            and all(v.get(_VEHICLE_CONSTS_KEY) is c for v, c in g["vconsts"])):
+            and _ES_CORE.LoopGrid.current(
+                g["pconsts"], g["vconsts"], _PREFILTER_CONSTS_KEY,
+                _SIZING_CONSTS_KEY, _VEHICLE_CONSTS_KEY)):
         return g["grid"], g["props"]
     props: List[Dict[str, Any]] = []
     index: Dict[int, int] = {}
@@ -11488,6 +11488,14 @@ def evaluate_asteroid(
         # `solve` passed it, and held to its key.
         (vehicle, propellant, dv_out, dv_ret, dv_aero, isru, dv_apsis,
          power_mode, dv_capture, dv_tps) = won
+        #
+        # calc 1.49.16: a key from the native search carries `_link`, the
+        # arguments of the frame that priced it.  A repair solves the candidate
+        # again from the top and hands that answer up as it is, so evaluating
+        # the last frame alone gives the row the whole chain gives.  The one
+        # thing a frame above adds is `volume_fits = False`, the last entry.
+        cap, depth, damped, relax, resize, unfit = best.get(
+            "_link", (None, 0, 0, None, True, False))
         full = _evaluate_combo_at_ratio(
             asteroid_row, vehicle, propellant, bulk_value,
             dv_out, dv_ret, ops_df, config,
@@ -11498,7 +11506,11 @@ def evaluate_asteroid(
             aero=dv_aero, isru=isru, rendezvous_apsis=dv_apsis,
             power_mode=power_mode, ctx=ctx, refinery=refinery,
             dv_capture_m_s=dv_capture, tps_frac=dv_tps,
+            payload_cap_kg=cap, _repair_depth=depth, _damped_steps=damped,
+            _relax=relax, _resize_load=resize,
         )
+        if unfit and full is not None:
+            full["volume_fits"] = False
         _check_winner(best, full, asteroid_row, won)
         if full is None:            # counted, not raised: the gate's plant only
             return None
@@ -11610,6 +11622,35 @@ def _worker_init(
 _ROW_DICT_BLOCK = 256
 
 
+_TOLIST_DTYPES = (np.dtype("float64"), np.dtype("int64"), np.dtype("bool"))
+# Cells `to_dict` hands back as they are.  Exact types: `np.float64` is a
+# `float` by isinstance and is one of the cells it unboxes.
+_PLAIN_TYPES = frozenset((str, float, int, bool, type(None), list, tuple, dict))
+
+
+def _native_cells(col: pd.Series) -> List[Any]:
+    """One column's cells as `DataFrame.to_dict("records")` gives them.
+
+    calc 1.49.16.  `to_dict` builds a tuple per row and then asks every cell
+    of every object column whether it needs unboxing.  A numpy column's
+    `tolist` unboxes it whole, and an object column of plain Python cells
+    needs none.  Any other column goes through `to_dict` itself.
+    """
+    if col.dtype in _TOLIST_DTYPES:
+        return col.to_numpy().tolist()
+    if col.dtype == object:
+        cells = col.to_numpy().tolist()
+        if _PLAIN_TYPES.issuperset(map(type, cells)):
+            return cells
+    elif isinstance(col.dtype, pd.StringDtype) and col.dtype.na_value is np.nan:
+        # pandas 3 text; Arrow's own list is ten times quicker than numpy's
+        if col.dtype.storage == "pyarrow":
+            return [np.nan if v is None else v
+                    for v in col.array.__arrow_array__().to_pylist()]
+        return col.to_numpy(dtype=object).tolist()
+    return [r[0] for r in col.to_frame(0).to_dict("records")]
+
+
 def _iter_row_dicts(df: pd.DataFrame, block: int = _ROW_DICT_BLOCK):
     """Yield each row of `df` as a plain dict, converting a block at a time.
 
@@ -11626,15 +11667,26 @@ def _iter_row_dicts(df: pd.DataFrame, block: int = _ROW_DICT_BLOCK):
     made when it introduced `_row_to_dict`, and the four-cell bit-identity diff
     is what confirms it end to end.
 
+    calc 1.49.16: a column at a time (`_native_cells`), not `to_dict`, whose
+    cost grew with the catalog's columns to about 150 us a row at 134 of them.
+    `to_dict` is still the definition of the answer, and
+    `rust/es_core/rowdict_ab.py` holds this to it under pandas 2 and 3.
+
     ⚠️  Block at a time, NOT `df.to_dict("records")` in one go. The serial path
     hands this the whole 1.55 M-row catalog, and materialising 1.55 M dicts at
     once would cost several GB for no gain; the conversion is amortised at
     256 rows just as well as at 1.5 million.
     """
-    n = len(df)
-    for i in range(0, n, block):
-        for row in df.iloc[i:i + block].to_dict("records"):
-            yield row
+    names = list(df.columns)
+    if len(set(names)) != len(names):         # `to_dict` warns and keeps the last
+        for i in range(0, len(df), block):
+            yield from df.iloc[i:i + block].to_dict("records")
+        return
+    for i in range(0, len(df), block):
+        part = df.iloc[i:i + block]
+        cols = [_native_cells(part[c]) for c in names]
+        for cells in zip(*cols):
+            yield dict(zip(names, cells))
 
 
 def _evaluate_chunk(chunk: pd.DataFrame) -> List[dict]:
