@@ -184,6 +184,11 @@ class CalcConfig:
     # stage), run 0.038-0.45 historically (Motiwala, Mathias & Mattenberger
     # 2014, NTRS 20150000182).
     #
+    # The most sensitive of the unsourced inputs: at Cygnus's 0.74 to 0.84 the
+    # best mission costs 2.2 to 4.1 times as much for what it earns, by
+    # destination (MODEL.md, "Three values kept far from the nearest published
+    # figure").
+    #
     # Set to 0.0 to restore the pre-v1.10.0 fixed-mass behaviour.  Note that
     # doing so also restores an unbounded payload when ISRU is on and the
     # return is propulsive: with no payload-scaling term anywhere in the
@@ -1417,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.12"
+    pipeline_version: str = "1.49.13"
 
 
 # ═════════════════════════════════════════════════════════════════════════════

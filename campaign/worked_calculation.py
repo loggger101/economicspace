@@ -1390,6 +1390,7 @@ TRANSPORT_STAMP_IN_FORCE = {
     "1.26.1": "2026-11-12",              # master v1.75.0, spacecost v0.17.1
     "1.28.0": "2026-11-20",              # master v1.86.0, spacecost v0.19.0
     "1.31.1": "2026-12-08",              # master v1.89.0, spacecost v0.23.0
+    "1.32.0": "2026-12-22",              # master v1.100.0, spacecost v0.24.0
 }
 
 

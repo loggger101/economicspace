@@ -89,8 +89,8 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 
 ## Versions and release notes
 
-Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.12`, master `1.99.20` (checked by `verify_docs.py` check 2; the master
+Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
+calc `1.49.13`, master `1.100.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -597,16 +597,18 @@ lists every file it touched.
   The pinned price release is `prices-2026-12-02b` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2 also
-  imports spacevalue itself, pinned to tag `v0.9.0`, for the names it re-exports
+  imports spacevalue itself, pinned to tag `v0.9.2`, for the names it re-exports
   (check 6 recomputes the installed table through them), and Stage 4 imports
   its `cargo` module, so a repin can move calc's numbers. The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence.
-- **Stage 3 is an adapter over spacecost, pinned to tag `v0.23.0`**, and
+- **Stage 3 is an adapter over spacecost, pinned to tag `v0.24.0`**, and
   spacevalue imports `spacecost.delivery` too, so a dropped name fails Stage 2
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds both packages' copies together.
+- **spacevalue names an exact spacecost tag**, so a spacecost-only repin needs a
+  pin-only spacevalue patch beside it (cut from the pinned tag, not its main).
 - **A spacecost table change is four steps**: edit there, bump its version if
   a number moves, tag a release, repin here. Repin with
   `pip install --force-reinstall --no-deps` (without `--no-deps` pip upgrades
