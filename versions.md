@@ -498,7 +498,7 @@ between the two moved a number):
 | `planted_layout_defect`, `planted_aim_defect` | both caught |
 | `verify.py check` (Rust mode) against a calc 1.49.17 baseline, both fields False | check 1 `MATCH` on all four cells |
 | the same, both fields True | check 1 differs, as it must; every other check passes, prune on and off and serial against parallel included |
-| `campaign/bound_destinations.py` | @@FILL |
+| `campaign/bound_destinations.py` | the bounds hold at all eight destinations; at `earth_surface` no capped sale binds, so the rung ceiling is untested there, as before |
 | `verification_sheet.py --check` on winners of calc 1.26.0, 1.34.0 and 1.49.13 | every compared column bit-exact |
 | the same on this release's winners | @@FILL |
 
