@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.12`, master `1.99.17` (checked by `verify_docs.py` check 2; the master
+calc `1.49.12`, master `1.99.18` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -429,7 +429,7 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   subtraction that cancels prints operands as `repr(float)`; computed table
   cells go through `claim()`. Check a page against a row where the clamps
   **bind** (synodic cap, salvage at N = 1, the payload's four ceilings), never
-  only the best case. Its part 1 ledgers every `CalcConfig` field. PDFs are
+  only the best case. Its "dials" part ledgers every `CalcConfig` field, after the calculation. PDFs are
   measured at the print stylesheet's width (`report_paper`); if the page count
   does not move with `--font`, the browser is shrinking an overflow. Never edit
   the file while a sweep runs.
@@ -457,6 +457,11 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   figure counts as sourced. A new input, row or column needs a line there,
   its work an entry in CITATIONS.md section 4, and its figure read from the
   work, never remembered.
+- The page is for a reader outside the project (master v1.99.18): the
+  published work leads an input and the file that holds the value follows
+  (`source_first`), and `for_a_reader` drops review ids (`rc-...`),
+  provenance-file asides and paths on this machine. An unbreakable path
+  shrank every printed page while `report_paper` passed.
 
 ## Code traps a reader will re-introduce
 
