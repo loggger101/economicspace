@@ -124,7 +124,7 @@ pub(crate) fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
 /// type checks and the cargo table were most of a frame's cost.  A value that
 /// is not of the type Python's arithmetic would see makes the whole handle
 /// inexact, and every candidate on it hands back.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct Parsed {
     r: evaluator::Run,
     bd: evaluator::Body,
@@ -1052,6 +1052,12 @@ impl M3fHandle {
         } })
     }
 
+    /// Every parsed field as text, floats as Rust prints them (shortest that
+    /// reads back), for `body_ab.py`.  Callbacks print as pointers.
+    fn fields(&self) -> String {
+        match &self.p { Ok(p) => format!("{p:#?}"), Err(e) => format!("handback {e}") }
+    }
+
     /// calc 1.49.17: `body_of` as a handle, or None.
     fn with_body(&self, body: Bound<'_, PyTuple>, markets: Bound<'_, PyDict>) -> PyResult<Option<M3fHandle>> {
         Ok(self.body_of(&body, &markets)?.map(|p| M3fHandle { p: Ok(p) }))
@@ -1068,7 +1074,7 @@ impl M3fHandle {
 // ── M4 of RATIO_SEARCH.md: the ratio search, one crossing per combo ─────────
 
 /// `evaluate_combo`'s own dials, parsed with the handle (calc 1.49.4).
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct Search {
     recovery: f64,
     max_ratio: f64,
