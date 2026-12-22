@@ -2892,13 +2892,29 @@ def context(body, archived, tables):
     # Where there is none the two readings bake the same nothing and either is
     # right.  Read from the config, a run with the term off was derived with a
     # 29,585 kg bake it never paid for, and 39 columns DIFFERed.
+    #
+    # 🚨  THAT WAS THE RULE BEFORE CALC 1.35.0.  Since then the flag gates both
+    # waters, so the column is all of them or none: any at all proves the flag
+    # was on.  Read the old way, an ISRU mission whose hold is dry was taken
+    # for a run with the term off, its sizing loop left the bake out of the
+    # plant, and 2014 JB124 at mars_surface flew a lighter one than its run.
+    # Where the row carries neither water nothing was asked, and the config
+    # stands: other rungs of the search may carry some.
     row_lib = archived.get("water_liberated_kg")
     if row_lib is not None and not pd.isna(row_lib):
         row_isru = archived.get("isru_propellant_kg")
         row_isru = (0.0 if row_isru is None or pd.isna(row_isru)
                     else float(row_isru))
-        liberation_on = (float(row_lib) - row_isru * isru_water_per_kg
-                         > UNSOLD_FLOOR_KG)
+        if run_calc_at_least(archived, (1, 35, 0)):
+            held = archived.get("cargo_water_kg")
+            held = 0.0 if held is None or pd.isna(held) else float(held)
+            liberation_on = (
+                float(row_lib) > UNSOLD_FLOOR_KG
+                if row_isru * isru_water_per_kg + held > UNSOLD_FLOOR_KG
+                else bool(cfg.model_water_liberation))
+        else:
+            liberation_on = (float(row_lib) - row_isru * isru_water_per_kg
+                             > UNSOLD_FLOOR_KG)
         if liberation_on != bool(cfg.model_water_liberation):
             import dataclasses
             cfg = dataclasses.replace(cfg, model_water_liberation=liberation_on)
@@ -4521,7 +4537,9 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         draw += (C["dig_wh"] * (feed + isru_feed)
                  + (C["benef_wh"] * m_pay if C["beneficiated"] else 0.0)
                  ) / hours(dig_yr)
-    liberated = isru_water + (water if cfg.model_water_liberation else 0.0)
+    # Before calc 1.35.0 the flag gated the hold's water alone.
+    liberated = (isru_water + water if cfg.model_water_liberation
+                 else 0.0 if C["liberation_whole"] else isru_water)
     if liberated > 0:
         draw += C["water_wh"] * liberated / hours(dig_yr)
     refine = refining_energy(C, m_pay,
@@ -5342,51 +5360,36 @@ def concentration_sweep(C, B, DV):
     del REFUSAL[:]
     priced = [(kind, r, at(r)) for kind, r in rungs]
     live = [p for p in priced if p[2]]
-    if not live:
-        why = REFUSAL[-1] if REFUSAL else "the cascade refused without saying why"
-        hauled = float(B["mineable"])
-        row_pay = float(C["archived_payload"] or 0.0)
-        hint = ""
-        if row_pay and hauled > row_pay * 1.000001:
-            # ⚠️  THE COMMONEST CAUSE IS A DIAL, NOT THE BODY.
-            # `max_mining_fraction` went 0.05 -> 1.0 in calc 1.23.0 and is read
-            # from the LIVE config, so a row written before that is re-derived
-            # with a haul up to twenty times the one its run took -- and the
-            # stack it builds then fails against the vehicle.  The row's own
-            # payload against this derivation's depletion allowance is what
-            # says so, and it costs nothing to check before blaming the body.
-            hint = ("\n  This derivation allows %.0f kg to be mined and the "
-                    "row hauled %.0f kg.\n  A run made before calc 1.23.0 "
-                    "capped it at 5%% of the body: re-run with\n"
-                    "  --max-mining-fraction 0.05 to derive it as that run "
-                    "did." % (hauled, row_pay))
-        sys.exit("no mission closes on this body at any concentration ratio.\n"
-                 "  The cascade refused because %s.%s" % (why, hint))
-    best_r = min(live, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-    # calc v1.27.0: refine around the best UNREPAIRED rung as well, when it is
-    # a different one, exactly as the model does; see its concentration
-    # search.  Without a repair the two are the same rung.
-    # calc v1.28.0: and around the best UNDAMPED rung, in the slot the overall
-    # winner held, so a sweep that damped nothing walks v1.27.0's ratios.
-    whole = [p for p in live
-             if not p[2]["M"]["repairs"] and not p[2]["M"]["damped"]]
-    old_r = (min(whole, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-             if whole else None)
-    # calc 1.50.0: and neither of those two centres is a rung the last repair
-    # rescued (it was refused before), nor is `ex_r`, the overall winner less
-    # such rungs, refined around beside the overall one.
-    exact = [p for p in live
-             if p[2]["M"]["repairs"] <= master._EXACT_REPAIRS]
-    ex_r = (min(exact, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-            if exact else best_r)
-    undamped = [p for p in exact if not p[2]["M"]["damped"]]
-    und_r = (min(undamped, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-             if undamped else ex_r)
-    centres = ([old_r, und_r] if old_r is not None and old_r != und_r
-               else [und_r])
-    for r in (ex_r, best_r):
-        if r not in centres:
-            centres.append(r)
+    # Where no rung closes there is nothing to refine around, and the model
+    # goes on past the purity bound all the same: 618019 at lunar_surface
+    # closes at 50 and nowhere below, and this stopped here and refused it.
+    centres = []
+    if live:
+        best_r = min(live, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+        # calc v1.27.0: refine around the best UNREPAIRED rung as well, when it is
+        # a different one, exactly as the model does; see its concentration
+        # search.  Without a repair the two are the same rung.
+        # calc v1.28.0: and around the best UNDAMPED rung, in the slot the overall
+        # winner held, so a sweep that damped nothing walks v1.27.0's ratios.
+        whole = [p for p in live
+                 if not p[2]["M"]["repairs"] and not p[2]["M"]["damped"]]
+        old_r = (min(whole, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                 if whole else None)
+        # calc 1.50.0: and neither of those two centres is a rung the last repair
+        # rescued (it was refused before), nor is `ex_r`, the overall winner less
+        # such rungs, refined around beside the overall one.
+        exact = [p for p in live
+                 if p[2]["M"]["repairs"] <= master._EXACT_REPAIRS]
+        ex_r = (min(exact, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                if exact else best_r)
+        undamped = [p for p in exact if not p[2]["M"]["damped"]]
+        und_r = (min(undamped, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                 if undamped else ex_r)
+        centres = ([old_r, und_r] if old_r is not None and old_r != und_r
+                   else [und_r])
+        for r in (ex_r, best_r):
+            if r not in centres:
+                centres.append(r)
     step = r_max ** (1.0 / (steps - 1))
     for centre in centres:
         for op, ratio in (("/", centre / step ** 0.5),
@@ -5423,6 +5426,26 @@ def concentration_sweep(C, B, DV):
                         priced.append(("past refine", ratio, at(ratio)))
                         how.append(dict(kind="refine", centre=centre, op=op,
                                         step=past_step))
+    if not any(p[2] for p in priced):
+        why = REFUSAL[-1] if REFUSAL else "the cascade refused without saying why"
+        hauled = float(B["mineable"])
+        row_pay = float(C["archived_payload"] or 0.0)
+        hint = ""
+        if row_pay and hauled > row_pay * 1.000001:
+            # ⚠️  THE COMMONEST CAUSE IS A DIAL, NOT THE BODY.
+            # `max_mining_fraction` went 0.05 -> 1.0 in calc 1.23.0 and is read
+            # from the LIVE config, so a row written before that is re-derived
+            # with a haul up to twenty times the one its run took -- and the
+            # stack it builds then fails against the vehicle.  The row's own
+            # payload against this derivation's depletion allowance is what
+            # says so, and it costs nothing to check before blaming the body.
+            hint = ("\n  This derivation allows %.0f kg to be mined and the "
+                    "row hauled %.0f kg.\n  A run made before calc 1.23.0 "
+                    "capped it at 5%% of the body: re-run with\n"
+                    "  --max-mining-fraction 0.05 to derive it as that run "
+                    "did." % (hauled, row_pay))
+        sys.exit("no mission closes on this body at any concentration ratio.\n"
+                 "  The cascade refused because %s.%s" % (why, hint))
     winner = min((p for p in priced if p[2]),
                  key=lambda p: p[2]["ladder"]["best"]["obj"])
     assert len(how) == len(priced)
@@ -5806,6 +5829,7 @@ def build(archived, label, body=None, run_beneficiated=None):
         run_calc_at_least(archived, (1, 50, 0))
         and bool(getattr(C["cfg"], f, False))
         for f in ("search_ep_layout", "finish_settle_repairs"))
+    C["liberation_whole"] = run_calc_at_least(archived, (1, 35, 0))
     C["carry_ep_home"] = (run_calc_at_least(archived, (1, 39, 0))
                           and bool(getattr(C["cfg"], "carry_ep_home", False)))
     C["tps_scaled"] = (archived is not None and "tps_frac" in archived

@@ -5843,6 +5843,7 @@ def part_settled(S, out):
                M["liberated"], "kg", lib_uses,
                "the cargo's water is baked out too: "
                "model_water_liberation is on" if "water" in lib_terms
+               else "the hold carries no water of its own" if not M["water"]
                else "the cargo's own water is not baked out on this run")
         d2 = C["water_wh"] * M["liberated"] / hrs
         S.step("P_lib", "P_H2O", "bound-water liberation draw",
