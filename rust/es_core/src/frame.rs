@@ -841,7 +841,63 @@ pub(crate) fn key_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyD
     Ok(d)
 }
 
+/// What a combo adds to a body's handle that no body changes: calc's
+/// `_m3f_combo_static`, parsed once a run (calc 1.49.15).  `with_combo` reads
+/// the same entries out of the whole dicts.
+pub(crate) struct ComboPrep {
+    c: evaluator::Combo,
+    fairing_m3: f64,
+    rho: f64,
+    usd_per_kg_to_leo: f64,
+    tanker_flights: i64,
+    list_price_usd: f64,
+    cost_per_kg_prop: f64,
+}
+
+impl ComboPrep {
+    /// `(combo, s1's own, s2's own)`; None where a value is not exact, whose
+    /// handles Python builds.
+    pub(crate) fn read<'py>(combo: &Bound<'py, PyDict>, s1: &Bound<'py, PyDict>, s2: &Bound<'py, PyDict>) -> PyResult<Option<Self>> {
+        let get = |d: &Bound<'py, PyDict>, n: &str| -> PyResult<Option<f64>> {
+            let v = d.get_item(n)?.ok_or_else(|| PyTypeError::new_err(format!("ComboPrep: missing {n:?}")))?;
+            Ok(v.downcast_exact::<PyFloat>().ok().map(|f| f.value()))
+        };
+        macro_rules! f { ($d:expr, $n:expr) => { match get($d, $n)? { Some(v) => v, None => return Ok(None) } } }
+        let Some(c) = crate::read_combo(combo)? else { return Ok(None) };
+        // `cost_in`'s reading of an int: exact, and under 2**53
+        let t = s2.get_item("tanker_flights")?.ok_or_else(|| PyTypeError::new_err("ComboPrep: missing tanker_flights"))?;
+        let Some(tanker_flights) = t.downcast_exact::<PyInt>().ok().and_then(|n| n.extract::<i64>().ok())
+            .filter(|n| n.abs() < (1i64 << 53)) else { return Ok(None) };
+        let usd_per_kg_to_leo = f!(s2, "usd_per_kg_to_leo");
+        #[cfg(feature = "planted_prep_defect")]
+        let usd_per_kg_to_leo = f64::from_bits(usd_per_kg_to_leo.to_bits() + 1);
+        Ok(Some(ComboPrep {
+            c, fairing_m3: f!(s1, "fairing_m3"), rho: f!(s1, "density_kg_per_L"), usd_per_kg_to_leo,
+            tanker_flights, list_price_usd: f!(s2, "list_price_usd"), cost_per_kg_prop: f!(s2, "cost_per_kg_prop"),
+        }))
+    }
+}
+
 impl M3fHandle {
+    /// This body's handle for another combo, from its prep: `with_combo`
+    /// without the dicts.  None (Python builds it) when this handle or its
+    /// cost inputs did not parse.
+    pub(crate) fn derive(&self, prep: &ComboPrep, isru_ratio: Option<f64>) -> Option<M3fHandle> {
+        let base = self.p.as_ref().ok()?;
+        let mut cin = base.cin?;
+        cin.usd_per_kg_to_leo = prep.usd_per_kg_to_leo;
+        cin.tanker_flights = prep.tanker_flights;
+        cin.list_price_usd = prep.list_price_usd;
+        cin.cost_per_kg_prop = prep.cost_per_kg_prop;
+        let mut p = base.clone();
+        p.c = prep.c.clone();
+        p.c.isru_ratio = isru_ratio;
+        p.fairing_m3 = prep.fairing_m3;
+        p.rho = prep.rho;
+        p.cin = Some(cin);
+        Some(M3fHandle { p: Ok(p) })
+    }
+
     /// L2 of COMBO_LOOP.md: `.bound(cand)` for a candidate already read.
     pub(crate) fn bound_native(&self, x: &evaluator::Cand) -> Option<(f64, f64)> {
         match &self.p {
@@ -862,6 +918,11 @@ impl M3fHandle {
         let mut sv = Solver { py, p, x, t, candidates: 0 };
         let a = search(&mut sv, sp)?;
         Ok((a, sv.candidates))
+    }
+
+    /// Whether this handle parsed.
+    pub(crate) fn is_parsed(&self) -> bool {
+        self.p.is_ok()
     }
 
     /// L2: the selection objective this handle was parsed with.

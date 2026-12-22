@@ -10,8 +10,10 @@ first; the two results must be the same, compared by `repr` (every float
 round-trips).  A body that returns before the loop (no usable mass, no
 value) never reaches it in either arm.  The saving is the summed difference of the paired calls, as a
 share of the Python arm.  `--expect-defect` (a `planted_loop_skip` build,
-whose native loop never flies a body's first Delta-v option) exits 0 only if
-some result differs.  A run in which the native loop answered no body fails:
+whose native loop never flies a body's first Delta-v option, or a
+`planted_prep_defect` one, whose handles launch a combo at a price one ulp off)
+exits 0 only if some result differs, or some native winner's full evaluation
+differs from its key (`_check_winner`, which raises in a real run).  A run in which the native loop answered no body fails:
 it compared nothing.
 """
 import math
@@ -54,12 +56,15 @@ def counted(*a, **kw):
 
 
 calc._native_loop = counted
+if EXPECT:
+    calc._KEY_ONLY_RAISE = False    # counted below instead of raised
 
 
 def both(*a, **kw):
     """Both arms, alternating order; returns the Python arm's answer."""
     arms = [True, False] if n["bodies"] % 2 == 0 else [False, True]
     out, t = {}, {}
+    bad = calc._KEY_ONLY_STATS["winner_mismatch"]
     for arm in arms:
         calc._NATIVE_LOOP = arm
         before = used[0]
@@ -70,7 +75,8 @@ def both(*a, **kw):
             n["native"] += 1
     calc._NATIVE_LOOP = True
     n["bodies"] += 1
-    if repr(out[True]) != repr(out[False]):
+    if (repr(out[True]) != repr(out[False])
+            or calc._KEY_ONLY_STATS["winner_mismatch"] > bad):
         n["differ"] += 1
         if n["differ"] <= 3:
             pick = lambda r: None if r is None else {k: r.get(k) for k in (

@@ -8,6 +8,12 @@
 
 ## Progress (newest first)
 
+### The combos parsed once a run, master v1.100.2 / calc v1.49.15 (2026-12-22)
+
+`ComboPrep` (`src/frame.rs`) holds what a combo adds to any body's handle, read
+from calc's `_m3f_combo_static` in `LoopGrid::new`; `M3fHandle::derive` makes
+the handle `with_combo` would. `planted_prep_defect` and `loop_ab.py` hold it.
+
 ### The payload bound, master v1.100.1 / calc v1.49.14 (2026-12-22)
 
 `Parsed::payload_bound` (`src/frame.rs`) is calc's `_payload_bound`, line for

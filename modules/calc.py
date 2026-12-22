@@ -1422,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.14"
+    pipeline_version: str = "1.49.15"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -5248,7 +5248,8 @@ def _load_rust():
             or not hasattr(es_core.M3fHandle, "with_combo")
             or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES
             or not hasattr(es_core, "Prefilter")
-            or not hasattr(es_core, "LoopGrid")):
+            or not getattr(getattr(es_core, "LoopGrid", None),
+                           "TAKES_STATICS", False)):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -10303,11 +10304,22 @@ def _m3f_combo_dicts(asteroid_row: Row, vehicle: Row, propellant: Row,
                      s2: Dict[str, Any]) -> Tuple[Dict[str, Any], ...]:
     """The per-combo half of `_m3f_handles`: `(combo, s1, s2)`, the body's
     `s1` and `s2` with the vehicle's and propellant's entries added."""
+    combo, own1, own2 = _m3f_combo_static(vehicle, propellant, config)
+    ratio = (isru_feed_kg_per_kg_propellant(asteroid_row, propellant, config)
+             if isru else None)
+    if ratio is not None:
+        combo["isru_ratio"] = float(ratio)
+    return combo, dict(s1, **own1), dict(s2, **own2)
+
+
+def _m3f_combo_static(vehicle: Row, propellant: Row,
+                      config: CalcConfig) -> Tuple[Dict[str, Any], ...]:
+    """What `_m3f_combo_dicts` adds that no body changes: the combo's dict
+    with no ISRU ratio, and its own entries of `s1` and `s2`.  calc 1.49.15:
+    `es_core.LoopGrid` parses these once a run."""
     vconsts = vehicle.get(_VEHICLE_CONSTS_KEY) or _vehicle_consts(vehicle)
     sc = (propellant.get(_SIZING_CONSTS_KEY)
           or _sizing_propellant_consts(propellant, config))
-    ratio = (isru_feed_kg_per_kg_propellant(asteroid_row, propellant, config)
-             if isru else None)
     material = propellant.get("isru_feed_material")
     water = (float(propellant.get("isru_feed_kg_per_kg") or 0.0) if material == "water"
              else WATER_KG_PER_KG_HYDROLOX if material is None else 0.0)
@@ -10315,12 +10327,12 @@ def _m3f_combo_dicts(asteroid_row: Row, vehicle: Row, propellant: Row,
     combo = dict(
         leo_cap=vconsts[1], dv_penalty=sc[0], thruster_eff_row=sc[1],
         thruster_kg_per_n_row=sc[2], tank_frac=sc[3], isp_s_val=sc[4], boiloff_pct=sc[5],
-        isru_ratio=None if ratio is None else float(ratio),
+        isru_ratio=None,
         isru_water_per_kg_prop=water,
         isru_processing_wh=None if wh is None else float(wh))
-    s1 = dict(s1, fairing_m3=vconsts[0],
+    s1 = dict(fairing_m3=vconsts[0],
               density_kg_per_L=float(propellant.get("density_kg_per_L") or 0.0))
-    s2 = dict(s2, usd_per_kg_to_leo=float(vehicle["usd_per_kg_to_leo"]),
+    s2 = dict(usd_per_kg_to_leo=float(vehicle["usd_per_kg_to_leo"]),
               tanker_flights=int(vehicle.get("tanker_flights_for_escape", 0) or 0),
               list_price_usd=float(vehicle.get("list_price_usd", 0.0) or 0.0),
               cost_per_kg_prop=float(propellant["cost_usd_per_kg"]))
@@ -10656,11 +10668,23 @@ def evaluate_combo(
     return _past_purity(best, best_key)
 
 
+_PHASE_DENSITIES: Tuple[Optional[pd.DataFrame], Dict[str, float]] = (None, {})
+
+
 def phase_densities(minerals: pd.DataFrame) -> Dict[str, float]:
-    """Each mineral's density (kg/L), for those that state one."""
-    density = pd.to_numeric(minerals["density_gcm3"], errors="coerce")
-    return {name: float(rho) for name, rho in zip(minerals["name"], density)
-            if np.isfinite(rho) and rho > 0}
+    """Each mineral's density (kg/L), for those that state one.
+
+    calc 1.49.15: built once per table, held by reference as `_OPS_CACHE`
+    holds its own, since every body of a run reads the one table.  The dict is
+    shared: nothing writes to it.
+    """
+    global _PHASE_DENSITIES
+    if _PHASE_DENSITIES[0] is not minerals:
+        density = pd.to_numeric(minerals["density_gcm3"], errors="coerce")
+        _PHASE_DENSITIES = (minerals, {
+            name: float(rho) for name, rho in zip(minerals["name"], density)
+            if np.isfinite(rho) and rho > 0})
+    return _PHASE_DENSITIES[1]
 
 
 def _row_to_dict(row: Row) -> Dict[str, Any]:
@@ -11012,7 +11036,8 @@ def _native_loop_grid(combos, config):
         spec.append((pi, vconsts[1], bool(vconsts[2])))
     pconsts = [(q, q.get(_PREFILTER_CONSTS_KEY), q.get(_SIZING_CONSTS_KEY))
                for q in props]
-    grid = _ES_CORE.LoopGrid(spec, [(a, b) for _q, a, b in pconsts], s1)
+    grid = _ES_CORE.LoopGrid(spec, [(a, b) for _q, a, b in pconsts], s1,
+                             [_m3f_combo_static(v, q, config) for v, q in combos])
     g.clear()
     g.update(combos=combos, s1=s1, pconsts=pconsts,
              vconsts=list(vseen.values()), grid=grid, props=props)
@@ -11027,13 +11052,15 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
     `(best_key, best, won)` as the loop leaves them."""
     grid, props = _native_loop_grid(combos, config)
     # the loop's `isru_modes`, per propellant in first-appearance order
-    isru_modes = []
+    isru_modes, isru_ratios = [], []
     for propellant in props:
-        modes = [False]
-        if config.use_isru_return_propellant and isru_feed_kg_per_kg_propellant(
-                asteroid_row, propellant, config) is not None:
+        modes, ratio = [False], None
+        if config.use_isru_return_propellant:
+            ratio = isru_feed_kg_per_kg_propellant(asteroid_row, propellant, config)
+        if ratio is not None:
             modes = [False, True] if isru_allowed else [True]
         isru_modes.append(modes)
+        isru_ratios.append(None if ratio is None else float(ratio))
 
     def handle(ci, isru):
         """The combo's search handle, built by `_m3f_handle` as the Python loop builds it."""
@@ -11095,7 +11122,7 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
     best_key, best, won_i, counts = grid.run(
         isru_modes, dv_resolved, [m == "rtg" for m in power_modes], bound_on,
         window_wait_yr, prefilter2, ctx.ops, ctx.solar_w_per_kg,
-        ctx.structure_frac, handle, stage1, stage2, bound, combo)
+        ctx.structure_frac, handle, stage1, stage2, bound, combo, isru_ratios)
     _PREFILTER_COUNTS[0] += counts[0]
     _BOUND_COUNTS[0] += counts[1]
     _FRAME_COUNTS[0] += counts[2]
