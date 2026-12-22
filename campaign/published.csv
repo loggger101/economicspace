@@ -133,7 +133,7 @@ entry:_DEMAND_SHARE_BY_CLASS['chemical'],,near,Kornuta et al. 2019,p. 3,,,,forec
 entry:IN_SPACE_ANNUAL_DEMAND_KG['lunar_surface'],,near,Kornuta et al. 2019,"p. 3, scenario 1",100000,100000,kg/yr,"propellant demand of a Moon-only customer, the smallest of seven scenarios"
 row:Propellant tank recurring cost,,near,NASA Office of Inspector General,p. 23,7838,7838,$/kg,"a whole upper stage, the second ICPS at $29 million, over its 3.7 t empty mass (SLS Reference Guide, p. 9): engine and avionics included, so a tank alone is cheaper"
 row:Eclipse / night-side dark fraction,,states,Stubbs and Wang 2012,p. 275,0.434,0.637,-,"the dark share over Vesta's surface, published as the Sun being visible 36.3 to 56.6% of the year"
-row:Power-system row baseline dark period,,states,Kascak et al. 2001,p. 1,0.5833,0.5833,h,"the space station's eclipse, published as 35 minutes of a 92-minute orbit"
+row:Power-system row baseline dark period,,states,Kascak et al. 2001,p. 2,0.5833,0.5833,h,"the space station's eclipse, published as 35 minutes of a 92-minute orbit"
 field:default_rotation_period_h,,near,Warner et al. 2009,the whole database,,,,"the lightcurve database most measured periods come from; this prior is an older catalog's median, used where a body has none"
 field:max_fleet_ships,,setting,,,,,,where the fleet search stops
 field:programme_search_steps,,setting,,,,,,how finely the fleet search samples
@@ -233,7 +233,7 @@ entry:IN_SPACE_ANNUAL_DEMAND_KG['leo'],,near,Kornuta et al. 2019,propellant dema
 entry:IN_SPACE_ANNUAL_DEMAND_KG['geo'],,near,McDowell 2026,table 22,,,,counts 613 active satellites in the geostationary band; the 72.7 kg of station-keeping propellant a year this model gives each is its own
 entry:IN_SPACE_ANNUAL_DEMAND_KG['gto'],,near,McDowell 2026,"table 14(e), p. 38",81600,102000,kg/yr,"34 launches to this orbit in 2025, times about 6 tonnes a satellite (Toson et al. 2016) of which 40 to 50% is propellant (Byers 1989): what is launched there, not what anyone buys there"
 entry:IN_SPACE_ANNUAL_DEMAND_KG['mars_orbit'],,near,Sanders and Kleinhenz 2024,p. 3,100000,,kg/yr,"published as hundreds of tonnes a year for crewed transport to Mars, a vision with no budget"
-entry:IN_SPACE_ANNUAL_DEMAND_KG['mars_surface'],,near,Sanders and Kleinhenz 2024,p. 3,10000,100000,kg/yr,"published as tens of tonnes of commodities a year, a vision with no budget"
+entry:IN_SPACE_ANNUAL_DEMAND_KG['mars_surface'],,near,Sanders and Kleinhenz 2024,p. 3,10000,100000,kg/yr,"published as tens of tonnes of commodities a year for a first commercial mine on the Moon, a vision with no budget; it gives no figure for the surface of Mars"
 field:beneficiation_recovery,,near,Kabemba et al. 2025,batch flotation results,0.8325,0.9437,-,"how much platinum-group metal and gold flotation recovers from eight ores on Earth, with water and gravity"
 field:contingency_fraction,,near,National Research Council 2010,cost growth in prior studies,0.23,0.77,-,"how far NASA science missions have overrun on average, which is what a reserve is there to cover"
 field:demand_elasticity,,near,Bogmans et al. 2024,results,,0.3,-,"measured demand for lead and tin at 0.2 to 0.3 and copper and zinc near zero, over 1960 to 2021; nobody has measured the platinum-group metals"
@@ -241,7 +241,7 @@ field:ep_target_thrust_yr,,near,Sjauw et al. 2016,trip-time sweep,1.643,3.285,yr
 field:learning_curve_rate,,near,Terzi and Nicoli 2026,abstract and table S2,0.788,0.94,-,"what a doubling of all mass ever launched leaves of the price of launch, published as falls of 21.2% overall and about 6% within one rocket family: launches, not spacecraft"
 field:max_concentration_ratio,,near,Sibanye-Stillwater 2026,table 57,59.5,62.4,-,"feed over concentrate at the Rustenburg platinum concentrators, 2021 to 2025"
 field:max_dark_period_h,,near,Fincannon 2007,the worst polar site,73,117,h,storage NASA sized for the longest night at the Moon's south pole
-field:max_mining_duration_yr,,near,Cohen et al. 2013,p. 65,1,5,yr,"how long a whole prospecting mission is asked to last, travel included"
+field:max_mining_duration_yr,,near,Cohen et al. 2013,"sec. 5.1, just before fig. 5.2",1,5,yr,"how long a whole prospecting mission is asked to last, travel included"
 field:max_mining_fraction,1.0,setting,,,,,,"no limit, so the digging time, the hold and the rocket decide what comes home"
 field:max_mining_fraction,,near,Keszthelyi et al. 2017,the whole report,,,,adapts the method for assessing mineral resources to asteroids and gives no share that one mission could take; this one is the older runs' own caution
 field:mining_hardware_kg,,near,Mueller et al. 2016,RASSOR 2.0,66,66,kg,"a NASA digging robot for the Moon, without the anchoring, power and mission systems this mass has to hold"
@@ -282,7 +282,7 @@ const:DV_MARS_RETROPROP_KM_S,0.8,near,Drake 2009,"table 4-3, p. 47",0.595,0.595,
 row:Mars entry  →  surface (retroprop),0.8,near,Drake 2009,"table 4-3, p. 47",0.595,0.595,km/s,the powered part of a landing on Mars
 const:DV_AEROBRAKE_TRIM_KM_S,,near,Cerimele et al. 2017,p. 9,0.015,0.04,km/s,"the burns that raise and tidy an orbit after aerocapture at Mars, 40 m/s budgeted there and 15 in a second design (Polsgrove et al. 2016, NTRS 20160004402)"
 row:NEA  →  LEO delivery (aerobraked),,near,Cerimele et al. 2017,p. 9,0.015,0.04,km/s,"the burns that raise and tidy an orbit after aerocapture at Mars, 40 m/s budgeted there and 15 in a second design (Polsgrove et al. 2016, NTRS 20160004402)"
-row:Launch insurance,,states,Gallagher 2024,first quarter,10,10,%,"the market premium, up from about 6% a year before"
+row:Launch insurance,,near,Gallagher 2024,first quarter,,,,"reviews the market after the satellite losses of 2023, with claims at 100 to 110% of premiums; it prints no premium rate, so the 10% here is a judgement"
 row:Launch vehicle reliability,,near,Cross and Vesely 2018,first-flight failure probability,0.866,0.9102,-,"a new rocket's first flight, without and with proven parts; Falcon 9, long proven, exceeds 99% over some 620 launches (SpaceX prospectus, June 2026, p. 58)"
 row:Mining payload recurring cost,,near,The Planetary Society,"OSIRIS-REx, 2011 to 2016",668800,668800,$/kg,development and building of the whole spacecraft over its 880 kg dry (Bierhaus et al. 2018): a repeat build costs less
 const:_INSPACE_PLANT_USD_PER_KG,,near,The Planetary Society,"OSIRIS-REx, 2011 to 2016",668800,668800,$/kg,development and building of the whole spacecraft over its 880 kg dry (Bierhaus et al. 2018): a repeat build costs less
@@ -302,11 +302,11 @@ const:DOWNLEG_RECOVERY_USD,,near,The Planetary Society,"OSIRIS-REx, 2017 to 2023
 row:Spacecraft mean time between failures,,near,Grile and Bettinger 2024,abstract,,,,fits survival curves to deep-space craft of 1991 to 2020 and prints no fitted figure there; flown lives run from Hayabusa's trouble at 4 years to the Voyagers past 45
 row:Surface lander recurring cost,,near,NASA OIG IG-24-013,Nova-C task order,120700,180200,$/kg,a lunar delivery at its first and its later price over the lander's 677 kg dry: launch and operations included
 row:Third-party liability insurance,,states,U.S. Government Accountability Office,GAO-12-899 and GAO-17-366,510000,990000,$,"about 1% of the cover a launch has to carry, which averaged $99M in 2012 and $51M in 2016; a first flight of its kind is taken to pay more"
-row:Volatile cargo containment,,near,Jones 2017,p. 4,0.2058,0.2058,-,"the Shuttle's pressurised drinking-water tank, 21.2 kg around 103 kg; this is only the seal and shade added to a hold already counted"
+row:Volatile cargo containment,,near,Jones 2017,p. 5,0.2058,0.2058,-,"the Shuttle's pressurised drinking-water tank, 21.2 kg around 103 kg; this is only the seal and shade added to a hold already counted"
 row:Water liberation energy (bound water),,near,Calla et al. 2019,sec. 3.3.1,2000,17000,Wh/kg,"water driven out of simulated Mars soil by microwaves, published as 2, 7 and 17 Wh a gram"
 payload_leo_kg:Falcon Heavy (expendable),,states,Zapata 2017,p. 16,63800,63800,kg,with nothing recovered; no figure is published for a flight that recovers its boosters
 payload_leo_kg:Falcon Heavy (reusable side cores),,states,Zapata 2017,p. 16,63800,63800,kg,with nothing recovered; no figure is published for a flight that recovers its boosters
-payload_leo_kg:New Glenn,,states,NASA OIG IG-22-003,"figure 8, p. 27",45000,45000,kg,published as 45 t; not yet flown
+payload_leo_kg:New Glenn,,states,NASA OIG IG-22-003,"figure 8, p. 27",45000,45000,kg,"published as 45 t from public sources, which the maker declined to confirm; not yet flown"
 payload_leo_kg:H3 (24L),,near,Wikipedia H3 article,summary table,16000,16000,kg,"to the height of the space station, 420 km; the maker's own page prints no figure for low orbit"
 payload_leo_kg:Long March 5,,states,State Council Information Office 2018,the article,25000,25000,kg,published as 25 tonnes
 payload_leo_kg:Long March 7,,states,China Daily 2025,quoting the maker,13500,13500,kg,published as 13.5 tonnes
@@ -317,7 +317,7 @@ fairing_volume_m3:New Glenn,,states,Blue Origin New Glenn Payload User's Guide,f
 fairing_volume_m3:H3 (24L),,near,Kawasaki Heavy Industries,"H3 fairing, type L",93.3,220,m3,"no usable volume is published: the outside, 16.4 m by 5.2 m, times the 27 to 63% that is usable in fairings with a published drawing"
 fairing_volume_m3:Long March 7,,near,China Daily 2025,quoting the maker,,,,"gives this rocket's payload; it flies a cargo ship with no fairing at all, so no fairing volume exists to publish"
 usd_per_kg_to_leo:Falcon Heavy (expendable),,states,NASA OIG IG-24-001,p. 24,2351,2790,$/kg,"$178M paid for the Europa Clipper launch down to SpaceX's own $150M of 2017, over the 63.8 t it lifts"
-usd_per_kg_to_leo:Falcon Heavy (reusable side cores),1702.0,states,University of Maryland X-Hab 2025,"table 19, p. 109",1702,1702,$/kg,"SpaceX's $97M of 2022, over the 57 t this older table gave it; that payload itself has no published source, and today's table uses 30 t"
+usd_per_kg_to_leo:Falcon Heavy (reusable side cores),1702.0,states,University of Maryland X-Hab 2025,"table 19, p. 110",1702,1702,$/kg,"SpaceX's $97M of 2022, over the 57 t this older table gave it; that payload itself has no published source, and today's table uses 30 t"
 usd_per_kg_to_leo:Falcon 9 (reusable),,states,SatBase 2026,the new list price,4229,4253,$/kg,SpaceX's list price of $74M over the 17.4 to 17.5 t of its heaviest loads flown
 usd_per_kg_to_leo:New Glenn,,near,Wikipedia New Glenn article,summary table,1511,2444,$/kg,a reported $68M to $110M over 45 t; the maker publishes no price
 usd_per_kg_to_leo:H3 (24L),,near,JAXA 2026,"president's briefing, June",3200,3300,$/kg,"a cost goal, 60% above the smallest version's $33M, over the 16 to 16.5 t it lifts"
@@ -339,7 +339,7 @@ dv_penalty_factor:hydrolox  (LH2 / LOX),,states,Vallado 2013,the two-burn transf
 isp_vac_s:Xenon  (Hall / ion),,states,Monheiser et al. 2021,the thruster's operating range,1400,4160,s,NASA's NEXT-C ion thruster
 isp_vac_s:hydrolox  (LH2 / LOX),,states,Jue 2003,engine characteristics,452,452,s,the Space Shuttle main engine in vacuum
 isp_vac_s:Krypton  (Hall),,near,Jacobson and Manzella 2003,"appendix, p. 8",2039,2039,s,a 50 kW laboratory thruster running on krypton at 300 V
-isp_vac_s:Iodine  (Hall / gridded),,near,Nguyen and Steele 2015,p. 19,2000,2000,s,"what a full-scale iodine thruster is aimed at, a target and not a measurement"
+isp_vac_s:Iodine  (Hall / gridded),,near,Nguyen and Steele 2015,p. 20,2000,2000,s,"what a full-scale iodine thruster is aimed at, a target and not a measurement"
 isp_vac_s:Argon  (Hall / ion),,near,NASA Small Spacecraft Systems Virtual Institute,"ch. 4, p. 90",,,,names the argon thruster of the Starlink satellites and prints no performance or mass for it
 thruster_efficiency:Argon  (Hall / ion),,near,NASA Small Spacecraft Systems Virtual Institute,"ch. 4, p. 90",,,,names the argon thruster of the Starlink satellites and prints no performance or mass for it
 thruster_kg_per_n:Argon  (Hall / ion),,near,NASA Small Spacecraft Systems Virtual Institute,"ch. 4, p. 90",,,,names the argon thruster of the Starlink satellites and prints no performance or mass for it
@@ -348,14 +348,14 @@ thruster_efficiency:Water  (gridded ion / ECR),,near,Nakagawa et al. 2019,measur
 thruster_kg_per_n:Water  (gridded ion / ECR),,near,Nakagawa et al. 2019,measured performance,,,,"measures a CubeSat miniature of this kind of thruster, too small for its mass and losses to carry over"
 thruster_efficiency:Xenon  (Hall / ion),,states,Monheiser et al. 2021,full power,0.6998,0.6998,-,"thrust times exhaust speed over twice the power, from 235 mN and 4,160 s at 6.85 kW"
 thruster_efficiency:Krypton  (Hall),,near,Jacobson and Manzella 2003,"appendix, p. 8",0.5,0.5,-,"a 50 kW laboratory thruster running on krypton at 300 V, its power supply's losses not counted"
-thruster_efficiency:Iodine  (Hall / gridded),,near,Rafalskyi et al. 2021,pp. 412 and 413,,,,"flew the first iodine thruster, 1.3 mN on under 65 W; its best thrust and best exhaust speed are not at one setting, so no efficiency follows from them"
+thruster_efficiency:Iodine  (Hall / gridded),,near,Nguyen and Steele 2015,p. 20,0.6,0.65,-,"what a full-scale iodine thruster is aimed at, 60% at high thrust and 65% at high exhaust speed: targets, not measurements"
 thruster_kg_per_n:Xenon  (Hall / ion),,states,Oleson and McGuire 2011,pp. 37 and 38,53.81,57.2,kg/N,"the NEXT ion thruster, 12.7 kg bare and 13.5 kg with its harness, at 236 mN"
 thruster_kg_per_n:Krypton  (Hall),,near,NASA Small Spacecraft Systems Virtual Institute,table 4-10,56,69,kg/N,small krypton thrusters on the market
 thruster_kg_per_n:Iodine  (Hall / gridded),,near,Rafalskyi et al. 2021,pp. 412 and 413,923.1,923.1,kg/N,"the whole CubeSat system, propellant and electronics included, 1.2 kg for 1.3 mN; this is the head of a cargo-size thruster"
 thruster_kg_per_n:FEEP  (indium field emission),,states,Krejci et al. 2018,the thruster module,2571,2571,kg/N,"the whole module, 0.9 kg for 0.35 mN"
 tank_mass_frac:Argon  (Hall / ion),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown, 5.1 to 13% of their load; argon packs far less into the same bottle"
 tank_mass_frac:Iodine  (Hall / gridded),,near,World Health Organization 2020,"table 1.1, p. 2",,,,"gives the density of solid iodine, 4.93 kg a litre, which sizes the reservoir; no flown iodine reservoir is weighed apart from its thruster"
-tank_mass_frac:Water  (gridded ion / ECR),,near,Jones 2017,p. 4,0.2058,0.2058,-,"the Shuttle's drinking-water tank, built to hold pressure for a crew"
+tank_mass_frac:Water  (gridded ion / ECR),,near,Jones 2017,p. 5,0.2058,0.2058,-,"the Shuttle's drinking-water tank, built to hold pressure for a crew"
 tank_mass_frac:hydrolox  (LH2 / LOX),,near,NASA Marshall Space Flight Center,p. 9,0.1276,0.1276,-,"a whole hydrogen upper stage, engine included, 3.7 t empty around 29 t of propellant"
 isru_feed_kg_per_kg:hydrolox  (LH2 / LOX),,states,Prohaska et al. 2022,standard atomic weights,1.277,1.277,kg/kg,"water to give one part hydrogen for six of oxygen, from the weights of the atoms; the value here counts them as whole numbers, 9 parts for 7"
 isru_feed_kg_per_kg:Water  (gridded ion / ECR),,states,Nakagawa et al. 2019,the propellant,1,1,kg/kg,the thruster runs on the water itself

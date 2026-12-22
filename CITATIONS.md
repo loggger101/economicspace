@@ -459,6 +459,23 @@ quantity; one marked `near` measures another product or boundary, and the
 value stays a judgement. Each work is named by the text before its first
 comma.
 
+On 2026-12-21 these works were opened and each cited figure found on the page
+named: every NASA, NTRS and Inspector General report below except Parcero et
+al. 2022, Shaw et al. 1969, Antreasian et al. 2021, Bollman et al. 1966, the
+SLS Reference Guide, Drake 2009, the NASA History Office tables,
+NASA-STD-8719.14C, the Discovery Program answers, the small-spacecraft
+survey, Surampudi et al. 2002 and the two press kits (of Cross and Vesely
+2018, the 0.134 and not the 0.0898, which is in a figure); Carry 2012, Popescu
+et al. 2018, Mainzer et al. 2011, Siltala and Granvik 2021, Rubin et al. 2019,
+Calla et al. 2019, McDowell 2026, Terzi and Nicoli 2026, Bryan et al. 2023,
+the U.S. Department of Energy study, the USGS summaries, Kulkarni et al.
+2024, Kabemba et al. 2025, the IEA, SETS, NIST ammonia and carbon dioxide,
+JPL, NSSDCA, WaterSense and EIA pages, GAO-12-899, Valentian 2014, Olovsson
+and Templeton 1959 and China Daily 2025. The rest carry the page and figure
+recorded when each was read earlier, and were not reopened: most are behind a
+publisher's page this project cannot fetch. Two web pages have since gone
+(SatBase 2026, Krejci et al. 2018).
+
 > Vogl et al. 2018, *Assessment of hydrogen direct reduction for fossil-free
 > steelmaking*, Journal of Cleaner Production 203, 736-745,
 > <https://doi.org/10.1016/j.jclepro.2018.08.279>. Electricity per tonne of
@@ -729,9 +746,10 @@ comma.
 > IAC-16-C4.6.9, for the mass of such a satellite, and Byers 1989, NASA
 > TM-103174, for its propellant.
 
-> Sanders and Kleinhenz 2024, presentation to the UNOOSA and COPUOS policy
-> symposium, NTRS 20240002713. The scale of commodities a Mars presence
-> would use.
+> Sanders and Kleinhenz 2024, *In Situ Resource Utilization (ISRU)/Space
+> Mining: From Concept to Reality - Taking the First Steps*, NTRS
+> 20240002713. The scale of commodities a Mars presence and a first lunar
+> mine would use.
 
 > Kabemba et al. 2025, *A Predictive Geometallurgical Framework for
 > Flotation Kinetics in Complex Platinum Group Metal Orebodies*, Minerals
@@ -850,7 +868,7 @@ comma.
 
 > Gallagher 2024, *Plane Talking: Space Market Update, Q1 2024*,
 > <https://specialty.ajg.com/plane-talking/space-market-update-q1-2024>. The
-> market price of launch insurance.
+> state of the launch insurance market.
 
 > Cross and Vesely 2018, *Synthesizing a New Launch Vehicle Failure
 > Probability Based on Historical Flight Data*, NTRS 20180006947. How often
@@ -955,7 +973,8 @@ comma.
 > <https://www.faa.gov/sites/faa.gov/files/space/additional_information/2018_AST_Compendium.pdf>.
 > What is known of a Chinese rocket's price.
 
-> University of Maryland X-Hab 2025, *X-Hab 2025 logistics final report*,
+> University of Maryland X-Hab 2025, *Rack to the Future: Design of Payload
+> Racks to Support Future Habitation Platform and Exploration Missions*,
 > NTRS 20250005924. SpaceX's price for a Falcon Heavy that recovers its
 > boosters.
 
