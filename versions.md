@@ -25,6 +25,7 @@ one that does not say is not to be used.
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
 - [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916)
+- [master v1.100.3](#master-v11003)
 - [master v1.100.2 / calc v1.49.15](#master-v11002--calc-v14915)
 - [master v1.100.1 / calc v1.49.14](#master-v11001--calc-v14914)
 - [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](#master-v11000--transportation-v1320--calc-v14913)
@@ -299,6 +300,7 @@ moved in that release.
 | release | date | what it was |
 |---|---|---|
 | [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916) | 2026-12-22 | **Rows are read a column at a time, and a winner is evaluated once**: 26 to 33 s off each full cislunar cell, run back to back; no number moves |
+| [master v1.100.3](#master-v11003) | 2026-12-22 | **The xenon tank's full cells**: the default cell at all eight destinations; every winner stands, `leo` alone moves (17.5554x), and 71,870 of 6,698,073 missions no longer close; no stamp moved |
 | [master v1.100.2 / calc v1.49.15](#master-v11002--calc-v14915) | 2026-12-22 | **A run's combos are parsed once, not once an asteroid**: the full raw cislunar cell went from 453.6 s to 265.0 s, run back to back; no number moves |
 | [master v1.100.1 / calc v1.49.14](#master-v11001--calc-v14914) | 2026-12-22 | **The combo bound prices the cost at the payload flown**: about four in five of the candidates that were evaluated no longer are; the full raw cislunar cell went from 509.8 s to 453.6 s, run back to back; check 8 now runs at every destination; no number moves |
 | [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](#master-v11000--transportation-v1320--calc-v14913) | 2026-12-22 | **Xenon flies in the tank Dawn flew**, 0.051 of its load and not 0.0205 (spacecost `v0.24.0`, spacevalue `v0.9.2`): the best case moves at `leo` alone (+0.8%), bodies flying xenon are a median 2-17% worse, and 175 of 32,912 sampled missions no longer close; three other outlying values were tested the same way and kept, each with its price in MODEL.md |
@@ -482,6 +484,49 @@ The last three pairs ran once each. The cells read the inputs run12 did, on
 spacecost v0.23.0's tables, and `MEASURED_CELL_SECONDS` still holds calc
 1.49.10's figures, so a banner overstates a run today and names that release.
 
+## master v1.100.3
+
+**The xenon tank's full cells: every winner stands, and `leo`'s is the only
+one that moves.** The default cell (concentrate, programme search on) at all
+eight destinations over the whole catalog, at calc 1.49.13 on spacecost
+`v0.24.0` (run13, 2026-12-22), against run12's cells on `v0.23.0`, paired by
+body. Nothing in the model changes here: this replaces the samples
+[master v1.100.0](#master-v11000--transportation-v1320--calc-v14913) shipped with.
+
+| destination | best before | best now | median body before | now | paired median, all | paired median, was on xenon | no longer close |
+|---|---|---|---|---|---|---|---|
+| `mars_surface` | 1.6042x | 1.6042x | 3.7083x | 3.7760x | +0.0% | +2.3% | 4,514 of 870,022 |
+| `lunar_surface` | 2.7878x | 2.7878x | 19.8543x | 20.9825x | +0.0% | +30.4% | 32,266 of 669,425 |
+| `mars_orbit` | 4.6088x | 4.6088x | 16.3851x | 16.5870x | +0.0% | +3.1% | 10,129 of 928,697 |
+| `cislunar` | 4.9030x | 4.9030x | 31.7741x | 33.2472x | +1.9% | +7.4% | 6,841 of 803,331 |
+| `geo` | 6.9903x | 6.9903x | 152.6598x | 157.6972x | +2.3% | +11.8% | 7,595 of 813,155 |
+| `gto` | 9.4187x | 9.4187x | 179.6321x | 185.6148x | +0.7% | +5.0% | 3,358 of 869,574 |
+| `leo` | 17.4186x | 17.5554x | 93.8083x | 97.1006x | +1.0% | +4.3% | 3,361 of 868,020 |
+| `earth_surface` | 5,935.04x | 5,935.04x | 43,060.35x | 44,085.41x | +0.0% | +4.5% | 3,806 of 875,849 |
+
+- **Every winner is the same body on the same mission**, at the value the
+  samples gave. No body is profitable anywhere.
+- **71,870 of 6,698,073 missions no longer close**, every one of them on xenon before.
+  `lunar_surface` loses the most, one body in twenty-one.
+- **The bodies that flew something else barely move**: 8,271 of 3,414,809 did.
+- **The sample missed a tail, and said it could not matter.** It put the largest
+  improvement of any body at 5.4%. Over the whole catalog 612 of 6,626,203 bodies
+  improve by more, and one, at `leo`, costs a seventieth of what it did; 152 bodies that
+  did not close before now do. None comes near a winner (the best of the
+  tail is `mars_surface`'s 3.68x against 1.60x), but a heavier tank should not
+  help anyone. The three furthest movers at `cislunar` and at `lunar_surface`
+  land on another vehicle or concentration ratio, so the search answers
+  differently there. **It is erratic at the edge, not a gain**: 2020 WZ1, the
+  furthest mover at `cislunar`, flown alone at six tank weights, closes at
+  0.0382 and 0.0383 kg/L (61,819x and 71,778x), at none of 0.045, 0.055 and
+  0.07, and again at 0.0953 (1,989x). Which guard refuses it in between has not
+  been traced, nor have the other movers been flown this way.
+- **No wall clock is recorded**: the cells ran at idle priority beside other
+  work, so runtimes stay run12's.
+- Each cell's record, with the archive's sha256, is
+  [`campaign/logs/run13_xenon_calc-1.49.13.record.json`](campaign/logs/run13_xenon_calc-1.49.13.record.json).
+  Only the default cells were re-run: the other twenty-four are run12's.
+
 ## master v1.100.2 / calc v1.49.15
 
 **Setup that no asteroid changes is done once a run, not once an asteroid.**
@@ -623,16 +668,17 @@ column compared, at all eight.
 | `earth_surface` | 5,935.04x | 5,935.04x | +3.4% | 0 of 4,185 |
 
 - **Every winner is the same body.** `leo`'s is the only one on xenon.
-- **A best case from outside the sample is ruled out, near enough.** The most
-  any body improved is 5.4%, by the coarse fleet ladder landing on another
-  rung, and the 300th best body stands at least 24% behind the best at every
-  destination.
+- **A best case from outside the sample looked ruled out**, because the most any
+  sampled body improved is 5.4% and the 300th best stands at least 24% behind
+  the best at every destination. The full cells confirm the winners and not
+  the reason: a tail of bodies improves by far more
+  ([master v1.100.3](#master-v11003)).
 - **The bodies that flew something else barely move**: 39 of 19,238 did.
 - **The release is the swap that was tested**: four destinations run from the
   published packages match it on all 155 columns but the stamp.
 
-Full cells are running and are recorded when they finish; until then a
-population median here is the sample's.
+The full cells are in [master v1.100.3](#master-v11003); a population median
+here is the sample's.
 
 ### Tested the same way and kept
 
