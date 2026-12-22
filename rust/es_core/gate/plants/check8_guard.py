@@ -41,7 +41,7 @@ CELLS = (("raw+search", 40), ("benef+search", 12))
 # What must be equal across the modes; `rust_*` exist only in Rust mode.
 SAME = ("combos", "prunable", "solves", "rungs", "key", "cost", "gross",
         "payload", "planted", "unbounded", "ladders", "sales", "ceiling",
-        "planted_ceiling")
+        "planted_ceiling", "flown", "flown_held", "planted_flown")
 
 
 def counts(rust: str, plant: str) -> dict:
