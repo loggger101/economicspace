@@ -3153,12 +3153,16 @@ def part_prices(S, out):
                   if "<b>Read from" in column else None)
         # Marked as a citation of its own: `_CITE` stops at the first closing
         # tag, so inside the other it spilled where that one carried a note.
-        measured = ("" if not beside else "%s  %s" % (
-            "" if plain(column).strip()[-1:] in ".:!?" else ".",
-            cited("<span class='src'>%s%s.</span>"
-                  % (beside[1][:1].upper(), beside[1][1:]))))
+        measured = ("" if not beside else cited(
+            "<b class='lead'>%s%s.</b>"
+            % (beside[1][:1].upper(), beside[1][1:])))
+        if measured:
+            column = column.replace("<b>Read from</b> ",
+                                    "Held in the model at ", 1)
         rows.append([D.esc(name), P(frac), "$" + P(price), work,
-                     "$" + P(frac * price), cited(column) + measured])
+                     "$" + P(frac * price),
+                     measured + "  " + cited(column) if measured
+                     else cited(column)])
     S.block(D.table(["phase", "mass fraction f_c", "$/kg P_c",
                      "contribution worked out", "contribution $/kg",
                      "where the fraction comes from"], rows, "wide"),
@@ -10106,7 +10110,7 @@ th{font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;
      white-space:nowrap;font-weight:600;font-size:.76rem;}
 .unit{color:var(--mute);font-weight:400;}
 /* The published source leads an input; where the model keeps it follows. */
-.org b{font-weight:400;} .held{color:var(--mute);}
+.org b,.lead{font-weight:400;} .held{color:var(--mute);}
 .src{color:var(--mute);font-style:italic;}
 /* The flag a reader is meant to find on a skim: bold ink, no colour, so it
    survives the black-only print rules like everything else. */
@@ -10364,9 +10368,30 @@ _OWN_NOTES = (
 )
 
 
+# The project's own packages hold values and are the source of none, so the
+# page says which part of the model holds a number and prints no path into a
+# package.  `origins` still opens the file and line, off the row.
+_PACKAGE_CODE = (
+    (r"site-packages/spacecost/delivery\.py", "the delivery-cost code"),
+    (r"site-packages/spacevalue/cargo\.py", "the cargo-value code"),
+    (r"site-packages/spacevalue/catalog\.py", "the pricing code"),
+    (r"site-packages/spacecost/[\w/]+\.\w+", "the cost-table code"),
+    (r"site-packages/spacevalue/[\w/]+\.\w+", "the pricing code"),
+)
+
+
 def for_a_reader(html):
     """Page HTML with this project's own review ids and asides removed."""
     html = _NOW_SPAN.sub("", html)
+    for path, what in _PACKAGE_CODE:
+        html = re.sub(r'<code class="loc">%s(?::\d+)?</code>' % path, what,
+                      html)
+        html = re.sub(r"%s(?::\d+)?" % path, what, html)
+    html = re.sub(r"\bspacecost says\b", "its cost row says", html)
+    html = re.sub(r"\bThe pinned AsteroidCatalog\b", "The pinned", html)
+    # A frozen table's own folder is spacecost-<version>, which stays.
+    html = re.sub(r"\bspacecost\b(?![-/])", "the cost tables", html)
+    html = re.sub(r"\bspacevalue\b(?![-/])", "the price tables", html)
     for pattern, put in _OWN_NOTES:
         html = pattern.sub(put, html)
     return html
