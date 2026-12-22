@@ -381,20 +381,22 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     // a child frame differs from its parent only in its own arguments
     let recurse = |r: Args, t: &mut Tally| eval_frame(py, p, x0, Args { layout: args.layout, ..r }, t);
     if evaluator::splits_layout(&p.r, &p.c, &evaluator::Cand { layout: args.layout, ..*x0 }, p.flown) {
-        // `search_ep_layout`: `max((one, two), key=selection_key)`, first maximum
-        let mut ks: [Option<Key>; 2] = [None, None];
-        for (k, layout) in ks.iter_mut().zip([evaluator::ONE, evaluator::TWO]) {
-            *k = match eval_frame(py, p, x0, Args { layout, ..args }, t)? {
+        // `search_ep_layout`: `max(..., key=selection_key)`, first maximum
+        let mut best: Option<(Option<Key>, (f64, f64))> = None;
+        for layout in [evaluator::FREE, evaluator::ONE, evaluator::TWO] {
+            let k = match eval_frame(py, p, x0, Args { layout, ..args }, t)? {
                 Ok(k) => k,
                 Err(why) => return Ok(Err(why)),
             };
+            let b = selection_key(&k, p.on_profit);
+            if b.0.is_nan() || b.1.is_nan() {
+                return Ok(Err("nan"));
+            }
+            if best.is_none_or(|(_, a)| if b.0 != a.0 { b.0 > a.0 } else { b.1 > a.1 }) {
+                best = Some((k, b));
+            }
         }
-        let (a, b) = (selection_key(&ks[0], p.on_profit), selection_key(&ks[1], p.on_profit));
-        if a.0.is_nan() || a.1.is_nan() || b.0.is_nan() || b.1.is_nan() {
-            return Ok(Err("nan"));
-        }
-        let two = if b.0 != a.0 { b.0 > a.0 } else { b.1 > a.1 };
-        return Ok(Ok(ks[usize::from(two)]));
+        return Ok(Ok(best.and_then(|(k, _)| k)));
     }
     let ben_arg = x0.beneficiate;
     // `if beneficiate is None: beneficiate = config.use_beneficiation`
@@ -876,7 +878,7 @@ pub(crate) fn linked_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, 
     let l = &k.link;
     // the plant: the mark `_check_winner` cannot see is lost
     let unfit = k.unfit && !cfg!(feature = "planted_link_defect");
-    let layout = match l.layout { evaluator::ONE => Some("one"), evaluator::TWO => Some("two"), _ => None };
+    let layout = match l.layout { evaluator::ONE => Some("one"), evaluator::TWO => Some("two"), evaluator::FREE => Some("free"), _ => None };
     d.set_item("_link", (l.cap, l.depth, l.damped, l.relax, l.resize, unfit, layout))?;
     Ok(d)
 }

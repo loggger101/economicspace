@@ -729,7 +729,7 @@ fn read_handles<'py>(
     Ok(Some((r, bd, c, x)))
 }
 
-/// `_ep_layout` as `Cand::layout`: None, "one" or "two"; anything else is None.
+/// `_ep_layout` as `Cand::layout`: None, "free", "one" or "two"; anything else is None.
 pub(crate) fn layout_code(v: &Bound<'_, PyAny>) -> Option<u8> {
     if v.is_none() {
         return Some(0);
@@ -737,6 +737,7 @@ pub(crate) fn layout_code(v: &Bound<'_, PyAny>) -> Option<u8> {
     match v.extract::<String>().ok()?.as_str() {
         "one" => Some(evaluator::ONE),
         "two" => Some(evaluator::TWO),
+        "free" => Some(evaluator::FREE),
         _ => None,
     }
 }

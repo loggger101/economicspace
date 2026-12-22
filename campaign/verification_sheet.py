@@ -4584,17 +4584,38 @@ def repair_kind(rep):
 
 
 def repair_link_steps(S, out, rep, n, last):
+    """One link of the repair chain (`repair_closed_form_steps`), then the
+    margin calc 1.50.0's last repair keeps under the ceiling it met."""
+    if rep["aim"] == 1.0:
+        repair_closed_form_steps(S, out, rep, n, last)
+        return
+    sx = "" if last else "_r%d" % n
+    sym = "m_cap" if last else "m_cap,%d" % n
+    repair_closed_form_steps(S, out, rep, n, last, met=True)
+    exact_cap = W.repair_closed_form(rep)
+    S.put("aim" + sx, "a_last", "what the last repair aims at", rep["aim"],
+          "-", cite_code(calc_path(), "_LAST_AIM"))
+    S.step("m_cap" + sx, sym, "the ceiling, with the last repair's margin",
+           "a_last * m_met,%d" % n, "%s * %s" % (P(rep["aim"]), P(exact_cap)),
+           W.repair_ceiling(rep), "kg", ["aim" + sx, "m_met" + sx],
+           "<i>finish_settle_repairs</i>: three repairs each settled a hair "
+           "over, so the last aims under")
+
+
+def repair_closed_form_steps(S, out, rep, n, last, met=False):
     """One link of the repair chain: what solve `n` broke and the ceiling
     the next solve is priced under, worked out from that solve's numbers.
 
     The last link keeps the keys a single repair always had, so `m_cap`
     is the ceiling the flown solve ran under; earlier links are suffixed.
+    `met` keys it `m_met`, for a caller that aims under it.
     """
     C = out["C"]
     kind = repair_kind(rep)
     sx = "" if last else "_r%d" % n
-    cap_key = "m_cap" + sx
-    cap_sym = "m_cap" if last else "m_cap,%d" % n
+    cap_key = ("m_met" if met else "m_cap") + sx
+    cap_sym = ("m_met,%d" % n if met else
+               "m_cap" if last else "m_cap,%d" % n)
     flag, why = _REPAIR_WHAT[kind]
     S.prose("<b>Repair %d</b> (%s): %s." % (n, flag, why))
     solve = "the first solve" if n == 1 else "solve %d" % n
@@ -4603,7 +4624,8 @@ def repair_link_steps(S, out, rep, n, last):
     first = ("<b>Derived on this page</b>: %s, for %s, which the model "
              "priced again under a ceiling.%s"
              % (refs("fixed_point", "settled"), solve, under))
-    nxt = ("the ceiling the flown solve is priced under" if last else
+    nxt = ("the payload that would meet it" if met else
+           "the ceiling the flown solve is priced under" if last else
            "the ceiling solve %d is priced under" % (n + 1))
 
     def solve_value(key, sym, what, value, unit):
@@ -4938,6 +4960,32 @@ def home_steps(S, C, M):
     return True
 
 
+def layout_choice(S, M, pair):
+    """calc 1.50.0 `search_ep_layout`: each layout is a mission of its own,
+    solved to the end, and the better on the objective flies."""
+    S.prose("The launch masses above are this last pass's, and do not decide "
+            "it (calc 1.50.0 <i>search_ep_layout</i>).  The mission is solved "
+            "to the end three ways, taking the lighter layout on every pass "
+            "and holding each one throughout, each priced with its own "
+            "repairs and programme, and the best on the objective flies, "
+            "the first on a tie: here <b>%s</b>."
+            % ("the two units fly: the outbound one stays at the body, the "
+               "return one flies home" if pair else
+               "the one stage flies, and all of it flies home"))
+    S.block(D.table(["engine layout of the solve",
+                     "cost / revenue", "which"],
+                    [[name, P(obj) if math.isfinite(obj) else
+                      "no mission closes", "<b>flown</b>" if flown else ""]
+                     for name, obj, flown in zip(
+                         ("the lighter on every pass", "one stage throughout",
+                          "one unit per leg throughout"), M["layout_pair"],
+                         [how == M["layout"]
+                          for how in ("free", "one", "two")])]),
+            rerun="<b>Each row is this document run again from the top with "
+                  "that rule</b>, so its objective is that run's; the "
+                  "flown one is substituted in full on this page.")
+
+
 def ep_unit_steps(S, C, M, units):
     """calc 1.47.0 `separate_ep_units` (General_Research rc-246): the two
     units one per leg, and the launch mass each architecture costs.
@@ -4954,11 +5002,13 @@ def ep_unit_steps(S, C, M, units):
     pair = ep.get("flew") == "pair"
     S.prose("<b>One stage, or one unit per leg</b> (calc 1.47.0).  A stage "
             "that burns on the way home has to fly home.  So the model "
-            "prices two architectures and flies the one lighter at launch: "
+            "prices two architectures and flies the %s: "
             "the stage above, flown home whole, or an outbound unit left "
             "at the body with the rig and a smaller return unit that flies "
             "home.  A kilogram flown home costs w_ret kilograms at launch, "
-            "a kilogram left at the body costs one.")
+            "a kilogram left at the body costs one."
+            % ("better mission" if M.get("layout_pair") else
+               "one lighter at launch"))
     S.step("w_ret", "w_ret", "launch mass per kg flown home",
            "1 + tps_frac + (t + %s) k_ret (1 + tps_frac) (R_ret - 1)"
            % ("0" if C["isru"] else "1"),
@@ -5027,12 +5077,17 @@ def ep_unit_steps(S, C, M, units):
            units["pair_cost"], "kg", ["m_EP_out", "w_ret", "m_EP_ret"],
            "the two units together always outweigh the one stage on the "
            "same fuel; the question is only what flies home")
-    if not pair:
+    if M.get("layout_pair"):
+        layout_choice(S, M, pair)
+        if not pair:
+            return
+    elif not pair:
         S.prose("L_shared <= L_pair, so <b>the one stage flies</b>, and all "
                 "of it flies home.")
         return
-    S.prose("L_pair < L_shared, so <b>the two units fly</b>: the outbound "
-            "one stays at the body, the return one flies home.")
+    else:
+        S.prose("L_pair < L_shared, so <b>the two units fly</b>: the "
+                "outbound one stays at the body, the return one flies home.")
     S.step("P_ep", "P_EP", "electric power, both units", "P_out + P_ret",
            "%s + %s" % (P(units["out"]["power"]), P(units["ret"]["power"])),
            ep["power"], "W", ["P_out", "P_ret"])
@@ -6751,8 +6806,9 @@ def part_searches(S, out):
                 "it.  The coarse rungs are r_max ^ (i / (steps - 1)); the "
                 "search then refines at centre / sqrt(step) and centre x "
                 "sqrt(step) around the best rung, the best rung no repair "
-                "touched and the best rung the loop did not damp (calc "
-                "v1.27.0 and v1.28.0), each where it differs%s.  The first "
+                "touched, the best rung the loop did not damp and the best "
+                "rung the last repair did not rescue (calc v1.27.0, v1.28.0 "
+                "and 1.50.0), each where it differs%s.  The first "
                 "table works each ratio out and the second prices its mission."
                 % (ref("answer"),
                    "; past purity the grid is r_lo x step_past ^ i, refined "
@@ -7032,6 +7088,10 @@ def body_budget_steps(S, out):
                              P(rep["per_load"]), P(rep["f_str"])),
                           rep["ceiling"], "the load cut for N = %d"
                           % rep["n_over"])
+        if rep["aim"] != 1.0:
+            ceiling = S.claim("%s * %s" % (P(rep["aim"]), P(rep["ceiling"])),
+                              W.repair_ceiling(rep), "that load, less the "
+                              "last repair's margin")
         rows.append(["cut for N = %d" % rep["n_over"], budget,
                      P(rep["feed_per_payload"]), ceiling, P(ld["m_pay"]),
                      P(ld["n"]), P(ld["cost"], 12), P(ld["expected"], 12),

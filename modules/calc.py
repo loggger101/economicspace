@@ -822,8 +822,8 @@ class CalcConfig:
     separate_ep_units:         bool  = True
     # Off, the sizing loop picks one stage or two afresh on every pass, by the
     # launch mass of that pass's loads, and can hold to one that never closes
-    # while the other flies.  On, each is solved to the end on its own and the
-    # better mission flies.
+    # while the other flies.  On, each is also solved to the end on its own and
+    # the best of the three missions flies.
     search_ep_layout:          bool  = True
     # A mission that settles over a ceiling (launch mass, feed, volume, plant)
     # is solved again at the payload that meets it, and that solve can settle a
@@ -1432,7 +1432,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.16"
+    pipeline_version: str = "1.50.0"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -4525,7 +4525,8 @@ def _ep_units_kg(
     a floor under this architecture.
 
     `layout` holds the choice for a whole solve (`search_ep_layout`): "one" is
-    the shared stage, "two" the two units, None whichever is lighter here.
+    the shared stage, "two" the two units, "free" (and None, a solve that does
+    not search) whichever is lighter here.
     """
     m_out = float(cascade.get("m_outbound_prop", 0.0))
     m_ret = float(cascade.get("m_return_prop", 0.0))
@@ -4562,7 +4563,7 @@ def _ep_units_kg(
     shared_kg, shared_w, shared_n, shared_yr = _ep_stage_kg(
         cascade, isp_s, eff, ep_w_per_kg, ppu_kg_per_kw, thruster_kg_per_n,
         config)
-    if (layout == "one" if layout is not None
+    if (layout == "one" if layout in ("one", "two")
             else w_ret * shared_kg <= out_kg + w_ret * ret_kg):
         return shared_kg, shared_w, shared_n, shared_yr, 1.0
     share = ret_kg / total_kg if total_kg > 0.0 else 0.0
@@ -7604,15 +7605,17 @@ def _evaluate_combo_at_ratio(
     # stands in for a refusal.
     max_repairs = _max_settle_repairs(config)
     aim = _LAST_AIM if _repair_depth >= _EXACT_REPAIRS else 1.0
-    # `search_ep_layout`: one shared stage and two units are two missions, each
-    # held for its whole solve; a tie flies the one stage.  Under ISRU the
-    # stage is sized with no return fuel, where the two are the same mission.
+    # `search_ep_layout`: the lighter layout of each pass, one shared stage
+    # throughout, and two units throughout are three missions; a tie flies the
+    # first.  The pass-by-pass one stays because its last passes can settle on a
+    # stack neither held solve reaches.  Under ISRU the stage is sized with no
+    # return fuel, where all three are the same mission.
     if (separate_ep and is_electric and config.search_ep_layout
             and _ep_layout is None
             and not (isru and not config.size_ep_on_flown_load)):
         return max(
-            (_solved_again(payload_cap_kg, _repair_depth, _relax, layout="one"),
-             _solved_again(payload_cap_kg, _repair_depth, _relax, layout="two")),
+            [_solved_again(payload_cap_kg, _repair_depth, _relax, layout=how)
+             for how in ("free", "one", "two")],
             key=lambda res: selection_key(res, config),
         )
     # ── Opt-in Rust sizing loop (PROTOTYPE; see `_ES_LOOP`) ─────────────────

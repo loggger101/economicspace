@@ -84,7 +84,7 @@ pub struct Cand {
     pub beneficiate: Option<bool>,
     pub dv_capture_m_s: f64,
     pub relax: bool,
-    /// `_ep_layout`: 0 is None, else `ONE` or `TWO`
+    /// `_ep_layout`: 0 is None, else `FREE`, `ONE` or `TWO`
     pub layout: u8,
 }
 
@@ -97,11 +97,12 @@ pub fn aim(repair_depth: i64) -> f64 {
     if repair_depth >= EXACT_REPAIRS { LAST_AIM } else { 1.0 }
 }
 
-/// `_ep_layout`: one stage flown home, or a unit per leg.
+/// `_ep_layout`: one stage flown home, a unit per leg, or the lighter of each pass.
 pub const ONE: u8 = 1;
 pub const TWO: u8 = 2;
+pub const FREE: u8 = 3;
 
-/// Whether calc's frame splits into the two layouts rather than solving.
+/// Whether calc's frame splits into the three layouts rather than solving.
 pub fn splits_layout(r: &Run, c: &Combo, x: &Cand, flown: bool) -> bool {
     r.separate_ep_units && r.search_ep_layout && r.model_low_thrust_time && c.dv_penalty > 1.0
         && x.layout == 0 && !(x.isru && !flown)
