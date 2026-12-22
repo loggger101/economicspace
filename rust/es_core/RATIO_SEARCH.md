@@ -684,7 +684,7 @@ spaces (the function body's own level) are section boundaries. The other
 the result dict literal.
 
 Recursion: every repair re-enters `_evaluate_combo_at_ratio` with a
-`payload_cap_kg`, `_repair_depth + 1` (at most 3), `_damped_steps`
+`payload_cap_kg`, `_repair_depth + 1` (at most `max_settle_repairs`, 4 since calc 1.50.0), `_damped_steps`
 accumulated, and `_relax` / `_resize_load` threaded:
 
 - `_refit_to_plant_ceiling`, `_refit_to_feed_budget` (also from Rust loop
