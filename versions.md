@@ -464,8 +464,11 @@ body. Nothing in the model changes here: this replaces the samples
   tail is `mars_surface`'s 3.68x against 1.60x), but a heavier tank should not
   help anyone. The three furthest movers at `cislunar` and at `lunar_surface`
   land on another vehicle or concentration ratio, so the search answers
-  differently there; which guard refused the better candidate before has not
-  been traced.
+  differently there. **It is erratic at the edge, not a gain**: 2020 WZ1, the
+  furthest mover at `cislunar`, flown alone at six tank weights, closes at
+  0.0382 and 0.0383 kg/L (61,819x and 71,778x), at none of 0.045, 0.055 and
+  0.07, and again at 0.0953 (1,989x). Which guard refuses it in between has not
+  been traced, nor have the other movers been flown this way.
 - **No wall clock is recorded**: the cells ran at idle priority beside other
   work, so runtimes stay run12's.
 - Each cell's record, with the archive's sha256, is
