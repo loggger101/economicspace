@@ -347,8 +347,9 @@ pub struct Settled1 {
 pub enum Next1 {
     Refuse,
     /// a nested call whose answer, when not None, is the frame's; otherwise
-    /// the frame goes on with `Settled1` (the two repairs here are of that kind)
-    Try(Recurse, Box<Next1>),
+    /// the frame goes on with `Settled1` (the two repairs here are of that kind);
+    /// true for the volume reclose, whose answer Python marks as not fitting
+    Try(Recurse, Box<Next1>, bool),
     Continue(Settled1),
     HandBack(&'static str),
 }
@@ -387,7 +388,7 @@ pub fn settle1(x: &Settle1) -> Next1 {
     let rest = settle1_rest(x, bulk_density_kg_per_L, fairing_m3, usable_return_m3,
                             volume_capacity_kg, ore_throughput_kg, ore_mineable_kg, damped);
     match tried {
-        Some(r) => Next1::Try(r, Box::new(rest)),
+        Some(r) => Next1::Try(r, Box::new(rest), false),
         None => rest,
     }
 }
@@ -442,7 +443,7 @@ fn settle1_rest(
         b: vec![("volume_fits", volume_fits), ("throughput_fits", throughput_fits)],
     };
     match reclose {
-        Some(r) => Next1::Try(r, Box::new(Next1::Continue(done))),
+        Some(r) => Next1::Try(r, Box::new(Next1::Continue(done)), true),
         None => Next1::Continue(done),
     }
 }

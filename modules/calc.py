@@ -1422,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.15"
+    pipeline_version: str = "1.49.16"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -5249,7 +5249,8 @@ def _load_rust():
             or getattr(es_core, "LOAD_RESIZE_TRIES", None) != _LOAD_RESIZE_TRIES
             or not hasattr(es_core, "Prefilter")
             or not getattr(getattr(es_core, "LoopGrid", None),
-                           "TAKES_STATICS", False)):
+                           "TAKES_STATICS", False)
+            or not getattr(es_core.LoopGrid, "LINKS_WINNER", False)):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -11011,10 +11012,9 @@ def _native_loop_grid(combos, config):
           float(config.return_vehicle_dry_kg), float(config.mining_hardware_kg))
     g = _LOOP_GRID
     if (g.get("combos") is combos and g["s1"] == s1
-            and all(q.get(_PREFILTER_CONSTS_KEY) is a
-                    and q.get(_SIZING_CONSTS_KEY) is b
-                    for q, a, b in g["pconsts"])
-            and all(v.get(_VEHICLE_CONSTS_KEY) is c for v, c in g["vconsts"])):
+            and _ES_CORE.LoopGrid.current(
+                g["pconsts"], g["vconsts"], _PREFILTER_CONSTS_KEY,
+                _SIZING_CONSTS_KEY, _VEHICLE_CONSTS_KEY)):
         return g["grid"], g["props"]
     props: List[Dict[str, Any]] = []
     index: Dict[int, int] = {}
@@ -11488,6 +11488,14 @@ def evaluate_asteroid(
         # `solve` passed it, and held to its key.
         (vehicle, propellant, dv_out, dv_ret, dv_aero, isru, dv_apsis,
          power_mode, dv_capture, dv_tps) = won
+        #
+        # calc 1.49.16: a key from the native search carries `_link`, the
+        # arguments of the frame that priced it.  A repair solves the candidate
+        # again from the top and hands that answer up as it is, so evaluating
+        # the last frame alone gives the row the whole chain gives.  The one
+        # thing a frame above adds is `volume_fits = False`, the last entry.
+        cap, depth, damped, relax, resize, unfit = best.get(
+            "_link", (None, 0, 0, None, True, False))
         full = _evaluate_combo_at_ratio(
             asteroid_row, vehicle, propellant, bulk_value,
             dv_out, dv_ret, ops_df, config,
@@ -11498,7 +11506,11 @@ def evaluate_asteroid(
             aero=dv_aero, isru=isru, rendezvous_apsis=dv_apsis,
             power_mode=power_mode, ctx=ctx, refinery=refinery,
             dv_capture_m_s=dv_capture, tps_frac=dv_tps,
+            payload_cap_kg=cap, _repair_depth=depth, _damped_steps=damped,
+            _relax=relax, _resize_load=resize,
         )
+        if unfit and full is not None:
+            full["volume_fits"] = False
         _check_winner(best, full, asteroid_row, won)
         if full is None:            # counted, not raised: the gate's plant only
             return None

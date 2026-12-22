@@ -549,6 +549,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_loop_skip")
         || cfg!(feature = "planted_records_defect")
         || cfg!(feature = "planted_prep_defect")
+        || cfg!(feature = "planted_link_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")
@@ -1009,7 +1010,7 @@ fn m3c1_settle<'py>(
         Ok(match n {
             evaluator::Next1::Refuse => PyTuple::new(py, [s("refuse")?, s("settle1")?])?.into_any(),
             evaluator::Next1::HandBack(why) => PyTuple::new(py, [s("handback")?, s(why)?])?.into_any(),
-            evaluator::Next1::Try(r, then) => PyTuple::new(py, [s("try")?, rec(py, &r)?, render(py, *then)?])?.into_any(),
+            evaluator::Next1::Try(r, then, _) => PyTuple::new(py, [s("try")?, rec(py, &r)?, render(py, *then)?])?.into_any(),
             evaluator::Next1::Continue(done) => {
                 let d = PyDict::new(py);
                 for (k, v) in done.f {
@@ -1117,7 +1118,7 @@ fn m3c2a_settle<'py>(
     };
     let mut n1 = evaluator::settle1(&x1);
     let mut tried = false;
-    while let evaluator::Next1::Try(_, then) = n1 {
+    while let evaluator::Next1::Try(_, then, _) = n1 {
         tried = true;
         n1 = *then;
     }
