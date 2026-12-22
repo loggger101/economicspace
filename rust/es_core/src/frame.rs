@@ -384,6 +384,9 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         // `search_ep_layout`: `max(..., key=selection_key)`, first maximum
         let mut best: Option<(Option<Key>, (f64, f64))> = None;
         for layout in [evaluator::FREE, evaluator::ONE, evaluator::TWO] {
+            if cfg!(feature = "planted_layout_defect") && layout == evaluator::TWO {
+                continue;
+            }
             let k = match eval_frame(py, p, x0, Args { layout, ..args }, t)? {
                 Ok(k) => k,
                 Err(why) => return Ok(Err(why)),

@@ -287,6 +287,7 @@ RESET_FIELDS = (
     "model_return_coast_boiloff", "model_repeat_manifest",
     "price_engineered_hold",
     "model_rated_array_cost", "size_ep_on_flown_load", "carry_ep_home",
+    "search_ep_layout", "finish_settle_repairs",   # v1.50.0
 )
 
 

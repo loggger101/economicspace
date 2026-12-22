@@ -91,7 +91,7 @@ pub struct Cand {
 /// calc's `_EXACT_REPAIRS` and `_LAST_AIM`: a repair past the first three
 /// aims under the ceiling (`finish_settle_repairs`).
 pub const EXACT_REPAIRS: i64 = 3;
-const LAST_AIM: f64 = 0.99;
+const LAST_AIM: f64 = if cfg!(feature = "planted_aim_defect") { 0.985 } else { 0.99 };
 
 pub fn aim(repair_depth: i64) -> f64 {
     if repair_depth >= EXACT_REPAIRS { LAST_AIM } else { 1.0 }
