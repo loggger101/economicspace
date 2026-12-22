@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.49.15`, master `1.100.2` (checked by `verify_docs.py` check 2; the master
+calc `1.49.16`, master `1.100.4` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -508,6 +508,9 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
 - **es_core parses each combo once a run** (calc 1.49.15, `_m3f_combo_static`):
   an entry of `_m3f_combo_dicts` that a body can change goes in the per-body
   half, or every body after the first reads the first one's.
+- **A native winner is evaluated from its last repair** (calc 1.49.16, `_link`):
+  a new argument a repair passes itself, or a field a frame writes on a repaired
+  answer, joins `_link` in the evaluator and in calc, or the row loses it.
 - **Stage 4's CSV is written by `es_core.write_csv`** (calc 1.49.9), byte-identical
   to `to_csv(index=False, lineterminator="\r\n")`. A dtype or an object cell
   `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
