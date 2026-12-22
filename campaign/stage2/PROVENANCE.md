@@ -14,8 +14,8 @@ Every entry keeps the frozen value. None proposes a replacement. The rc-
 numbers are revision candidates in
 [General_Research](https://github.com/loggger101/General_Research); "current
 spacevalue" means spacevalue main at 0.8.2 (data contract 1.22.1) when the
-entries were written; since master v1.89.0 this repository pins spacevalue
-v0.9.0 (data contract 1.23.0), whose treatments of the columns below are
+entries were written; since master v1.100.0 this repository pins spacevalue
+v0.9.2 (data contract 1.23.0), whose treatments of the columns below are
 unchanged.
 
 The sets this file covers are `mineral_value-1.12.0/` (cislunar) and the

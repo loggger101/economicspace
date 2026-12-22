@@ -157,7 +157,7 @@ the data and the config are single-sourced (Stage 3's config is spacecost's
 is held to the pinned tag at import. The invariants are in
 [CLAUDE.md](CLAUDE.md#stages-1-2-and-3-live-in-other-repositories).
 
-**spacecost is pinned to a tagged release**, `v0.23.0`, in all five places
+**spacecost is pinned to a tagged release**, `v0.24.0`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stage 3 installs from at import); and in prose
 here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md).
@@ -231,7 +231,7 @@ factor or a reference price is a spacevalue change and a new `prices-*`
 release; this repository then moves `price_release` and records it in
 [versions.md](versions.md). It moves every number downstream.
 
-**spacevalue is pinned to a tagged release**, `v0.9.0`, in all five places
+**spacevalue is pinned to a tagged release**, `v0.9.2`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stages 2 and 4 install at import: Stage 2 for the
 names it re-exports, Stage 4 for `spacevalue.cargo`, the cargo valuation that
@@ -251,8 +251,8 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 |-------|--------|---------|--------------|
 | 1 | `modules/catalog.py` | 1.13.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE + AKARI AcuA + Gaia DR4, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
 | 2 | `modules/mineral_value.py` | 1.23.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
-| 3 | `modules/transportation.py` | 1.31.1 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](MODEL.md#the-propulsion-and-storage-catalog) |
-| 4 | `modules/calc.py` | 1.49.12 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
+| 3 | `modules/transportation.py` | 1.32.0 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](MODEL.md#the-propulsion-and-storage-catalog) |
+| 4 | `modules/calc.py` | 1.49.13 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
