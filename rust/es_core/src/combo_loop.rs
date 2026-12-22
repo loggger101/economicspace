@@ -9,10 +9,10 @@
 //! raises what it raises now.
 
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyFloat, PyList, PyTuple};
+use pyo3::types::{PyBool, PyDict, PyFloat, PyList, PyTuple};
 
 use crate::evaluator::Cand;
-use crate::frame::{self, M3fHandle};
+use crate::frame::{self, M3fHandle, ComboPrep};
 use crate::prefilter::{Prefilter, Sc};
 use crate::{py_div, py_exp, py_max};
 
@@ -54,6 +54,8 @@ pub(crate) struct LoopGrid {
     combos: Vec<(usize, Option<f64>, bool)>,
     props: Vec<Prop>,
     s1: Stage1,
+    /// per combo, what its handles add to a body's (None: Python builds them)
+    preps: Vec<Option<ComboPrep>>,
 }
 
 fn fx(v: &Bound<'_, PyAny>) -> Option<f64> {
@@ -147,12 +149,19 @@ fn closes_with(leo: f64, terms: (bool, f64, f64, f64)) -> Option<bool> {
 
 #[pymethods]
 impl LoopGrid {
+    /// calc 1.49.14: it takes calc's `_m3f_combo_static` per combo.  calc
+    /// refuses a build without it.
+    #[classattr]
+    const TAKES_STATICS: bool = true;
+
     /// `combos`: (propellant index, LEO capacity, ok) per combo in the run's
     /// order; `props`: (pre-filter constants or None, sizing constants or
     /// None) per propellant; `stage1`: (g0, model_tank_mass,
-    /// model_propellant_boiloff, station_keeping_floor_yr, f, d0, hw).
+    /// model_propellant_boiloff, station_keeping_floor_yr, f, d0, hw);
+    /// `statics`: calc's `_m3f_combo_static` per combo.
     #[new]
-    fn new(combos: Bound<'_, PyList>, props: Bound<'_, PyList>, stage1: Bound<'_, PyTuple>) -> PyResult<Self> {
+    fn new(combos: Bound<'_, PyList>, props: Bound<'_, PyList>, stage1: Bound<'_, PyTuple>,
+           statics: Bound<'_, PyList>) -> PyResult<Self> {
         use pyo3::exceptions::PyTypeError;
         let bad = || PyTypeError::new_err("LoopGrid: malformed input");
         let mut cv = Vec::with_capacity(combos.len());
@@ -204,7 +213,16 @@ impl LoopGrid {
             g0: g(0)?, model_tank_mass: b(1)?, model_propellant_boiloff: b(2)?,
             station_keeping_floor_yr: g(3)?, f: g(4)?, d0: g(5)?, hw: g(6)?,
         };
-        Ok(LoopGrid { combos: cv, props: pv, s1 })
+        if statics.len() != cv.len() {
+            return Err(bad());
+        }
+        let mut preps = Vec::with_capacity(cv.len());
+        for it in statics.iter() {
+            let t = it.downcast_exact::<PyTuple>().map_err(|_| bad())?;
+            let d = |i: usize| -> PyResult<Bound<'_, PyDict>> { t.get_item(i)?.downcast_into_exact::<PyDict>().map_err(|_| bad()) };
+            preps.push(ComboPrep::read(&d(0)?, &d(1)?, &d(2)?)?);
+        }
+        Ok(LoopGrid { combos: cv, props: pv, s1, preps })
     }
 
     /// One body's loop.  `isru_modes`: per propellant, the ISRU modes the
@@ -222,16 +240,16 @@ impl LoopGrid {
     /// searches in Rust) for calc's banner.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (isru_modes, dvs, power_rtg, bound_on, window_wait_yr, prefilter2, ops, solar,
-                        structure, handle, stage1, stage2, bound, combo))]
+                        structure, handle, stage1, stage2, bound, combo, isru_ratios))]
     fn run<'py>(
         &self, py: Python<'py>, isru_modes: Vec<Vec<bool>>, dvs: Bound<'py, PyList>, power_rtg: Vec<bool>,
         bound_on: bool, window_wait_yr: Bound<'py, PyAny>, prefilter2: Bound<'py, PyAny>,
         ops: Bound<'py, PyAny>, solar: Bound<'py, PyAny>, structure: Bound<'py, PyAny>,
         handle: Bound<'py, PyAny>, stage1: Bound<'py, PyAny>, stage2: Bound<'py, PyAny>,
-        bound: Bound<'py, PyAny>, combo: Bound<'py, PyAny>,
+        bound: Bound<'py, PyAny>, combo: Bound<'py, PyAny>, isru_ratios: Vec<Option<f64>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         use pyo3::exceptions::PyTypeError;
-        if isru_modes.len() != self.props.len() {
+        if isru_modes.len() != self.props.len() || isru_ratios.len() != self.props.len() {
             return Err(PyTypeError::new_err("LoopGrid.run: isru_modes per propellant"));
         }
         // the Delta-v options: (dv_out, dv_ret, tps, aero, capture), each
@@ -267,7 +285,41 @@ impl LoopGrid {
         // `close_terms_cache`, keyed (propellant, Delta-v option, ISRU)
         let mut terms_cache: Vec<Option<Terms>> = vec![None; self.props.len() * n_dv * 2];
         // the handles, per (combo, ISRU), as `_m3f_handle` caches them
-        let mut handles: Vec<Option<Bound<'py, PyAny>>> = vec![None; self.combos.len() * 2];
+        // calc 1.49.14: Python builds the first that parses, and every other is
+        // derived from it and the combo's prep (`M3fHandle::derive`)
+        enum Held<'py> { Py(Bound<'py, PyAny>), Rs(M3fHandle) }
+        impl Held<'_> {
+            fn get(&self) -> Option<&M3fHandle> {
+                match self {
+                    Held::Py(h) => h.downcast_exact::<M3fHandle>().ok().map(|x| x.get()),
+                    Held::Rs(h) => Some(h),
+                }
+            }
+        }
+        let mut handles: Vec<Option<Held<'py>>> = (0..self.combos.len() * 2).map(|_| None).collect();
+        let mut base: Option<usize> = None;
+        macro_rules! hold {
+            ($ci:expr, $isru:expr) => {{
+                let (ci, isru) = ($ci, $isru);
+                let slot = ci * 2 + isru as usize;
+                if handles[slot].is_none() {
+                    let ratio = if isru { isru_ratios[self.combos[ci].0] } else { None };
+                    let derived = match (base.and_then(|b| handles[b].as_ref()).and_then(|h| h.get()), &self.preps[ci]) {
+                        (Some(b), Some(prep)) if !isru || ratio.is_some() => b.derive(prep, ratio),
+                        _ => None,
+                    };
+                    let held = match derived {
+                        Some(h) => Held::Rs(h),
+                        None => Held::Py(handle.call1((ci, isru))?),
+                    };
+                    if base.is_none() && held.get().map_or(false, |h| h.is_parsed()) {
+                        base = Some(slot);
+                    }
+                    handles[slot] = Some(held);
+                }
+                handles[slot].as_ref().unwrap().get()
+            }};
+        }
         let mut best_key = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         let mut best: Option<Bound<'py, PyAny>> = None;
         let mut won: Option<(usize, usize, bool, usize)> = None;
@@ -335,14 +387,9 @@ impl LoopGrid {
                     for (pm, &rtg) in power_rtg.iter().enumerate() {
                         // calc 1.49.13: the bound is each power source's own
                         let mut bkey: Option<(f64, f64)> = None;
-                        let hslot = ci * 2 + isru as usize;
                         if bound_on {
-                            if handles[hslot].is_none() {
-                                handles[hslot] = Some(handle.call1((ci, isru))?);
-                            }
-                            let h = handles[hslot].as_ref().unwrap();
-                            let native = match (h.downcast_exact::<M3fHandle>(), dv[di]) {
-                                (Ok(hh), Some(d)) => hh.get().bound_native(&Cand {
+                            let native = match (hold!(ci, isru), dv[di]) {
+                                (Some(hh), Some(d)) => hh.bound_native(&Cand {
                                     dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
                                     isru, power_rtg: rtg, target_ratio: 1.0, beneficiate: None,
                                     dv_capture_m_s: d.4, relax: false,
@@ -379,17 +426,10 @@ impl LoopGrid {
         macro_rules! search_slot {
             ($s:expr) => {{
                 let s = $s;
-                let hslot = s.ci * 2 + s.isru as usize;
-                if handles[hslot].is_none() {
-                    handles[hslot] = Some(handle.call1((s.ci, s.isru))?);
-                }
-                let h = handles[hslot].as_ref().unwrap();
+                let h = hold!(s.ci, s.isru);
                 let mut answered: Option<(Option<Bound<'py, PyAny>>, (f64, f64))> = None;
-                if let (Ok(hh), Some(d), Some(on_profit)) = (
-                    h.downcast_exact::<M3fHandle>(), dv[s.di],
-                    h.downcast_exact::<M3fHandle>().ok().and_then(|x| x.get().on_profit()),
-                ) {
-                    let (ans, n) = hh.get().search_native(py, Cand {
+                if let (Some(hh), Some(d), Some(on_profit)) = (h, dv[s.di], h.and_then(|x| x.on_profit())) {
+                    let (ans, n) = hh.search_native(py, Cand {
                         dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
                         isru: s.isru, power_rtg: s.rtg, target_ratio: 1.0, beneficiate: None,
                         dv_capture_m_s: d.4, relax: false,
