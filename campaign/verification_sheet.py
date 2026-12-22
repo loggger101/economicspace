@@ -90,9 +90,9 @@ def exact(value):
 # at were in part 8.  One section's identity written down twice is the defect
 # CLAUDE.md records for the narrative document next door; a cross-reference is
 # `ref(key)` now, so inserting a part renumbers every mention of every part.
-PART_KEYS = ("constants", "dials", "body", "prices", "context", "transfer",
+PART_KEYS = ("constants", "body", "prices", "context", "transfer",
              "ratios", "fixed_point", "settled", "stack", "clock", "market",
-             "reliability", "cost", "answer", "searches", "checks", "backing",
+             "reliability", "cost", "answer", "searches", "checks", "dials", "backing",
              "references")
 
 
@@ -920,6 +920,20 @@ _PROVIDER = {
     "albedo": "albedo_provider"}
 
 
+def record_url(who, body):
+    """The public page of one body's own record at the survey that published
+    it, or '' for a survey with none."""
+    from urllib.parse import quote
+    for name, url in (
+            ("JPL SBDB", "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+                         "#/?sstr=%s"),
+            ("SsODNet", "https://ssp.imcce.fr/webservices/ssodnet/api/"
+                        "ssocard/%s")):
+        if who.startswith(name) and body:
+            return url % quote(str(body))
+    return ""
+
+
 def body_provider(C, column):
     """"JPL SBDB, elements at epoch JD ..." for a body column whose catalog
     row names its provider, else ''."""
@@ -936,7 +950,8 @@ def body_provider(C, column):
                                      or "").replace("nan", ""))
         if present(solved):
             text += ", orbit solution of %s" % str(solved)[:10]
-    return D.esc(text.strip())
+    url = record_url(who.strip(), C["body"].get("designation"))
+    return D.esc(text.strip() + (" (%s)" % url if url else ""))
 
 
 def class_scope(C, what):
@@ -9353,8 +9368,9 @@ def input_backing(row):
         who = re.search(r"Published by ([^,.<]+)", plain(source))
         return "source", (
             COMPOSITION if column.startswith("comp_") else
-            "%s, as the Stage 1 catalog records it; <b>CITATIONS.md</b> "
-            "section 1" % D.esc(who.group(1)) if who else SURVEYS)
+            "%s: %s" % (D.esc(who.group(1)), record_url(
+                who.group(1), first.get("row")) or "as the Stage 1 catalog "
+                "records it") if who else SURVEYS)
     if base.startswith("mineral_value_catalog"):
         if "<i>in_space_utility</i>" in source:
             return "needs", ("an engineering judgement: <b>CITATIONS.md</b> "
@@ -9578,7 +9594,7 @@ def part_backing(S, out):
         for n, r in enumerate(part["rows"]):
             if r[0] == "input" and r[1] in beside:
                 part["rows"][n] = r[:6] + (
-                    "%s%s  <span class='src'>%s%s.</span>" % (
+                    "%s%s  <span class='src pub'>%s%s.</span>" % (
                         r[6], "" if plain(r[6]).strip()[-1:] in ".:!?" else
                         ".", beside[r[1]][:1].upper(), beside[r[1]][1:]),)
 
@@ -10089,6 +10105,8 @@ th{font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;
 .val{font-family:ui-monospace,Menlo,Consolas,monospace;text-align:right;
      white-space:nowrap;font-weight:600;font-size:.76rem;}
 .unit{color:var(--mute);font-weight:400;}
+/* The published source leads an input; where the model keeps it follows. */
+.org b{font-weight:400;} .held{color:var(--mute);}
 .src{color:var(--mute);font-style:italic;}
 /* The flag a reader is meant to find on a skim: bold ink, no colour, so it
    survives the black-only print rules like everything else. */
@@ -10291,6 +10309,69 @@ def said_once(source, tag, said):
 SAID_ONCE_CHARS = 100
 
 
+_PUB_SPAN = re.compile(r"<span class='src pub'>(.*?)</span>", re.S)
+
+
+def source_first(source, tag, said):
+    """An input's citation as an outside reader wants it: the published work
+    and its figure, then where the model holds the value.
+
+    The row's own notes are left out where the register speaks, because the
+    notes describe the whole row and its history; they stay on the row the
+    location names.  A figure several inputs share is given once.
+    """
+    found = _PUB_SPAN.search(source)
+    if not found:
+        # A body's own figure: the survey's record, then our copy of it.
+        head, _stop, tail = source.partition(".  Published by ")
+        if not tail or not head.startswith("<b>Read from</b> "):
+            return None
+        return ("<b>Published by %s.</b>  <span class='held'>Held in the "
+                "model at %s.</span>"
+                % (tail.rstrip(". "), head.replace("<b>Read from</b> ", "",
+                                                   1)))
+    text = found.group(1)
+    body, verdict, rest = text.partition(".  The value used here")
+    first = said.setdefault("pub:" + body, tag) if said is not None else tag
+    if first != tag:
+        text = "Same source as %s%s" % (
+            tag_link(first, "r"), verdict + rest if verdict else ".")
+    where = _NOW_SPAN.sub("", _PUB_SPAN.sub("", source)).split(".  ")[0]
+    where = where.replace("<b>Read from</b> ", "", 1).rstrip(". ")
+    return ("<b>%s</b>  <span class='held'>Held in the model at %s.</span>"
+            % (text, where))
+
+
+# WHAT THIS PROJECT KEEPS FOR ITSELF, OFF THE PAGE.  The reference rows' notes
+# carry the ids of a private review log and name the files its verdicts are
+# filed in.  A reader outside cannot open either, so neither is a source.
+_REVIEW_ID = (r"(?:General_Research|GR)(?:'s)?(?: record of)? rc-\d+"
+              r"(?:(?:,| and|, and| to) rc-\d+)*")
+_OWN_NOTES = (
+    # A path on this machine, down to the repository's own folder.
+    (re.compile(r"[A-Z]:[\\/](?:[^<>\s\\/]+[\\/])*economicspace[\\/]"), ""),
+    (re.compile(r"\s*\((?:%s)\)" % _REVIEW_ID), ""),
+    (re.compile(r"[;,]\s*(?:%s)(?=[);.,])" % _REVIEW_ID), ""),
+    (re.compile(r"\s*\((?:%s)[;,]\s*" % _REVIEW_ID), " ("),
+    (re.compile(r"[;,]?\s*(?:%s)" % _REVIEW_ID), ""),
+    (re.compile(r"\s*\((?:see )?rc-\d+(?:(?:,| and|, and| to) rc-\d+)*\)"),
+     ""),
+    (re.compile(r"\brc-\d+(?:'|&#x27;|&#39;|&rsquo;)s "),
+     "the review's "),
+    (re.compile(r"\bGeneral_Research\b"), "outside-review"),
+    (re.compile(r"[;,]\s*rc-\d+(?:(?:,| and|, and| to) rc-\d+)*(?=[);.,])"),
+     ""),
+)
+
+
+def for_a_reader(html):
+    """Page HTML with this project's own review ids and asides removed."""
+    html = _NOW_SPAN.sub("", html)
+    for pattern, put in _OWN_NOTES:
+        html = pattern.sub(put, html)
+    return html
+
+
 def render_row(row, backing=None, said=None):
     """One row of the sheet: an input, a step or a prose line.
 
@@ -10315,8 +10396,8 @@ def render_row(row, backing=None, said=None):
             if state in FLAGS else "")
     if kind == "input":
         _k, tag, symbol, quantity, value, unit, source = row
-        if said is not None:
-            source = said_once(source, tag, said)
+        source = source_first(source, tag, said) or (
+            said_once(source, tag, said) if said is not None else source)
         return ('<tr class="in">%s'
                 '<td class="sym">%s <span class="qty">%s</span>%s</td>'
                 '<td class="org cite">%s</td>'
@@ -10514,7 +10595,8 @@ def build_sheet(out):
                 "market": part_market, "searches": part_searches,
                 "reliability": part_reliability, "cost": part_cost,
                 "answer": part_answer, "checks": part_checks}
-    # The dial ledger is BUILT LAST and printed second: it names, beside each
+    # The dial ledger is built after the calculation and printed after it: it
+    # is the search's settings, not a step of the mission.  It names, beside each
     # dial, the tag every other part registered it under, so it has to see
     # them all first.  Its position on the page is still its PART_KEYS slot.
     # The backing ledger is built after THAT, for the same reason: it has an
@@ -10602,6 +10684,7 @@ def document(out, sheet=None, pt=DEFAULT_PT, paper=DEFAULT_PAPER):
                             for r in run)
                 body.append("</tbody></table></div>")
             body.extend('<p class="prose">%s</p>' % r[1] for r in after)
+    body = [body[0]] + [for_a_reader(piece) for piece in body[1:]]
     # The parts, rendered once, are what the traceability check reads; the
     # footer is then written against that and appended.  See `_PAGE`.
     _PAGE["html"] = "".join(body[1:])
