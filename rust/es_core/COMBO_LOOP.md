@@ -8,6 +8,14 @@
 
 ## Progress (newest first)
 
+### The payload bound, master v1.100.1 / calc v1.49.14 (2026-12-22)
+
+`Parsed::payload_bound` (`src/frame.rs`) is calc's `_payload_bound`, line for
+line; `bound_ab.py` holds the two to the bit. `LoopGrid` bounds each power
+source on its own. The proof is calc's docstring and the measurements are in
+versions.md. With it a searched body's largest cost outside es_core is
+building the `M3fHandle`s in Python (`_m3f_combo_dicts`, `_m3f_handle`).
+
 ### The seed, master v1.99.16 / calc v1.49.12 (2026-12-21)
 
 The loop runs in two passes: collect the slots with their bounds, then search
