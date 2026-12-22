@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.31.1`,
-calc `1.49.12`, master `1.99.18` (checked by `verify_docs.py` check 2; the master
+calc `1.49.12`, master `1.99.19` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -460,7 +460,8 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
 - The page is for a reader outside the project (master v1.99.18): the
   published work leads an input and the file that holds the value follows
   (`source_first`), and `for_a_reader` drops review ids (`rc-...`),
-  provenance-file asides and paths on this machine. An unbreakable path
+  provenance-file asides, paths into the pinned packages and paths on this
+  machine. An unbreakable path
   shrank every printed page while `report_paper` passed.
 
 ## Code traps a reader will re-introduce
