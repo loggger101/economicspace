@@ -165,6 +165,10 @@ $PY rust/es_core/csv_ab.py synth < /dev/null 2>&1 | grep -E "^CSV_AB|^DIFFER|^  
 $PY rust/es_core/csv_ab.py pipeline "$OUT" 2000 $BEN < /dev/null 2>&1 | grep -E "^CSV_AB|^DIFFER|^  "; rec csv_pipeline_benef 0 ${PIPESTATUS[0]}
 $PY rust/es_core/csv_ab.py pipeline "$OUT" 2000 $RAW < /dev/null 2>&1 | grep -E "^CSV_AB|^DIFFER|^  "; rec csv_pipeline_raw 0 ${PIPESTATUS[0]}
 
+echo "== STEP Stage 4's row dicts (calc 1.49.16): pandas' to_dict, every cell and its type"
+$PY rust/es_core/rowdict_ab.py "$OUT" 20000 $RAW < /dev/null 2>&1 | grep -A1 "^ROWDICT_AB"; rec rowdict 0 ${PIPESTATUS[0]}
+$PY rust/es_core/rowdict_ab.py --expect-defect "$OUT" 2000 $RAW < /dev/null 2>&1 | grep "^ROWDICT_AB"; rec plant_rowdict 0 ${PIPESTATUS[0]}
+
 echo "== STEP Stage 4's result frame built by es_core (calc 1.49.11): pandas' frame, bit for bit"
 $PY rust/es_core/records_ab.py synth < /dev/null 2>&1 | grep -E "^RECORDS_AB|^DIFFER|^  "; rec records_synth 0 ${PIPESTATUS[0]}
 $PY rust/es_core/records_ab.py pipeline "$OUT" 2000 $BEN < /dev/null 2>&1 | grep -E "^RECORDS_AB|^DIFFER|^  "; rec records_pipeline_benef 0 ${PIPESTATUS[0]}
