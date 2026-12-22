@@ -494,9 +494,10 @@ between the two moved a number):
 
 | check | result |
 |---|---|
-| `verify_sections.py`, every section, live and fuzzed; `loop_ab`, `frame_ab`, `prefilter_ab`, `bound_ab`, `body_ab`, `dv_ab` | @@FILL the gate: steps, bad |
+| `verify_sections.py`, every section, live and fuzzed; `loop_ab`, `frame_ab`, `prefilter_ab`, `bound_ab`, `body_ab`, `dv_ab` | the whole gate, 115 steps, 0 bad |
 | `planted_layout_defect`, `planted_aim_defect` | both caught |
-| `verify.py check` (Rust mode) | @@FILL |
+| `verify.py check` (Rust mode) against a calc 1.49.17 baseline, both fields False | check 1 `MATCH` on all four cells |
+| the same, both fields True | check 1 differs, as it must; every other check passes, prune on and off and serial against parallel included |
 | `campaign/bound_destinations.py` | @@FILL |
 | `verification_sheet.py --check` on winners of calc 1.26.0, 1.34.0 and 1.49.13 | every compared column bit-exact |
 | the same on this release's winners | @@FILL |
