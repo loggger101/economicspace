@@ -550,6 +550,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_records_defect")
         || cfg!(feature = "planted_prep_defect")
         || cfg!(feature = "planted_link_defect")
+        || cfg!(feature = "planted_body_defect")
         || cfg!(feature = "planted_capped_defect")
         || cfg!(feature = "planted_prologue_defect")
         || cfg!(feature = "planted_sec_m3a")

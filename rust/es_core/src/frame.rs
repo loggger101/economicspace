@@ -915,6 +915,65 @@ impl M3fHandle {
         Some(M3fHandle { p: Ok(p) })
     }
 
+    /// calc 1.49.17: this run's handle for another body, `from_dicts` parsing
+    /// only what `_m3f_body_dicts` reads off the body.  `t` is calc's
+    /// `_native_body` tuple; `markets` maps a phase to its (ceiling, market).
+    /// None (Python builds the body's handles) where a value is not exact.
+    fn body_of(&self, t: &Bound<'_, PyTuple>, markets: &Bound<'_, PyDict>) -> PyResult<Option<Parsed>> {
+        let Ok(base) = self.p.as_ref() else { return Ok(None) };
+        if t.len() != 17 {
+            return Err(PyTypeError::new_err("M3fHandle.with_body: 17 values"));
+        }
+        macro_rules! f { ($i:expr) => { match t.get_item($i)?.downcast_exact::<PyFloat>() { Ok(v) => v.value(), Err(_) => return Ok(None) } } }
+        macro_rules! fo { ($i:expr) => { { let v = t.get_item($i)?; if v.is_none() { None } else { Some(f!($i)) } } } }
+        let cargo = t.get_item(7)?;
+        let cargo_t = cargo.downcast_exact::<PyTuple>()?;
+        let has_refinery = !cargo_t.get_item(0)?.is_none();
+        let phases = cargo_t.get_item(1)?;
+        let phases = phases.downcast_exact::<PyList>()?;
+        let mut p5 = Vec::with_capacity(phases.len());
+        for it in phases.iter() {
+            let (n, fr, pr): (Bound<'_, PyAny>, f64, f64) = it.extract()?;
+            let Some(m) = markets.get_item(&n)? else { return Ok(None) };
+            let (kg, key): (f64, String) = m.extract()?;
+            p5.push((n.extract::<String>()?, fr, pr, kg, key));
+        }
+        let mut p = base.clone();
+        p.bd.mineable_kg = f!(0);
+        p.bd.throughput_cap_kg = f!(1);
+        p.bd.structure_frac = f!(2);
+        p.bd.window_wait_yr = f!(3);
+        p.bd.solar_w_per_kg = f!(4);
+        p.ep_w = p.bd.solar_w_per_kg;
+        p.bd.plant_w_per_kg_solar = f!(5);
+        p.bd.has_refinery = has_refinery;
+        p.has_refinery = has_refinery;
+        p.has_phases = !p5.is_empty();
+        p.ice_frac = f!(6);
+        for (k, v) in p.pass_f.iter_mut() {
+            if *k == "ice_frac" { *v = p.ice_frac; }
+        }
+        for (k, v) in p.pass_b.iter_mut() {
+            if *k == "has_refinery" { *v = has_refinery; }
+            if *k == "has_phases" { *v = !p5.is_empty(); }
+        }
+        p.native = sizing::native_from(&cargo).map(std::sync::Arc::new);
+        p.density_gcm3 = fo!(8);
+        p.bulk_value = f!(9);
+        // the plant: every body keeps the first one's synodic period
+        let synodic = f!(10);
+        if !cfg!(feature = "planted_body_defect") { p.synodic = synodic; }
+        p.oversize = f!(11);
+        p.body_kg = fo!(12);
+        p.hold_ben = std::sync::Arc::new(t.get_item(13)?.unbind());
+        p.hold_raw = std::sync::Arc::new(t.get_item(14)?.unbind());
+        p.water_ben = std::sync::Arc::new(t.get_item(15)?.unbind());
+        p.water_raw = std::sync::Arc::new(t.get_item(16)?.unbind());
+        p.phases2 = std::sync::Arc::new(p5.iter().map(|(n, _f, pr, _m, _k)| (n.clone(), *pr)).collect());
+        p.phases5 = std::sync::Arc::new(p5);
+        Ok(Some(p))
+    }
+
     /// L2 of COMBO_LOOP.md: `.bound(cand)` for a candidate already read.
     pub(crate) fn bound_native(&self, x: &evaluator::Cand) -> Option<(f64, f64)> {
         match &self.p {
@@ -991,6 +1050,11 @@ impl M3fHandle {
             Err(why) => Err(*why),
             Ok(p) => p.with_combo(&combo, &s1, &s2)?,
         } })
+    }
+
+    /// calc 1.49.17: `body_of` as a handle, or None.
+    fn with_body(&self, body: Bound<'_, PyTuple>, markets: Bound<'_, PyDict>) -> PyResult<Option<M3fHandle>> {
+        Ok(self.body_of(&body, &markets)?.map(|p| M3fHandle { p: Ok(p) }))
     }
 
     /// M4: the combo's whole ratio search; answers as `key` does, with the

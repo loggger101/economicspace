@@ -158,6 +158,11 @@ impl LoopGrid {
     #[classattr]
     const LINKS_WINNER: bool = true;
 
+    /// calc 1.49.17: `run` takes the body's handle derived from the run's
+    /// (`M3fHandle.with_body`).
+    #[classattr]
+    const TAKES_BODY: bool = true;
+
     /// Whether the dicts still hold the very objects this grid was built from:
     /// `props`: (propellant, pre-filter constants, sizing constants);
     /// `vehicles`: (vehicle, its constants); the names they are stored under.
@@ -273,13 +278,14 @@ impl LoopGrid {
     /// searches in Rust) for calc's banner.
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (isru_modes, dvs, power_rtg, bound_on, window_wait_yr, prefilter2, ops, solar,
-                        structure, handle, stage1, stage2, bound, combo, isru_ratios))]
+                        structure, handle, stage1, stage2, bound, combo, isru_ratios, body_base))]
     fn run<'py>(
         &self, py: Python<'py>, isru_modes: Vec<Vec<bool>>, dvs: Bound<'py, PyList>, power_rtg: Vec<bool>,
         bound_on: bool, window_wait_yr: Bound<'py, PyAny>, prefilter2: Bound<'py, PyAny>,
         ops: Bound<'py, PyAny>, solar: Bound<'py, PyAny>, structure: Bound<'py, PyAny>,
         handle: Bound<'py, PyAny>, stage1: Bound<'py, PyAny>, stage2: Bound<'py, PyAny>,
         bound: Bound<'py, PyAny>, combo: Bound<'py, PyAny>, isru_ratios: Vec<Option<f64>>,
+        body_base: Option<Bound<'py, M3fHandle>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         use pyo3::exceptions::PyTypeError;
         if isru_modes.len() != self.props.len() || isru_ratios.len() != self.props.len() {
@@ -331,13 +337,16 @@ impl LoopGrid {
         }
         let mut handles: Vec<Option<Held<'py>>> = (0..self.combos.len() * 2).map(|_| None).collect();
         let mut base: Option<usize> = None;
+        // calc 1.49.17: the body's handle derived from the run's, on no combo
+        // of its own: every combo's is derived from it.  None: Python builds one
+        let body_base = body_base.as_ref().map(|h| h.get());
         macro_rules! hold {
             ($ci:expr, $isru:expr) => {{
                 let (ci, isru) = ($ci, $isru);
                 let slot = ci * 2 + isru as usize;
                 if handles[slot].is_none() {
                     let ratio = if isru { isru_ratios[self.combos[ci].0] } else { None };
-                    let derived = match (base.and_then(|b| handles[b].as_ref()).and_then(|h| h.get()), &self.preps[ci]) {
+                    let derived = match (body_base.or_else(|| base.and_then(|b| handles[b].as_ref()).and_then(|h| h.get())), &self.preps[ci]) {
                         (Some(b), Some(prep)) if !isru || ratio.is_some() => b.derive(prep, ratio),
                         _ => None,
                     };

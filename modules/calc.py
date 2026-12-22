@@ -1422,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.16"
+    pipeline_version: str = "1.49.17"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -5250,7 +5250,8 @@ def _load_rust():
             or not hasattr(es_core, "Prefilter")
             or not getattr(getattr(es_core, "LoopGrid", None),
                            "TAKES_STATICS", False)
-            or not getattr(es_core.LoopGrid, "LINKS_WINNER", False)):
+            or not getattr(es_core.LoopGrid, "LINKS_WINNER", False)
+            or not getattr(es_core.LoopGrid, "TAKES_BODY", False)):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -11044,6 +11045,70 @@ def _native_loop_grid(combos, config):
     return grid, props
 
 
+# calc 1.49.17: what a run's bodies share, parsed once (`_native_run`): the
+# config's values (a copy, compared by value, since a harness may set a field
+# between cells), the tables they were read with, held so no id is reused, one
+# parsed handle, and each phase's (ceiling, market).
+_NATIVE_RUN: Dict[str, Any] = {}
+
+
+def _native_run(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                markets, ctx, market_mode, refinery):
+    """This run's `_NATIVE_RUN`, rebuilt whenever anything it read changed."""
+    c = _NATIVE_RUN
+    if (c and c["ops_df"] is ops_df and c["markets"] is markets
+            and c["dens"] is ctx.phase_density_kg_per_L
+            and c["mode"] == market_mode and c["ops"] == ctx.ops
+            and c["config"] == vars(config)):
+        return c
+    vehicle, propellant = combos[0]
+    h = _ES_CORE.M3fHandle(*_m3f_handles(
+        asteroid_row, vehicle, propellant, bulk_value, ops_df, config, phases,
+        markets, False, ctx, market_mode, refinery))
+    c.clear()
+    c.update(ops_df=ops_df, markets=markets, dens=ctx.phase_density_kg_per_L,
+             mode=market_mode, ops=ctx.ops, config=dict(vars(config)),
+             handle=h if h.parsed else None, by_phase={})
+    return c
+
+
+def _native_body(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                 markets, ctx, market_mode, refinery):
+    """The body's `es_core.M3fHandle`, derived from the run's: what
+    `_m3f_body_dicts` reads off the body and nothing it reads off the config
+    or a table.  None where Python must build it (`_m3f_handle`)."""
+    if not combos:
+        return None
+    run = _native_run(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                      markets, ctx, market_mode, refinery)
+    if run["handle"] is None or type(phases) is not list:
+        return None
+    by_phase = run["by_phase"]
+    for n, _f, _p in phases:
+        if n not in by_phase:
+            by_phase[n] = (float(phase_market_kg(markets, n)),
+                           str(phase_market_key(markets, n)))
+    rec, ice = config.beneficiation_recovery, ctx.cargo_ice_frac
+    d = asteroid_row.get("density_gcm3")
+    body_kg = None
+    if config.model_body_resource_budget:
+        try:
+            body_kg = float(asteroid_row.get("estimated_mass_kg"))
+        except (TypeError, ValueError):
+            body_kg = None
+    return run["handle"].with_body(
+        (ctx.mineable_kg, ctx.throughput_cap_kg, ctx.structure_frac,
+         ctx.window_wait_yr, ctx.solar_w_per_kg, ctx.plant_w_per_kg_solar, ice,
+         (refinery, phases, rec),
+         None if d is None or pd.isna(d) else float(d), float(bulk_value),
+         float(ctx.synodic_yr), float(ctx.array_oversize_factor), body_kg,
+         lambda p, f: _hold_refining(refinery, phases, p, f, True, rec),
+         lambda p, f: _hold_refining(refinery, phases, p, f, False, rec),
+         lambda p, f: _cargo_water_kg(asteroid_row, phases, p, f, True, config, ice),
+         lambda p, f: _cargo_water_kg(asteroid_row, phases, p, f, False, config, ice)),
+        by_phase)
+
+
 def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
                  bound_on, window_wait_yr, prefilter2, ctx, isru_allowed,
                  bulk_value, ops_df, phases, markets, market_mode, refinery,
@@ -11122,7 +11187,9 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
     best_key, best, won_i, counts = grid.run(
         isru_modes, dv_resolved, [m == "rtg" for m in power_modes], bound_on,
         window_wait_yr, prefilter2, ctx.ops, ctx.solar_w_per_kg,
-        ctx.structure_frac, handle, stage1, stage2, bound, combo, isru_ratios)
+        ctx.structure_frac, handle, stage1, stage2, bound, combo, isru_ratios,
+        _native_body(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                     markets, ctx, market_mode, refinery))
     _PREFILTER_COUNTS[0] += counts[0]
     _BOUND_COUNTS[0] += counts[1]
     _FRAME_COUNTS[0] += counts[2]
