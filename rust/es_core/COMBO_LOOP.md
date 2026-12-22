@@ -8,6 +8,14 @@
 
 ## Progress (newest first)
 
+### The winner's last frame, master v1.100.4 / calc v1.49.16 (2026-12-22)
+
+A key from the loop carries `_link`: the cap, depth, damping, relax and resize
+arguments of the frame that priced it, and whether a frame above marked
+`volume_fits` false. calc evaluates that frame alone. `LoopGrid.current` is the
+per-body identity check that `_native_loop_grid` ran in Python.
+`planted_link_defect`, `loop_ab.py --bodies` and `rowdict_ab.py` hold the round.
+
 ### The combos parsed once a run, master v1.100.2 / calc v1.49.15 (2026-12-22)
 
 `ComboPrep` (`src/frame.rs`) holds what a combo adds to any body's handle, read
