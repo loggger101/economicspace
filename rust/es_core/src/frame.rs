@@ -37,6 +37,10 @@ pub(crate) struct Key {
     pub payload: f64,
     pub target_ratio: f64,
     pub beneficiate: bool,
+    /// calc 1.49.16: the frame that priced it, by its own arguments, and
+    /// whether a frame above it marks the answer `volume_fits = False`
+    pub link: Args,
+    pub unfit: bool,
 }
 
 /// A frame's own arguments: `payload_cap_kg`, `_repair_depth`,
@@ -480,9 +484,9 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     let mut n1 = evaluator::settle1(&x1);
     let done = loop {
         match n1 {
-            evaluator::Next1::Try(r, then) => {
+            evaluator::Next1::Try(r, then, unfit) => {
                 match recurse(Args::of(&r), t)? {
-                    Ok(Some(k)) => return Ok(Ok(Some(k))),
+                    Ok(Some(k)) => return Ok(Ok(Some(Key { unfit: k.unfit || unfit, ..k }))),
                     Ok(None) => n1 = *then,
                     Err(why) => return Ok(Err(why)),
                 }
@@ -594,7 +598,8 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     let mut sh = match evaluator::shape(&mut x4) {
         evaluator::Next3::Refuse => return Ok(Ok(None)),
         evaluator::Next3::HandBack(why) => return Ok(Err(why)),
-        evaluator::Next3::Recurse(r) => return recurse(Args::settle(&r), t),
+        // the phase-density volume cap: Python marks this answer as not fitting
+        evaluator::Next3::Recurse(r) => return Ok(recurse(Args::settle(&r), t)?.map(|k| k.map(|k| Key { unfit: true, ..k }))),
         evaluator::Next3::Continue(sh) => sh,
     };
     // M7: moved into the ladder's input below rather than cloned; nothing
@@ -734,7 +739,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         ladder::KeyNext::Key(total, gross, _n, _f, _w, _priced) => Ok(Ok(Some(Key {
             profit: gross - total, gross, total, settle_repairs: a.repair_depth,
             sizing_damped: a.damped_steps + ran.damped_here as i64, payload: m_payload,
-            target_ratio, beneficiate,
+            target_ratio, beneficiate, link: args, unfit: false,
         }))),
     }
 }
@@ -838,6 +843,18 @@ pub(crate) fn key_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyD
     d.set_item("max_payload_kg", k.payload)?;
     d.set_item("_target_ratio", k.target_ratio)?;
     d.set_item("_beneficiate", k.beneficiate)?;
+    Ok(d)
+}
+
+/// The winner's key with `_link`, the arguments of the frame that priced it:
+/// (`payload_cap_kg`, `_repair_depth`, `_damped_steps`, `_relax`,
+/// `_resize_load`, unfit).  calc evaluates that frame, not the chain above it.
+pub(crate) fn linked_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyDict>> {
+    let d = key_dict(py, k)?;
+    let l = &k.link;
+    // the plant: the mark `_check_winner` cannot see is lost
+    let unfit = k.unfit && !cfg!(feature = "planted_link_defect");
+    d.set_item("_link", (l.cap, l.depth, l.damped, l.relax, l.resize, unfit))?;
     Ok(d)
 }
 
