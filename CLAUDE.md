@@ -607,6 +607,8 @@ lists every file it touched.
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds both packages' copies together.
+- **spacevalue names an exact spacecost tag**, so a spacecost-only repin needs a
+  pin-only spacevalue patch beside it (cut from the pinned tag, not its main).
 - **A spacecost table change is four steps**: edit there, bump its version if
   a number moves, tag a release, repin here. Repin with
   `pip install --force-reinstall --no-deps` (without `--no-deps` pip upgrades

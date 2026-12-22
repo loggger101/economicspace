@@ -1153,6 +1153,12 @@ in Rust, 2,052 s, byte-identical to the same cell at calc 1.49.8:
 | evaluable bodies | 803,331 of 1,596,878 |
 | median body | 31.7741x |
 
+**Since then the xenon tank moved** ([master v1.100.0](versions.md#master-v11000--transportation-v1320--calc-v14913)):
+Dawn's flown 0.051 of the load replaces 0.0205. On a sample of 4,187 bodies the
+best case above is unmoved, and so is every other destination's but `leo`'s
+(17.5554x); 30 of the 4,187 no longer close here. The tables below are the full
+cells from before it.
+
 Against the same cell at calc 1.48.0 on the inputs before master v1.89.0's
 repin (4.9024x, median 31.7599x, 795,944 bodies), the 795,364 bodies both
 evaluated moved by a paired median of 0.0007% (1st to 99th percentile 1.0000x

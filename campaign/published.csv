@@ -187,7 +187,7 @@ ref_cost_usd_per_kg:hydrolox  (LH2 / LOX),,near,Defense Logistics Agency Energy,
 isp_vac_s:FEEP  (indium field emission),,near,Krejci et al. 2018,p. 3,3200,5000,s,the two operating points published with their thrust and power; faster exhaust than that has no published power beside it
 thruster_efficiency:FEEP  (indium field emission),,near,Krejci et al. 2018,p. 3,0.1648,0.2043,-,"thrust times exhaust speed over twice the power, from 0.42 mN at 3,200 s on 40 W and 0.25 mN at 5,000 s on 30 W: the value used here is far kinder"
 cost_usd_per_kg:Krypton  (Hall),,near,Bryan et al. 2023,sec. 1,267,267,$/kg,"the bulk gas price, published as about $1 a litre, at 3.75 grams a litre"
-tank_mass_frac:Xenon  (Hall / ion),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
+tank_mass_frac:Xenon  (Hall / ion),,states,Valentian 2014,column 1,0.0508,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
 tank_mass_frac:Krypton  (Hall),,near,Valentian 2014,column 1,0.051,0.13,-,"xenon tanks as flown: 21.6 kg around 425 kg on the Dawn spacecraft, and 10 to 13% of the xenon on communications satellites"
 tank_mass_frac:FEEP  (indium field emission),,near,Krejci et al. 2018,the thruster module,,,,"weighs the module whole, 0.9 kg with its indium and reservoir inside, so the reservoir alone is not known"
 annual_market_kg:water,,near,Kornuta et al. 2019,p. 3,100000,1640000,kg/yr,"propellant demand over seven scenarios, from the Moon alone to every customer together"
