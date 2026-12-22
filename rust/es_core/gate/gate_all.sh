@@ -63,7 +63,7 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-ES_PLANTS="planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f planted_search_defect planted_prefilter_defect planted_bound_defect planted_loop_skip planted_csv_defect planted_records_defect planted_prep_defect planted_link_defect planted_layout_defect planted_aim_defect"
+ES_PLANTS="planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f planted_search_defect planted_prefilter_defect planted_bound_defect planted_loop_skip planted_csv_defect planted_records_defect planted_prep_defect planted_link_defect planted_layout_defect planted_aim_defect planted_body_defect planted_dv_defect"
 for f in $ES_PLANTS; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
@@ -165,6 +165,13 @@ $PY rust/es_core/loop_ab.py "$OUT" 400 $RAW < /dev/null 2>&1 | grep -A1 "^LOOP_A
 $PY rust/es_core/loop_ab.py --bodies "$UNFIT" "$OUT" 1000 --destination cislunar --beneficiated --no-search < /dev/null 2>&1 | grep -A1 "^LOOP_AB"; rec loop_unfit 0 ${PIPESTATUS[0]}
 $PY rust/es_core/loop_ab.py --bodies "$UNFIT" "$OUT" 1000 --destination cislunar --beneficiated --search < /dev/null 2>&1 | grep -A1 "^LOOP_AB"; rec loop_unfit_search 0 ${PIPESTATUS[0]}
 
+echo "== STEP a body's handle derived from the run's (calc 1.49.17): every field against one built from its dicts"
+$PY rust/es_core/body_ab.py "$OUT" 3000 $BEN < /dev/null 2>&1 | grep -A3 "^BODY_AB"; rec body_benef 0 ${PIPESTATUS[0]}
+$PY rust/es_core/body_ab.py "$OUT" 3000 $RAW < /dev/null 2>&1 | grep -A3 "^BODY_AB"; rec body_raw 0 ${PIPESTATUS[0]}
+
+echo "== STEP a body's Delta-v options (calc 1.49.17): every destination, every setting that changes them"
+$PY rust/es_core/dv_ab.py "$OUT" 20000 < /dev/null 2>&1 | grep -A1 "^DV_AB"; rec dv_options 0 ${PIPESTATUS[0]}
+
 echo "== STEP Stage 4's CSV written by es_core (master v1.99.8): pandas' bytes on every frame"
 $PY rust/es_core/csv_ab.py synth < /dev/null 2>&1 | grep -E "^CSV_AB|^DIFFER|^  "; rec csv_synth 0 ${PIPESTATUS[0]}
 $PY rust/es_core/csv_ab.py pipeline "$OUT" 2000 $BEN < /dev/null 2>&1 | grep -E "^CSV_AB|^DIFFER|^  "; rec csv_pipeline_benef 0 ${PIPESTATUS[0]}
@@ -263,6 +270,12 @@ $PY $VS --m3f "$OUT" 6 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3F|^PL
 echo "== STEP plant: planted_aim_defect (the native last repair aims half a percent off)"
 inst_es planted_aim_defect
 $PY $VS --m3f "$OUT" 6 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3F|^PLANT"; rec plant_aim 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_body_defect (every body keeps the first one's synodic period)"
+inst_es planted_body_defect
+$PY rust/es_core/body_ab.py --expect-defect "$OUT" 40 $BEN < /dev/null 2>&1 | grep -E "^BODY_AB|^PLANT"; rec plant_body 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_dv_defect (dv_out one ulp off)"
+inst_es planted_dv_defect
+$PY rust/es_core/dv_ab.py --expect-defect "$OUT" 40 $DEST < /dev/null 2>&1 | grep -E "^PLANT"; rec plant_dv 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_csv_defect (an integral float written without its .0)"
 inst_es planted_csv_defect
 $PY rust/es_core/csv_ab.py --expect-defect synth < /dev/null 2>&1 | grep -E "^CSV_AB|^PLANT"; rec plant_csv 0 ${PIPESTATUS[0]}

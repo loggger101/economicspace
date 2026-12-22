@@ -3888,6 +3888,76 @@ def asteroid_dv_options(
     return out
 
 
+def _resolve_dv_options(dv_options, config: CalcConfig) -> List[tuple]:
+    """`asteroid_dv_options`' dicts as the scalars the search reads:
+    `(index, dv_out, dv_ret, tps_frac, aero, apsis, dv_capture)`."""
+    return [
+        (i,
+         float(o["dv_out_m_s"]),
+         float(o["dv_ret_m_s"]),
+         float(o.get("tps_frac", config.heat_shield_frac_of_payload)
+               if bool(o["aero"]) else 0.0),
+         bool(o["aero"]),
+         str(o["rendezvous_apsis"]),
+         float(o.get("dv_capture_m_s", 0.0)))
+        for i, o in enumerate(dv_options)
+    ]
+
+
+# calc 1.49.17: the constants `es_core.DvOptions` reads, by name, and the
+# object built from them for the config fields in `key`.
+_DV_CONSTS = (
+    "V_EARTH_KM_S", "MU_EARTH_KM3_S2", "R_LEO_KM", "R_MOON_ORBIT_KM",
+    "DV_NRHO_INSERTION_KM_S", "DV_LEO_DEORBIT_KM_S", "DV_AEROBRAKE_TRIM_KM_S",
+    "DV_NRHO_TO_LUNAR_SURFACE_KM_S", "DV_GEO_AEROCAPTURE_ARRIVAL_KM_S",
+    "_V_GEO_KM_S", "_V_ESC_GEO_KM_S", "_V_ESC_LEO_KM_S", "_V_GTO_PERIGEE_KM_S",
+    "_DV_GTO_APOGEE_TO_GEO_KM_S", "_COS_ECLIPTIC_TILT", "A_MARS_AU",
+    "MU_MARS_KM3_S2", "R_MARS_PARK_KM", "_V_ESC_MARS_1SOL_KM_S",
+    "_V_ELL_MARS_1SOL_KM_S", "DV_MARS_RETROPROP_KM_S",
+    "DV_MARS_POWERED_DESCENT_KM_S", "_R_ENTRY_INTERFACE_KM", "_G_SI")
+_DV_NATIVE: Dict[str, Any] = {}
+
+
+def _native_dv_options(asteroid_row: Row, config: CalcConfig) -> Optional[List[tuple]]:
+    """`_resolve_dv_options(asteroid_dv_options(...))` from `es_core.DvOptions`,
+    or None where Python answers (no es_core, elements it cannot use, a config
+    value that is not a number)."""
+    if (_ES_CORE is None or not config.use_per_asteroid_dv
+            or asteroid_dv_options is not _DV_OPTIONS_ORIGINAL):
+        return None
+    c = _DV_NATIVE
+    gate = config.gate_surface_escape
+    key = (config.delivery_destination, config.use_aerocapture_return,
+           config.optimise_architecture_per_asteroid, config.max_dv_outbound_m_s,
+           config.offer_both_apsides, config.heat_shield_frac_of_payload,
+           config.scale_tps_with_entry_speed, config.tps_reference_entry_km_s,
+           config.tps_entry_speed_exponent, gate, config.default_rotation_period_h)
+    if c.get("key") != key:
+        arch, native = delivery_architecture(key[0]), None
+        modes = [False]
+        if key[1] and arch["aero_allowed"]:
+            modes = [True, False] if key[2] else [True]
+        # an int here only ever meets floats, and ends as one
+        if all(type(key[k]) in (float, int) for k in (3, 5, 7, 8, 10)):
+            names = globals()
+            native = _ES_CORE.DvOptions(
+                {n: float(names[n]) for n in _DV_CONSTS},
+                [(m, arch["aero_leg"] if m else arch["prop_leg"]) for m in modes],
+                key[3], bool(key[4]), key[5], (key[7], key[8]) if key[6] else None,
+                key[10] if gate else None)
+        c.update(key=key, native=native)
+    if c["native"] is None:
+        return None
+    get = asteroid_row.get
+    return c["native"].resolve(
+        get("semi_major_axis_au"), get("eccentricity"), get("inclination_deg"),
+        (get("estimated_mass_kg"), get("diameter_km"), get("rotation_period_h"))
+        if gate else None)
+
+
+_DV_OPTIONS_ORIGINAL = asteroid_dv_options
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # ISRU RETURN PROPELLANT  (v1.10.0, made physical, and made per-asteroid)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -4028,15 +4098,22 @@ def isru_feed_kg_per_kg_propellant(
         propellant[_ISRU_CONSTS_KEY] = consts
     if consts is None:
         return None
-    material, ratio = consts
+    # v1.24.0: the WATER fraction, not all the ice; see _row_water_fraction.
+    return _isru_feed_ratio(
+        consts, None if consts[0] == "regolith"
+        else _row_water_fraction(asteroid_row), config)
 
+
+def _isru_feed_ratio(consts, ice_frac, config: CalcConfig) -> Optional[float]:
+    """`isru_feed_kg_per_kg_propellant` once both halves are in hand (calc
+    1.49.17): `_isru_propellant_consts`' pair and the body's water fraction,
+    which a regolith row does not read."""
+    material, ratio = consts
     if material == "regolith":
         # Reaction mass is the body itself; no volatiles needed and no
         # separation loss, because nothing is being separated.
         return ratio
 
-    # v1.24.0: the WATER fraction, not all the ice; see _row_water_fraction.
-    ice_frac = _row_water_fraction(asteroid_row)
     if ice_frac <= 0.0:
         return None
 
@@ -5282,7 +5359,10 @@ def _load_rust():
             or not hasattr(es_core, "Prefilter")
             or not getattr(getattr(es_core, "LoopGrid", None),
                            "TAKES_STATICS", False)
-            or not getattr(es_core.LoopGrid, "SEARCHES_LAYOUT", False)):
+            or not getattr(es_core.LoopGrid, "SEARCHES_LAYOUT", False)
+            or not getattr(es_core.LoopGrid, "LINKS_WINNER", False)
+            or not getattr(es_core.LoopGrid, "TAKES_BODY", False)
+            or not hasattr(es_core, "DvOptions")):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -11128,6 +11208,70 @@ def _native_loop_grid(combos, config):
     return grid, props
 
 
+# calc 1.49.17: what a run's bodies share, parsed once (`_native_run`): the
+# config's values (a copy, compared by value, since a harness may set a field
+# between cells), the tables they were read with, held so no id is reused, one
+# parsed handle, and each phase's (ceiling, market).
+_NATIVE_RUN: Dict[str, Any] = {}
+
+
+def _native_run(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                markets, ctx, market_mode, refinery):
+    """This run's `_NATIVE_RUN`, rebuilt whenever anything it read changed."""
+    c = _NATIVE_RUN
+    if (c and c["ops_df"] is ops_df and c["markets"] is markets
+            and c["dens"] is ctx.phase_density_kg_per_L
+            and c["mode"] == market_mode and c["ops"] == ctx.ops
+            and c["config"] == vars(config)):
+        return c
+    vehicle, propellant = combos[0]
+    h = _ES_CORE.M3fHandle(*_m3f_handles(
+        asteroid_row, vehicle, propellant, bulk_value, ops_df, config, phases,
+        markets, False, ctx, market_mode, refinery))
+    c.clear()
+    c.update(ops_df=ops_df, markets=markets, dens=ctx.phase_density_kg_per_L,
+             mode=market_mode, ops=ctx.ops, config=dict(vars(config)),
+             handle=h if h.parsed else None, by_phase={})
+    return c
+
+
+def _native_body(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                 markets, ctx, market_mode, refinery):
+    """The body's `es_core.M3fHandle`, derived from the run's: what
+    `_m3f_body_dicts` reads off the body and nothing it reads off the config
+    or a table.  None where Python must build it (`_m3f_handle`)."""
+    if not combos:
+        return None
+    run = _native_run(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                      markets, ctx, market_mode, refinery)
+    if run["handle"] is None or type(phases) is not list:
+        return None
+    by_phase = run["by_phase"]
+    for n, _f, _p in phases:
+        if n not in by_phase:
+            by_phase[n] = (float(phase_market_kg(markets, n)),
+                           str(phase_market_key(markets, n)))
+    rec, ice = config.beneficiation_recovery, ctx.cargo_ice_frac
+    d = asteroid_row.get("density_gcm3")
+    body_kg = None
+    if config.model_body_resource_budget:
+        try:
+            body_kg = float(asteroid_row.get("estimated_mass_kg"))
+        except (TypeError, ValueError):
+            body_kg = None
+    return run["handle"].with_body(
+        (ctx.mineable_kg, ctx.throughput_cap_kg, ctx.structure_frac,
+         ctx.window_wait_yr, ctx.solar_w_per_kg, ctx.plant_w_per_kg_solar, ice,
+         (refinery, phases, rec),
+         None if d is None or pd.isna(d) else float(d), float(bulk_value),
+         float(ctx.synodic_yr), float(ctx.array_oversize_factor), body_kg,
+         lambda p, f: _hold_refining(refinery, phases, p, f, True, rec),
+         lambda p, f: _hold_refining(refinery, phases, p, f, False, rec),
+         lambda p, f: _cargo_water_kg(asteroid_row, phases, p, f, True, config, ice),
+         lambda p, f: _cargo_water_kg(asteroid_row, phases, p, f, False, config, ice)),
+        by_phase)
+
+
 def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
                  bound_on, window_wait_yr, prefilter2, ctx, isru_allowed,
                  bulk_value, ops_df, phases, markets, market_mode, refinery,
@@ -11136,15 +11280,25 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
     `(best_key, best, won)` as the loop leaves them."""
     grid, props = _native_loop_grid(combos, config)
     # the loop's `isru_modes`, per propellant in first-appearance order
-    isru_modes, isru_ratios = [], []
-    for propellant in props:
-        modes, ratio = [False], None
-        if config.use_isru_return_propellant:
-            ratio = isru_feed_kg_per_kg_propellant(asteroid_row, propellant, config)
-        if ratio is not None:
-            modes = [False, True] if isru_allowed else [True]
-        isru_modes.append(modes)
-        isru_ratios.append(None if ratio is None else float(ratio))
+    # calc 1.49.17: the body's water fraction read once, not once a propellant
+    if not config.use_isru_return_propellant:
+        isru_ratios = [None] * len(props)
+    else:
+        isru_ratios, water = [], None
+        for propellant in props:
+            consts = propellant.get(_ISRU_CONSTS_KEY, _UNSET)
+            if consts is _UNSET:
+                ratio = isru_feed_kg_per_kg_propellant(
+                    asteroid_row, propellant, config)
+            elif consts is None:
+                ratio = None
+            else:
+                if water is None and consts[0] != "regolith":
+                    water = _row_water_fraction(asteroid_row)
+                ratio = _isru_feed_ratio(consts, water, config)
+            isru_ratios.append(None if ratio is None else float(ratio))
+    flown = [False, True] if isru_allowed else [True]
+    isru_modes = [[False] if r is None else flown for r in isru_ratios]
 
     def handle(ci, isru):
         """The combo's search handle, built by `_m3f_handle` as the Python loop builds it."""
@@ -11206,7 +11360,9 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
     best_key, best, won_i, counts = grid.run(
         isru_modes, dv_resolved, [m == "rtg" for m in power_modes], bound_on,
         window_wait_yr, prefilter2, ctx.ops, ctx.solar_w_per_kg,
-        ctx.structure_frac, handle, stage1, stage2, bound, combo, isru_ratios)
+        ctx.structure_frac, handle, stage1, stage2, bound, combo, isru_ratios,
+        _native_body(asteroid_row, combos, config, bulk_value, ops_df, phases,
+                     markets, ctx, market_mode, refinery))
     _PREFILTER_COUNTS[0] += counts[0]
     _BOUND_COUNTS[0] += counts[1]
     _FRAME_COUNTS[0] += counts[2]
@@ -11293,10 +11449,6 @@ def evaluate_asteroid(
     best_phase_value = (asteroid_best_phase_usd_per_kg(asteroid_row, minerals)
                         if config.use_beneficiation else bulk_value)
 
-    # Return modes worth flying to this body, each with its own best
-    # rendezvous apsis already resolved against the destination.
-    dv_options = asteroid_dv_options(asteroid_row, config)
-
     if combos is None:
         combos = candidate_combos(catalogs, config)
 
@@ -11373,18 +11525,13 @@ def evaluate_asteroid(
     # three call sites below re-read them out of the dict and re-ran `float()` /
     # `bool()` / `str()` on every (combo × Δv × ISRU) iteration, for a list this
     # asteroid has two or three entries in.  Values and types are unchanged; only
-    # the conversions stop repeating.
-    dv_resolved = [
-        (i,
-         float(o["dv_out_m_s"]),
-         float(o["dv_ret_m_s"]),
-         float(o.get("tps_frac", config.heat_shield_frac_of_payload)
-               if bool(o["aero"]) else 0.0),
-         bool(o["aero"]),
-         str(o["rendezvous_apsis"]),
-         float(o.get("dv_capture_m_s", 0.0)))
-        for i, o in enumerate(dv_options)
-    ]
+    # the conversions stop repeating.  The options are the return modes worth
+    # flying to this body, each with its best rendezvous apsis already resolved
+    # against the destination; from Rust where it answers (calc 1.49.17).
+    dv_resolved = _native_dv_options(asteroid_row, config)
+    if dv_resolved is None:
+        dv_resolved = _resolve_dv_options(
+            asteroid_dv_options(asteroid_row, config), config)
 
     # v1.41.0: the combo bound, resolved once per asteroid.  See
     # `_combo_key_bound`; off, or under a regime its proof does not cover,

@@ -80,6 +80,10 @@ planted_link_defect = []
 # the last repair aims half a percent off its margin.
 planted_layout_defect = []
 planted_aim_defect = []
+# ...and in a body's handle (calc 1.49.17): the first body's synodic period kept
+planted_body_defect = []
+# ...and in the native Delta-v options (calc 1.49.17): one ulp of dv_out
+planted_dv_defect = []
 planted_bound_defect = []
 # ...and in the native combo loop (L2): each body's first Delta-v option is
 # never flown, so `loop_ab.py` must see winners move.

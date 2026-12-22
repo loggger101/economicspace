@@ -186,6 +186,7 @@ fn slot(name: &str) -> Option<Slot> {
 
 /// The knapsack's inputs, read once per `run`: `(refinery, phases, recovery)`
 /// exactly as calc's two callbacks close over them.
+#[derive(Debug)]
 pub(crate) struct Native {
     phases: Vec<(String, f64, f64)>,
     refinery: Option<(Vec<(String, f64)>, f64)>,

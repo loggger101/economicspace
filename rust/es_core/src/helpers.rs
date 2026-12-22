@@ -147,7 +147,7 @@ pub fn fleet_refinement(f_best: i64, ladder: &[i64], f_min: i64, f_max: i64) -> 
 }
 
 /// The config dials `programme_options` reads.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ProgrammeDials {
     pub nre_amortization_missions: i64,
     pub model_programme_calendar: bool,
