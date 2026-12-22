@@ -4019,15 +4019,22 @@ def isru_feed_kg_per_kg_propellant(
         propellant[_ISRU_CONSTS_KEY] = consts
     if consts is None:
         return None
-    material, ratio = consts
+    # v1.24.0: the WATER fraction, not all the ice; see _row_water_fraction.
+    return _isru_feed_ratio(
+        consts, None if consts[0] == "regolith"
+        else _row_water_fraction(asteroid_row), config)
 
+
+def _isru_feed_ratio(consts, ice_frac, config: CalcConfig) -> Optional[float]:
+    """`isru_feed_kg_per_kg_propellant` once both halves are in hand (calc
+    1.49.17): `_isru_propellant_consts`' pair and the body's water fraction,
+    which a regolith row does not read."""
+    material, ratio = consts
     if material == "regolith":
         # Reaction mass is the body itself; no volatiles needed and no
         # separation loss, because nothing is being separated.
         return ratio
 
-    # v1.24.0: the WATER fraction, not all the ice; see _row_water_fraction.
-    ice_frac = _row_water_fraction(asteroid_row)
     if ice_frac <= 0.0:
         return None
 
@@ -11117,15 +11124,25 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
     `(best_key, best, won)` as the loop leaves them."""
     grid, props = _native_loop_grid(combos, config)
     # the loop's `isru_modes`, per propellant in first-appearance order
-    isru_modes, isru_ratios = [], []
-    for propellant in props:
-        modes, ratio = [False], None
-        if config.use_isru_return_propellant:
-            ratio = isru_feed_kg_per_kg_propellant(asteroid_row, propellant, config)
-        if ratio is not None:
-            modes = [False, True] if isru_allowed else [True]
-        isru_modes.append(modes)
-        isru_ratios.append(None if ratio is None else float(ratio))
+    # calc 1.49.17: the body's water fraction read once, not once a propellant
+    if not config.use_isru_return_propellant:
+        isru_ratios = [None] * len(props)
+    else:
+        isru_ratios, water = [], None
+        for propellant in props:
+            consts = propellant.get(_ISRU_CONSTS_KEY, _UNSET)
+            if consts is _UNSET:
+                ratio = isru_feed_kg_per_kg_propellant(
+                    asteroid_row, propellant, config)
+            elif consts is None:
+                ratio = None
+            else:
+                if water is None and consts[0] != "regolith":
+                    water = _row_water_fraction(asteroid_row)
+                ratio = _isru_feed_ratio(consts, water, config)
+            isru_ratios.append(None if ratio is None else float(ratio))
+    flown = [False, True] if isru_allowed else [True]
+    isru_modes = [[False] if r is None else flown for r in isru_ratios]
 
     def handle(ci, isru):
         """The combo's search handle, built by `_m3f_handle` as the Python loop builds it."""
