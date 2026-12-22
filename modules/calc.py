@@ -89,7 +89,7 @@ import sys
 import warnings
 from dataclasses import dataclass
 from datetime import datetime
-from typing import (Any, Dict, Iterator, List, Mapping, NamedTuple, Optional,
+from typing import (Any, Callable, Dict, Iterator, List, Mapping, NamedTuple, Optional,
                     Tuple, Union)
 
 import numpy as np
@@ -1422,7 +1422,7 @@ class CalcConfig:
     #                                       measured to say so
     #     versions.md > Module changelogs   this module's own stamp-by-stamp
     #                                       record: Stage 4 changelog
-    pipeline_version: str = "1.49.13"
+    pipeline_version: str = "1.49.14"
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -9538,6 +9538,352 @@ def _rung_gross_ceiling(
     return top + _BOUND_REL * (abs(top) + spread)
 
 
+def _payload_bound(
+    vehicle:        Row,
+    propellant:     Row,
+    bulk:           float,
+    ops_df:         pd.DataFrame,
+    config:         CalcConfig,
+    phases:         Optional[List[Tuple[str, float, float]]],
+    isru:           bool,
+    ctx:            "AsteroidContext",
+    market_mode:    Optional[str],
+    power_mode:     Optional[str],
+    tps_frac:       float,
+    sizing_consts:  Tuple[float, Optional[float], Optional[float],
+                          float, float, float],
+    pass1:          Dict[str, float],
+    leo_cap:        float,
+    payload_ub:     float,
+    duration_floor: float,
+) -> Tuple[Optional[Tuple[float, float]], Callable[[float], float], float]:
+    """`(key, floor, payload_max)`: the combo bound priced at the payload flown.
+
+    calc 1.49.14.  `_combo_key_bound`'s first bound sells the largest payload
+    and pays for an EMPTY return vehicle.  Here the cost floor is a function
+    C(m, F) of the payload m and the feed F, the sale a function G(m, F), and
+    the key is the best of G - C and G / C over every (m, F) a mission can fly.
+    `floor(m)` is C(m, m), under every total of a mission flying m (a feed is
+    never less than its payload); verify.py check 8 holds every rung to it.
+    `key` is None where nothing is concluded; the caller keeps the lesser of
+    this key and its own.  `power_mode` None leaves the plant out.
+
+    PAYLOAD.  No solve is returned unless its settled stack fits the vehicle,
+    `m_launch <= leo_cap (1 + launch_capacity_rtol)`, with the hardware and the
+    electric stage it flies.  Divided by k_out R_out that is
+        rig + W + base_home + (k s R (1 + f) - 1) m + plant <= budget
+    (R is 1 under ISRU, whose return fuel is not launched), k, R and f at
+    pass 1's values, which no later pass goes under.  This reads the settled
+    stack, never the sizing loop's convergence: a loop that ran out of passes
+    or damped is held to the same gate.
+
+    STAGE.  The stage flown was sized by `_ep_units_kg` or `_ep_stage_kg` on
+    the fuel of a cascade solved at capacity, whose payload is at least the
+    one flown.  Its outbound fuel is `a`, the full vehicle's; its return fuel
+    at least b = k s (R - 1)((1 + f) m + d0 + carried).  With e the stage's
+    mass per kg of fuel, one stage has mass e (a + b), and two units no less
+    (Cauchy-Schwarz, `_ep_units_kg`).  Its launch mass W counts a kilogram
+    flown home w = k s R times: w e (a + b) for a stage flown home,
+    e (sqrt(a) + sqrt(w b))^2 for two units at the split that is chosen, and
+    the lesser of the two is what `_ep_units_kg` flies.  Two units beat one
+    only while b < a (w - 1)^2 / 4 w; where the empty vehicle's return fuel is
+    past that, every pass sized one stage flown home, and the cascade the stage
+    flown was sized on already carried the one before it: at least the empty
+    vehicle's, less the loop's 1% tolerance where a damped state is a blend.
+    Boil-off moves w and b between passes, so that step is not taken with it
+    on.  Under ISRU the model sizes the stage on `max_return_payload_kg`'s
+    placeholder load, whose return fuel is zero and whose outbound fuel is the
+    rig's and the empty vehicle's: `a` is pass 1's, b is zero and w is 1.
+    Under `size_ep_on_flown_load` no stage is claimed.
+
+    PLANT.  `processing_power_w` at a stay of max(floor, F / rate): digging
+    draws dig x min(F, F0) / floor, F0 the feed the floor stay digs, and
+    concentrating at least its rate at the largest feed.  Water, refining and
+    ISRU processing add to it and are left out.
+
+    TIME.  The stay is at least max(floor, F / rate) plus the window wait, and
+    an electric mission lasts at least its thrust time plus the stay.
+
+    PROGRAMME.  Development is split over at most the largest programme the
+    ladder prices; a programme of one buys its rig whole.
+
+    WHY VERTICES ARE ENOUGH.  C is concave in (m, F) on each side of F0 (W is
+    the lesser of a linear and a concave function, the plant's draw is a min)
+    and G is linear on each cone between two fill lines m = S_j F, S_j the
+    share of the feed the best j phases make up.  G - C is then convex and
+    C - x G concave on each cell, so both are extreme at a cell's corners.
+    Below F0 the payload limit is taken with no plant, above it with F0's.
+
+    Re-prove what a change touches: the settled launch gate, `_ep_units_kg`,
+    `processing_power_w`, `_mission_cost_tail`'s lines, `programme_options`,
+    or the knapsack.
+    """
+    slack = 1.0 + _BOUND_REL
+    (dv_penalty, thruster_eff_row, thruster_kg_per_n_row,
+     tank_frac, isp_s_val, boiloff_pct) = sizing_consts
+    if not config.model_tank_mass:
+        tank_frac = 0.0
+    (hw_per_kg, _life_yr, salvage, max_trips_raw,
+     lander_per_kg, capsule_earth_per_kg, berthing_per_kg,
+     power_per_w, rtg_per_w, ep_drive_per_kw, tank_per_kg,
+     ops_per_year, tps_per_kg,
+     recovery_earth, licensing_earth, recovery_depot, licensing_depot,
+     liability_cost, _launch_ins_raw,
+     nre_total, autonomy_nre_total, _wacc_rate) = _ops_cost_constants(ops_df)
+    d0 = config.return_vehicle_dry_kg
+    r_out, r_ret = float(pass1["r_out"]), float(pass1["r_ret"])
+    k_out, k_ret = float(pass1["k_out"]), float(pass1["k_ret"])
+    f = max(0.0, float(ctx.structure_frac))
+    grow = 1.0 + f
+    ks = k_ret * (1.0 + tps_frac)
+    beta = ks * (r_ret - 1.0)                  # return fuel per kg flown home
+    esc = k_out * (r_out - 1.0)                # outbound fuel per kg at the body
+    w = ks * r_ret
+    home = ks * (1.0 if isru else r_ret)       # launched per kg flown home
+    per_payload = home * grow - 1.0
+    base_home = home * d0
+    budget = (leo_cap * (1.0 + float(getattr(config, "launch_capacity_rtol", 0.0)))
+              * slack / (k_out * r_out)
+              - config.mining_hardware_kg - base_home)
+
+    # ── The electric stage per kg of fuel ────────────────────────────────────
+    e_kg = e_w = a = sized = carried = root_a = 0.0
+    units = 0                                  # 0 left behind, 1 one flown home, 2 either
+    staged = (config.model_low_thrust_time and dv_penalty > 1.0
+              and not config.size_ep_on_flown_load)
+    if staged:
+        eff_used, thruster_kg_per_n, ppu_kg_per_kw = _ep_device_consts(
+            True, thruster_eff_row, thruster_kg_per_n_row,
+            ctx.ops[3], ctx.ops[4], ctx.ops[6])
+        e_kg, e_w, _tn, _ty = _ep_stage_kg(
+            {"m_outbound_prop": 1.0, "m_return_prop": 0.0}, isp_s_val,
+            eff_used, ctx.solar_w_per_kg, ppu_kg_per_kw, thruster_kg_per_n,
+            config)
+        e_kg = e_kg / slack
+        e_w = e_w / slack
+        a = float(pass1["m_outbound_prop"]) / slack
+        if not isru:
+            sized = beta
+            root_a = math.sqrt(a)
+            if config.separate_ep_units:
+                units = 2
+                if (not (config.model_propellant_boiloff and boiloff_pct > 0)
+                        and a * slack * slack * (w - 1.0) * (w - 1.0)
+                        < 4.0 * w * beta * d0):
+                    units = 1
+            elif config.carry_ep_home:
+                units = 1
+            if units == 1:
+                carried = max(0.0, 0.99 * (e_kg * (a + beta * d0)) - 0.01)
+
+    def stage(m: float) -> Tuple[float, float]:
+        """`(launch mass, watts)` of the stage under payload m."""
+        fuel = a + sized * (grow * m + d0 + carried)
+        if units == 0:
+            return e_kg * fuel, e_w * fuel
+        one = w * (e_kg * fuel)
+        if units == 2:
+            two = root_a + math.sqrt(w * (fuel - a))
+            two = e_kg * (two * two) / slack
+            if two < one:
+                one = two
+        return one, e_w * fuel
+
+    # ── The plant ────────────────────────────────────────────────────────────
+    rate = (config.mining_hardware_kg
+            * config.mining_rate_kg_per_day_per_kg_rig * 365.25)
+    stay_floor = config.station_keeping_floor_yr
+    feed_floor = rate * stay_floor if rate > 0 else math.inf
+    feed_ub = max(payload_ub, min(ctx.throughput_cap_kg, ctx.mineable_kg))
+    ep_rated = plant_rated = 1.0
+    if config.model_rated_array_cost and ctx.solar_w_per_kg > 0:
+        ep_rated = ctx.ops[2] / ctx.solar_w_per_kg
+        plant_rated = ep_rated * ctx.array_oversize_factor
+    if power_mode == "rtg":
+        plant_kg_w, plant_usd_w = ctx.ops[5], rtg_per_w
+    else:
+        plant_kg_w, plant_usd_w = ctx.plant_w_per_kg_solar, power_per_w * plant_rated
+    dig_w = ben_w = 0.0
+    if power_mode is not None and stay_floor > 0:
+        dig_w = max(0.0, ctx.ops[0]) / (stay_floor * 365.25 * 24.0)
+        if rate > 0:
+            ben_w = (max(0.0, ctx.ops[1]) * rate
+                     / (max(feed_ub, feed_floor) * 365.25 * 24.0) / slack)
+    if not plant_usd_w >= 0.0:
+        plant_usd_w = 0.0
+    dig_raw = dig_w if isru or config.model_raw_excavation_power else 0.0
+
+    def plant(m: float, feed: float, conc: bool) -> float:
+        """Watts to dig `feed`, and to concentrate it to m."""
+        dug = feed if feed < feed_floor else feed_floor
+        return dig_w * dug + ben_w * m if conc else dig_raw * dug
+
+    def largest(feed: float, conc: bool) -> float:
+        """The largest payload whose stack fits, digging at least `feed`."""
+        def stack(m):
+            """What the payload adds to the launch, in kg at the body."""
+            kg = per_payload * m + stage(m)[0]
+            if plant_kg_w > 0:
+                kg += plant(m, feed, conc) / plant_kg_w
+            return kg
+        if stack(payload_ub) <= budget:
+            return payload_ub
+        if stack(0.0) > budget:
+            return 0.0
+        lo, hi = 0.0, payload_ub
+        for _ in range(20):
+            mid = 0.5 * (lo + hi)
+            if stack(mid) > budget:
+                hi = mid
+            else:
+                lo = mid
+        return hi
+
+    # ── The cost floor ───────────────────────────────────────────────────────
+    arch = delivery_architecture(config.delivery_destination)
+    if arch.get("needs_lander"):
+        capsule_per_kg = lander_per_kg
+    elif arch["returns_to_earth"]:
+        capsule_per_kg = capsule_earth_per_kg
+    else:
+        capsule_per_kg = berthing_per_kg
+    if arch["returns_to_earth"]:
+        recovery, licensing = recovery_earth, licensing_earth
+    else:
+        recovery, licensing = recovery_depot, licensing_depot
+    price_leo = float(vehicle["usd_per_kg_to_leo"])
+    prop_per_kg = float(propellant["cost_usd_per_kg"])
+    ret_per_kg = config.isru_processing_usd_per_kg if isru else prop_per_kg
+    cont = 1.0 + config.contingency_fraction
+    n_cfg = max(1, int(config.nre_amortization_missions))
+    cap = 0
+    if (config.model_rig_service_life and config.model_rig_trip_limit
+            and max_trips_raw > 0):
+        cap = max(1, int(max_trips_raw))
+    mode = market_mode if market_mode is not None else _market_mode(config)
+    # the largest programme the ladder can price; 0 is no limit claimed
+    if mode == "single_mission":
+        n_max = 1
+    elif not config.optimise_programme_scale or not config.model_rig_service_life:
+        n_max = n_cfg
+    elif cap:
+        n_max = max(n_cfg, int(config.max_fleet_ships)) * cap
+    else:
+        n_max = 0
+    rig_flown = 1.0                            # as `_combo_key_bound` shares it
+    if config.model_repeat_manifest and mode != "single_mission":
+        if not config.optimise_programme_scale:
+            rig_flown = (math.ceil(n_cfg / cap) if cap else 1) / n_cfg
+        else:
+            rig_flown = 1.0 / cap if cap else 0.0
+    rig_kg = config.mining_hardware_kg * rig_flown
+    rig_usd = 0.0
+    if n_max == 1:
+        rig_usd = config.mining_hardware_kg * hw_per_kg
+    elif cap:
+        rig_usd = config.mining_hardware_kg * hw_per_kg * (1.0 - salvage) / cap
+    nre_usd = 0.0
+    if n_max and nre_total >= 0.0 and autonomy_nre_total >= 0.0:
+        overlap = min(max(config.nre_recurring_overlap_fraction, 0.0), 1.0)
+        nre_usd = (nre_total * (1.0 - overlap) + autonomy_nre_total) / n_max
+    fixed = (rig_usd + nre_usd + recovery + licensing
+             + (liability_cost if config.charge_insurance and liability_cost > 0
+                else 0.0))
+    if staged:
+        duration_floor = max(duration_floor, config.ep_target_thrust_yr
+                             + stay_floor + ctx.window_wait_yr)
+        if duration_floor > config.max_mission_duration_yr * slack:
+            return _NO_RESULT_KEY, lambda _m: math.inf, 0.0
+    launch_per_kg = price_leo * (1.0 + esc * (1.0 + tank_frac)) + esc * prop_per_kg
+    built_once = not config.model_learning_curve
+
+    def cost(m: float, feed: float, conc: bool) -> float:
+        """The least a mission flying m off `feed` can cost."""
+        stage_kg, stage_w = stage(m)
+        plant_w = plant(m, feed, conc)
+        at_body = rig_kg + stage_kg + base_home + per_payload * m
+        if plant_kg_w > 0:
+            at_body += plant_w / plant_kg_w
+        ret_prop = beta * (grow * m + d0)
+        lines = (at_body * launch_per_kg + ret_prop * ret_per_kg + fixed
+                 + ops_per_year * duration_floor)
+        if feed > feed_floor:
+            lines += ops_per_year * ((feed - feed_floor) / rate)
+        if built_once:
+            lines += (d0 + f * m) * capsule_per_kg
+            lines += tps_frac * (grow * m + d0) * tps_per_kg
+            lines += tank_frac * (at_body * esc + ret_prop) * tank_per_kg
+            lines += stage_w * (power_per_w * ep_rated + ep_drive_per_kw / 1000.0)
+            lines += plant_w * plant_usd_w
+        return cont * lines * (1.0 - _BOUND_REL)
+
+    def floor(m: float) -> float:
+        """What any mission flying m costs at least."""
+        return cost(m, m, False)
+
+    # ── The corners ──────────────────────────────────────────────────────────
+    table = phases or []
+    if bulk < 0 or not all(p >= 0 for _n, _f, p in table):
+        return None, floor, payload_ub
+    per_kg = bulk
+    frac_sum = sum(q for _n, q, _p in table)
+    if frac_sum > 0:
+        per_kg = max(per_kg, sum(q * p for _n, q, p in table) / frac_sum)
+    gain = -math.inf                           # best G - C
+    ratio = math.inf                           # best C / G
+    payload_max = largest(0.0, False)
+    raw = min(payload_max, ctx.throughput_cap_kg)
+    corners = [(raw, raw, raw * per_kg, False)]
+    if feed_floor < raw:
+        corners.append((feed_floor, feed_floor, feed_floor * per_kg, False))
+    if config.use_beneficiation and table:
+        fill = []                              # (share of the feed, its value)
+        share = value = 0.0
+        for _n, q, p in sorted(table, key=lambda t: -t[2]):
+            share += q * config.beneficiation_recovery
+            value += q * config.beneficiation_recovery * p
+            fill.append((share, value, p))
+        for lo, hi in ((0.0, min(feed_floor, feed_ub)), (feed_floor, feed_ub)):
+            if hi <= lo:
+                continue
+            m_max = largest(lo, True)
+            if m_max <= 0:
+                continue
+            feeds = [hi]
+            if lo > 0:
+                feeds.append(lo)
+            for share, _v, _p in fill:
+                if share > 0 and lo < m_max / share < hi:
+                    feeds.append(m_max / share)
+            for feed in feeds:
+                below = below_v = 0.0
+                for share, value, p in fill:
+                    if share * feed <= m_max:
+                        corners.append((share * feed, feed, value * feed, True))
+                        below, below_v = share, value
+                        continue
+                    corners.append((m_max, feed, below_v * feed
+                                    + (m_max - below * feed) * p, True))
+                    break
+    for m, feed, gross, conc in corners:
+        if m > 0 and gross > 0:
+            total = cost(m, feed, conc)
+            gross = gross * slack
+            gain = max(gain, gross - total)
+            ratio = min(ratio, total / gross)
+    if payload_max <= 0:
+        return _NO_RESULT_KEY, floor, 0.0      # no stack fits, whatever it digs
+    if ratio == math.inf:
+        return None, floor, payload_max
+    if _selects_on_profit(config.selection_objective):
+        key = (0.0, max(gain, -cost(0.0, 0.0, False)))
+    elif gain > 0:
+        key = (1.0, gain)
+    else:
+        key = (0.0, -ratio)
+    return key, floor, payload_max
+
+
 def _combo_key_bound(
     asteroid_row:      Row,
     vehicle:           Row,
@@ -9553,8 +9899,15 @@ def _combo_key_bound(
     ctx:               Optional[AsteroidContext],
     market_mode:       Optional[str] = None,
     tps_frac:          Optional[float] = None,
+    power_mode:        Optional[str]   = None,
+    floors:            Optional[list]  = None,
 ) -> Tuple[Tuple[float, float], float, float, float]:
     """`(key, payload_ub, gross_ub, cost_lb)` for one combo, every result of it.
+
+    calc 1.49.14: `key` is the lesser of the bound described here and
+    `_payload_bound`'s, which prices the cost at the payload flown.  A combo is
+    one power source's then; with `power_mode` None it covers them all.
+    `floors`, a list check 8 passes, receives that bound's cost floor by payload.
 
     A combo is one `evaluate_combo` call: every concentration ratio, every
     overshoot repair, and every programme rung under each.  `key` is at least
@@ -9787,6 +10140,16 @@ def _combo_key_bound(
         key = (0.0, -(cost_lb / gross_ub))
     else:
         key = (-1.0, -cost_lb)
+    if payload_ub > 0 and gross_ub > 0:
+        flown, floor, most = _payload_bound(
+            vehicle, propellant, bulk, ops_df, config, phases, isru, ctx,
+            market_mode, power_mode, tps_frac, sizing_consts, pass1, leo_cap,
+            payload_ub, duration_floor)
+        payload_ub = min(payload_ub, most)
+        if floors is not None:
+            floors.append(floor)
+        if flown is not None and flown < key:
+            key = flown
     return (key, payload_ub, gross_ub, cost_lb)
 
 
@@ -10043,7 +10406,8 @@ _BOUND_COUNTS = [0, 0]
 
 def _bound_key(asteroid_row, vehicle, propellant, bulk_value_per_kg,
                dv_out_m_s, dv_ret_m_s, ops_df, config, phases, aero, isru,
-               ctx, market_mode, tps_frac, markets, refinery, dv_capture_m_s):
+               ctx, market_mode, tps_frac, markets, refinery, dv_capture_m_s,
+               power_mode):
     """`_combo_key_bound(...)[0]`, from Rust where it answers."""
     if (_NATIVE_BOUND and _NATIVE_FRAME and _ES_CORE is not None
             and ctx is not None):
@@ -10052,7 +10416,7 @@ def _bound_key(asteroid_row, vehicle, propellant, bulk_value_per_kg,
                         refinery)
         key = h.bound(dict(
             dv_out_m_s=dv_out_m_s, dv_ret_m_s=dv_ret_m_s, aero=aero,
-            tps_frac=tps_frac, isru=bool(isru), power_rtg=False,
+            tps_frac=tps_frac, isru=bool(isru), power_rtg=power_mode == "rtg",
             target_ratio=1.0, beneficiate=None, dv_capture_m_s=dv_capture_m_s,
             relax=False))
         if key is not None:
@@ -10062,7 +10426,7 @@ def _bound_key(asteroid_row, vehicle, propellant, bulk_value_per_kg,
     return _combo_key_bound(
         asteroid_row, vehicle, propellant, bulk_value_per_kg, dv_out_m_s,
         dv_ret_m_s, ops_df, config, phases, aero, isru, ctx, market_mode,
-        tps_frac=tps_frac)[0]
+        tps_frac=tps_frac, power_mode=power_mode)[0]
 
 
 def _m3f_solve(h, cand: Dict[str, Any]):
@@ -10698,14 +11062,14 @@ def _native_loop(asteroid_row, combos, config, dv_resolved, power_modes,
             ctx.structure_frac, window_wait_yr, dv_out, dv_ret, dv_tps,
             isru, config)
 
-    def bound(ci, di, isru):
+    def bound(ci, di, isru, pm):
         """The combo's bound (`_bound_key`), as the Python loop calls it."""
         vehicle, propellant = combos[ci]
         _i, dv_out, dv_ret, dv_tps, dv_aero, _ap, dv_capture = dv_resolved[di]
         return _bound_key(
             asteroid_row, vehicle, propellant, bulk_value, dv_out, dv_ret,
             ops_df, config, phases, dv_aero, isru, ctx, market_mode, dv_tps,
-            markets, refinery, dv_capture)
+            markets, refinery, dv_capture, power_modes[pm])
 
     def combo(ci, di, isru, pm):
         """One candidate through `evaluate_combo` (key only), as the Python loop evaluates it."""
@@ -11018,17 +11382,17 @@ def evaluate_asteroid(
                             window_wait_yr, dv_out, dv_ret, dv_tps,
                             isru, config):
                         continue
-                # v1.41.0: the bound is the same for every power source, so
-                # it is priced once here.  calc 1.49.12: every slot that
-                # reaches this point is collected first, and searched below.
-                bound = None
+                # calc 1.49.12: every slot that reaches this point is
+                # collected first, with its bound, and searched below.  calc
+                # 1.49.14: the bound is each power source's own.
                 for power_mode in power_modes:
-                    if bound_on and bound is None:
+                    bound = None
+                    if bound_on:
                         bound = _bound_key(
                             asteroid_row, vehicle, propellant, bulk_value,
                             dv_out, dv_ret, ops_df, config, phases, dv_aero,
                             isru, ctx, market_mode, dv_tps, markets,
-                            refinery, dv_capture)
+                            refinery, dv_capture, power_mode)
                     slots.append((vehicle, propellant, dv_out, dv_ret, dv_aero,
                                   isru, dv_apsis, power_mode, dv_capture,
                                   dv_tps, bound))

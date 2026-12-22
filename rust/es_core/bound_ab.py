@@ -53,7 +53,7 @@ def bits(k):
 
 def bound_key(asteroid_row, vehicle, propellant, bulk, dv_out, dv_ret, ops_df,
               config, phases, aero, isru, ctx, market_mode, tps, markets,
-              refinery, dv_capture):
+              refinery, dv_capture, power_mode):
     """Both arms, alternating order; returns Python's key."""
     before = calc._BOUND_COUNTS[1]
     arms = ["py", "rs"] if n["calls"] % 2 == 0 else ["rs", "py"]
@@ -63,11 +63,11 @@ def bound_key(asteroid_row, vehicle, propellant, bulk, dv_out, dv_ret, ops_df,
         if arm == "py":
             out[arm] = PY(asteroid_row, vehicle, propellant, bulk, dv_out, dv_ret,
                           ops_df, config, phases, aero, isru, ctx, market_mode,
-                          tps_frac=tps)[0]
+                          tps_frac=tps, power_mode=power_mode)[0]
         else:
             out[arm] = RS(asteroid_row, vehicle, propellant, bulk, dv_out, dv_ret,
                           ops_df, config, phases, aero, isru, ctx, market_mode,
-                          tps, markets, refinery, dv_capture)
+                          tps, markets, refinery, dv_capture, power_mode)
         t[arm] = time.perf_counter() - t0
     n["calls"] += 1
     if calc._BOUND_COUNTS[1] > before:

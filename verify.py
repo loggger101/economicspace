@@ -167,6 +167,7 @@ import contextlib
 import dataclasses
 import io
 import json
+import math
 import os
 import sys
 import time
@@ -870,6 +871,11 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
     resized load) always runs before its parent prices the ceiling, never
     between the ceiling and the ladder.  A searched cell that sells nothing
     capped, or never breaks a ceiling `_PLANTED_FLOOR` times too low, fails.
+
+    calc v1.49.14: `_payload_bound`'s floor is a function of the payload, so
+    every solve's rungs are also held to the floor at the payload it flew.
+    The cheapest rung since the last solve is the next solve's: a nested solve
+    finishes before its parent's ladder, or flies less than its parent.
     """
     calc = sys.modules["modules.calc"]
     # The Rust ladder (ECONOMICSPACE_RUST=1, prototype) prices a rung's tail
@@ -899,22 +905,27 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
                  gross=0, payload=0, planted=0, unbounded=0,
                  ladders=0, sales=0, ceiling=0, planted_ceiling=0,
                  rust_rungs=0, rust_planted=0, key_solves=0, rust_sales=0,
-                 rust_solves=0)
-    state = {"cur": None, "best": None, "ceil": None}
+                 rust_solves=0, flown=0, flown_held=0, planted_flown=0)
+    state = {"cur": None, "best": None, "ceil": None, "floor": None,
+             "low": math.inf}
 
     def evaluate_combo(asteroid_row, vehicle, propellant, bulk_value_per_kg,
                        dv_out_m_s, dv_ret_m_s, ops_df, config, **kw):
         """The real `evaluate_combo`, with its bound priced first and held to it."""
+        floors = []
         bound = calc._combo_key_bound(
             asteroid_row, vehicle, propellant, bulk_value_per_kg, dv_out_m_s,
             dv_ret_m_s, ops_df, config, kw.get("phases"), kw.get("aero"),
             kw.get("isru", False), kw.get("ctx"), kw.get("market_mode"),
-            tps_frac=kw.get("tps_frac"))
+            tps_frac=kw.get("tps_frac"), power_mode=kw.get("power_mode"),
+            floors=floors)
         stats["combos"] += 1
         stats["unbounded"] += bound[0] == calc._NO_BOUND_KEY
         if state["best"] is not None and bound[0] <= state["best"]:
             stats["prunable"] += 1
         state["cur"] = bound
+        state["floor"] = floors[0] if floors else None
+        state["low"] = math.inf
         try:
             res = orig_ec(asteroid_row, vehicle, propellant, bulk_value_per_kg,
                           dv_out_m_s, dv_ret_m_s, ops_df, config, **kw)
@@ -934,10 +945,21 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
         if cur is None:
             return False
         stats["rungs"] += 1
+        state["low"] = min(state["low"], total)
         stats["cost"] += total < cur[3]
         hit = total < cur[3] * _PLANTED_FLOOR
         stats["planted"] += hit
         return hit
+
+    def flown(payload) -> None:
+        """A solve's cheapest rung against the floor at the payload it flew."""
+        low, state["low"] = state["low"], math.inf
+        if state["floor"] is None or low == math.inf:
+            return
+        least = state["floor"](payload)
+        stats["flown_held"] += 1
+        stats["flown"] += low < least
+        stats["planted_flown"] += low < least * _PLANTED_FLOOR
 
     def tail(*a, **k):
         """Every programme rung Python prices, against the floor."""
@@ -975,6 +997,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
                     stats["rust_solves"] += 1
                     stats["payload"] += float(ev[1]) > cur[1]
                     stats["gross"] += float(ev[2]) > cur[2]
+                    flown(float(ev[1]))
             else:
                 state["ceil"] = ev[1]
                 stats["ladders"] += ev[1] is not None
@@ -994,6 +1017,7 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
             stats["key_solves"] += bool(k.get("key_only"))
             stats["payload"] += float(res["max_payload_kg"]) > cur[1]
             stats["gross"] += float(res["gross_value_usd"]) > cur[2]
+            flown(float(res["max_payload_kg"]))
         return res
 
     def ceiling(*a, **k):
@@ -1049,8 +1073,10 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
                           prune_dominated_rungs=False, **override)
             m.CALC_CONFIG.prune_dominated_combos = True
             m.CALC_CONFIG.prune_dominated_rungs = True
-            bad = stats["key"] + stats["cost"] + stats["gross"] + stats["payload"]
+            bad = (stats["key"] + stats["cost"] + stats["gross"]
+                   + stats["payload"] + stats["flown"])
             blind = stats["rungs"] == 0 or stats["planted"] == 0
+            blind |= stats["flown_held"] == 0 or stats["planted_flown"] == 0
             # Rust mode: the rungs only the hook sees must be able to fail too
             # (a searched cell has a ladder for Rust to price)
             blind |= rust and "search" in name and stats["rust_planted"] == 0
@@ -1064,6 +1090,9 @@ def check_bound(m, names: List[str], report: Optional[Dict[str, Dict[str, int]]]
                   f"{100.0 * stats['prunable'] / max(1, stats['combos']):.1f}%"
                   f"{'' if good else '  FAIL'}"
                   + ("  (CHECK COULD NOT FAIL)" if blind else ""))
+            print(f"  {name:13s} floor at the payload flown: {stats['flown_held']} "
+                  f"solves held | violations {stats['flown']} | planted "
+                  f"x{_PLANTED_FLOOR} caught on {stats['planted_flown']}")
             if rust:
                 print(f"  {name:13s} Rust ladder:  {stats['rust_rungs']:8d} rungs "
                       f"priced in Rust alone, planted caught on "

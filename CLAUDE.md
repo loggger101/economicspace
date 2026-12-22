@@ -90,7 +90,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.49.13`, master `1.100.0` (checked by `verify_docs.py` check 2; the master
+calc `1.49.14`, master `1.100.1` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -289,6 +289,7 @@ Traps in that table:
 | `verify.py baseline / check / invariants` | the release checks; list in its own header | full `check` ~30 min; `--skip prune parallel` ~5 min |
 | `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md MODEL.md CLAUDE.md versions.md LESSONS.md` audits a reorganisation for dropped numbers |
 | `.github/workflows/rust.yml` | es_core built on Linux x86-64 and arm64 and held to calc's Python there (catalog-free checks, shadow, e2e, two plants) | same-host agreement only; the full gate stays local |
+| `campaign/bound_destinations.py` | check 8 at every destination, from the cached price release | run after any change to a bound |
 | `verify_stage1.py` | pinned catalog release vs data contract, and the bytes on disk | never writes the catalog |
 | `tree_check.py` | disk content vs git index (shim over `samebytes.tree`) | run first by every harness |
 | `platform_check.py` | libm/numpy/pandas against `platform_reference.json` (shim over `samebytes.parity`) | a library version is not a defect; `--lock requirements-lock.txt` names which packages differ from the lock |
@@ -519,7 +520,8 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   a pickle of the parsed catalog, trusted only while the CSV's and the
   pickle's sha256 match under the same pandas, numpy and Python. Never a
   synced or shared folder (it is unpickled); a change to `_read_catalog_csv`
-  re-runs `campaign/catalog_cache_check.py` under both pandas versions.
+  re-runs `campaign/catalog_cache_check.py` under both pandas versions. It is
+  keyed by the catalog's path, so each new input folder writes another copy.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
   a change to how `_price_programme` builds that entry changes both.
@@ -741,7 +743,10 @@ must catch a planted floor. A change to a cost line, pass 1's inputs or the
 knapsack re-proves the term it touches; the proof covers WACC off only. The
 highest-bound combo is searched first (the seed, calc 1.49.12): before its
 place a slot is skipped only on `seed_key > bound`, strict, or a tie's winner
-moves.
+moves. `_payload_bound` (calc 1.49.14) prices the cost at the payload flown and
+rests on the settled launch check, never on the loop converging. **A bound right
+at cislunar can be wrong elsewhere**: after any change to one, run
+`campaign/bound_destinations.py`, since `verify.py` sees one destination.
 
 **So is branch-and-bound over programme rungs** (calc 1.42.0,
 `_rung_gross_ceiling`, `prune_dominated_rungs`): the rung's cost exact, its
