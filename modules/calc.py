@@ -820,6 +820,16 @@ class CalcConfig:
     # releases, one-way unless `carry_ep_home`.  The opt-in Rust sizing loop
     # does not model it: with it on, the loop runs in Python.
     separate_ep_units:         bool  = True
+    # Off, the sizing loop picks one stage or two afresh on every pass, by the
+    # launch mass of that pass's loads, and can hold to one that never closes
+    # while the other flies.  On, each is solved to the end on its own and the
+    # better mission flies.
+    search_ep_layout:          bool  = True
+    # A mission that settles over a ceiling (launch mass, feed, volume, plant)
+    # is solved again at the payload that meets it, and that solve can settle a
+    # hair over in turn.  Off, it is refused after three.  On, a fourth aims 1%
+    # under the ceiling, the tolerance the sizing loop settles to.
+    finish_settle_repairs:     bool  = True
     # Off, every flight of a programme is priced with a rig aboard, though F
     # rigs serve N flights and stay where they dig.  On, the N - F repeat
     # flights are priced without one, at the same cargo.  Cargo the freed
@@ -4457,6 +4467,23 @@ def _ep_stage_kg(
     return array_kg + ppu_kg + thruster_kg, ep_power_w, ep_thrust_n, ep_thrust_yr
 
 
+# A mission settled over a ceiling is solved again this many times at the
+# payload that meets it, and once more (`finish_settle_repairs`) at `_LAST_AIM`
+# of that payload.  The overshoot does not shrink from one repair to the next.
+_EXACT_REPAIRS = 3
+_LAST_AIM = 0.99
+
+
+def _exact(res: Dict[str, float]) -> bool:
+    """Whether a candidate was priced without the last repair."""
+    return res.get("settle_repairs", 0) <= _EXACT_REPAIRS
+
+
+def _max_settle_repairs(config: CalcConfig) -> int:
+    """How many settle repairs a candidate is given before it is refused."""
+    return _EXACT_REPAIRS + bool(config.finish_settle_repairs)
+
+
 def _ep_units_kg(
     cascade:           Dict[str, float],
     isp_s:             float,
@@ -4468,6 +4495,7 @@ def _ep_units_kg(
     tps_frac:          float,
     tank_frac:         float,
     isru:              bool,
+    layout:            Optional[str] = None,
 ) -> Tuple[float, float, float, float, float]:
     """Two electric units, one per leg, or one shared stage flown home,
     whichever costs less launch mass (`separate_ep_units`, rc-246).
@@ -4495,6 +4523,9 @@ def _ep_units_kg(
     m_o / t_o + m_r / t_r >= (m_o + m_r) / (t_o + t_r), on power and on thrust
     alike.  So the pre-filter's and the combo bound's shared-stage floor stays
     a floor under this architecture.
+
+    `layout` holds the choice for a whole solve (`search_ep_layout`): "one" is
+    the shared stage, "two" the two units, None whichever is lighter here.
     """
     m_out = float(cascade.get("m_outbound_prop", 0.0))
     m_ret = float(cascade.get("m_return_prop", 0.0))
@@ -4531,7 +4562,8 @@ def _ep_units_kg(
     shared_kg, shared_w, shared_n, shared_yr = _ep_stage_kg(
         cascade, isp_s, eff, ep_w_per_kg, ppu_kg_per_kw, thruster_kg_per_n,
         config)
-    if w_ret * shared_kg <= out_kg + w_ret * ret_kg:
+    if (layout == "one" if layout is not None
+            else w_ret * shared_kg <= out_kg + w_ret * ret_kg):
         return shared_kg, shared_w, shared_n, shared_yr, 1.0
     share = ret_kg / total_kg if total_kg > 0.0 else 0.0
     return total_kg, out_w + ret_w, out_n + ret_n, total_t, share
@@ -5250,7 +5282,7 @@ def _load_rust():
             or not hasattr(es_core, "Prefilter")
             or not getattr(getattr(es_core, "LoopGrid", None),
                            "TAKES_STATICS", False)
-            or not getattr(es_core.LoopGrid, "LINKS_WINNER", False)):
+            or not getattr(es_core.LoopGrid, "SEARCHES_LAYOUT", False)):
         return unavailable(
             "the installed es_core was built from an older calc.py; rebuild "
             "it with --force-reinstall")
@@ -7164,6 +7196,7 @@ def _evaluate_combo_at_ratio(
     _damped_steps:     int = 0,
     _relax:            Optional[bool] = None,
     _resize_load:      bool = True,
+    _ep_layout:        Optional[str] = None,
     key_only:          bool = False,
 ) -> Optional[Dict[str, float]]:
     """Evaluate one (vehicle × propellant × architecture) mission for one asteroid.
@@ -7489,7 +7522,8 @@ def _evaluate_combo_at_ratio(
     water_wh = _ops_value(
         ops_df, "Water liberation energy (bound water)", default=2_500.0,
     )
-    def _solved_again(cap_kg, repair_depth, relax, resize_load=_resize_load):
+    def _solved_again(cap_kg, repair_depth, relax, resize_load=_resize_load,
+                      layout=None):
         """This candidate, solved from the top."""
         return _evaluate_combo_at_ratio(
             asteroid_row, vehicle, propellant, bulk_value_per_kg,
@@ -7506,12 +7540,13 @@ def _evaluate_combo_at_ratio(
             _damped_steps=_damped_steps + damped_here,
             _relax=relax,
             _resize_load=resize_load,
+            _ep_layout=_ep_layout if layout is None else layout,
             key_only=key_only,
         )
 
     def _solved_under(cap_kg, resize_load=_resize_load):
         """This candidate with `cap_kg` as its ceiling."""
-        return _solved_again(cap_kg, _repair_depth + 1, None, resize_load)
+        return _solved_again(cap_kg * aim, _repair_depth + 1, None, resize_load)
 
     def _refit_to_plant_ceiling(payload_kg, watts, dig_yr):
         """Price the candidate again at the payload the plant ceiling allows.
@@ -7522,7 +7557,7 @@ def _evaluate_combo_at_ratio(
         step follows.  The margin keeps a draw solved AT the ceiling from
         failing on its rounding.
         """
-        if _repair_depth >= 3:
+        if _repair_depth >= max_repairs:
             return None
         scale = min(config.rtg_max_power_w / watts,
                     config.station_keeping_floor_yr / dig_yr)
@@ -7543,7 +7578,7 @@ def _evaluate_combo_at_ratio(
         per_load = fuel_feed_kg / (payload_kg * (1.0 + structure_frac_eff) + dry)
         cap = ((budget_kg - per_load * dry)
                / (feed_per_payload + per_load * (1.0 + structure_frac_eff)))
-        if not 0.0 < cap < payload_kg or _repair_depth >= 3:
+        if not 0.0 < cap < payload_kg or _repair_depth >= max_repairs:
             return None
         return _solved_under(cap, resize_load)
 
@@ -7563,6 +7598,23 @@ def _evaluate_combo_at_ratio(
     # pass that last sized the units.  0.0 until one has.
     separate_ep = bool(config.separate_ep_units)
     ep_ret_share = 0.0
+    # `finish_settle_repairs`: where this frame's repair, if it needs one, aims.
+    # Two repairs a mission can do without (the feed budget's first, the
+    # volume's reclose) take no answer the last repair rescued, so it only ever
+    # stands in for a refusal.
+    max_repairs = _max_settle_repairs(config)
+    aim = _LAST_AIM if _repair_depth >= _EXACT_REPAIRS else 1.0
+    # `search_ep_layout`: one shared stage and two units are two missions, each
+    # held for its whole solve; a tie flies the one stage.  Under ISRU the
+    # stage is sized with no return fuel, where the two are the same mission.
+    if (separate_ep and is_electric and config.search_ep_layout
+            and _ep_layout is None
+            and not (isru and not config.size_ep_on_flown_load)):
+        return max(
+            (_solved_again(payload_cap_kg, _repair_depth, _relax, layout="one"),
+             _solved_again(payload_cap_kg, _repair_depth, _relax, layout="two")),
+            key=lambda res: selection_key(res, config),
+        )
     # ── Opt-in Rust sizing loop (PROTOTYPE; see `_ES_LOOP`) ─────────────────
     # Runs the `while` below in Rust and hands back what it would leave
     # behind.  Kind 0 means "not a case Rust reproduces exactly" and the
@@ -7602,6 +7654,7 @@ def _evaluate_combo_at_ratio(
             ep_thrust_n=ep_thrust_n,
             processing_power_watts=processing_power_watts,
             ep_ret_share=ep_ret_share, separate_ep=separate_ep,
+            hold_one=_ep_layout == "one", hold_two=_ep_layout == "two",
             models_boiloff=models_boiloff, is_electric=is_electric, isru=isru,
             beneficiate=beneficiate, power_is_rtg=(power_source == "rtg"),
             damp=damp, relax=bool(_relax),
@@ -7711,7 +7764,7 @@ def _evaluate_combo_at_ratio(
              new_ep_share) = _ep_units_kg(
                 cascade, isp_s_val, eff_used, ep_w_per_kg,
                 ppu_kg_per_kw, thruster_kg_per_n, config,
-                tps_frac, tank_frac, isru,
+                tps_frac, tank_frac, isru, _ep_layout,
             )
         elif is_electric:
             # v1.17.4: one definition, two readers, the pre-filter's second
@@ -7761,7 +7814,7 @@ def _evaluate_combo_at_ratio(
                  new_ep_share) = _ep_units_kg(
                     dict(cascade, **flown), isp_s_val, eff_used, ep_w_per_kg,
                     ppu_kg_per_kw, thruster_kg_per_n, config,
-                    tps_frac, tank_frac, isru,
+                    tps_frac, tank_frac, isru, _ep_layout,
                 )
             else:
                 (new_ep_kg, ep_power_watts,
@@ -7989,11 +8042,12 @@ def _evaluate_combo_at_ratio(
     ore_throughput_kg = max(0.0, throughput_cap_kg - isru_feed_kg)
     ore_mineable_kg   = max(0.0, mineable_kg - isru_feed_kg)
     if (config.model_isru_feed_budget and isru
+            and _repair_depth < _EXACT_REPAIRS
             and (trial_payload * (target_ratio if beneficiate else 1.0)
                  + isru_feed_kg) > min(throughput_cap_kg, mineable_kg) + 1e-6):
         refit = _refit_to_feed_budget(trial_payload, isru_feed_kg,
                                       target_ratio if beneficiate else 1.0)
-        if refit is not None:
+        if refit is not None and _exact(refit):
             return refit
 
     m_payload_demand = min(cascade["max_payload_kg"], ore_mineable_kg)
@@ -8008,8 +8062,11 @@ def _evaluate_combo_at_ratio(
     if m_payload <= 0:
         return None
     if (config.reclose_volume_capped_hold and models_boiloff and not volume_fits
-            and m_payload == volume_capacity_kg and _repair_depth < 3):
+            and m_payload == volume_capacity_kg
+            and _repair_depth < _EXACT_REPAIRS):
         reclosed = _solved_under(volume_capacity_kg)
+        if reclosed is not None and not _exact(reclosed):
+            reclosed = None
         if reclosed is not None and not key_only:
             # Still the hold that did not fit, whatever the ceiling made of it.
             reclosed["volume_fits"] = False
@@ -8204,7 +8261,7 @@ def _evaluate_combo_at_ratio(
         # depth limit is for the case where the dig clock moves enough to
         # break that, which then refuses exactly as before.
         if (getattr(config, "repair_settled_overshoot", False)
-                and _repair_depth < 3):
+                and _repair_depth < max_repairs):
             refit = max_return_payload_kg(
                 leo_capacity_kg = leo_cap,
                 isp_s           = isp_s_val,
@@ -8227,12 +8284,13 @@ def _evaluate_combo_at_ratio(
                     beneficiate=beneficiate, markets=markets, aero=aero,
                     isru=isru, rendezvous_apsis=rendezvous_apsis,
                     power_mode=power_mode, ctx=ctx, market_mode=market_mode,
-                    refinery=refinery, payload_cap_kg=cap,
+                    refinery=refinery, payload_cap_kg=cap * aim,
                     dv_capture_m_s=dv_capture_m_s,
                     tps_frac=tps_frac,
                     _repair_depth=_repair_depth + 1,
                     _damped_steps=_damped_steps + damped_here,
                     _resize_load=_resize_load,
+                    _ep_layout=_ep_layout,
                     key_only=key_only,
                 )
         return None
@@ -8244,7 +8302,7 @@ def _evaluate_combo_at_ratio(
             # Both books are affine in payload at this hardware, and a lighter
             # payload never needs heavier hardware, so one step lands inside
             # and the rest of the depth limit is for the dig clock.
-            if _repair_depth >= 3:
+            if _repair_depth >= max_repairs:
                 return None
             per_kg_after  = k_ret_c * (1.0 + tps_frac) * (1.0 + structure_frac_eff)
             per_kg_return = per_kg_after * (r_ret - 1.0)
@@ -8311,7 +8369,7 @@ def _evaluate_combo_at_ratio(
             for name, kg in payload_mix.items()) / 1000.0
         bulk_density_kg_per_L = m_payload / return_volume_m3 / 1000.0
         if return_volume_m3 > usable_return_m3:
-            if _repair_depth >= 3:
+            if _repair_depth >= max_repairs:
                 return None
             refit = _solved_under(
                 m_payload * usable_return_m3 / return_volume_m3 * (1.0 - 1e-9))
@@ -9592,6 +9650,9 @@ def _payload_bound(
     past that, every pass sized one stage flown home, and the cascade the stage
     flown was sized on already carried the one before it: at least the empty
     vehicle's, less the loop's 1% tolerance where a damped state is a blend.
+    That last step is about the ONE stage.  Under `search_ep_layout` two units
+    are flown there too, and their cascade carried the return unit alone, so
+    they are priced on the fuel without it, and the watts are that fuel's.
     Boil-off moves w and b between passes, so that step is not taken with it
     on.  Under ISRU the model sizes the stage on `max_return_payload_kg`'s
     placeholder load, whose return fuel is zero and whose outbound fuel is the
@@ -9651,6 +9712,7 @@ def _payload_bound(
     # ── The electric stage per kg of fuel ────────────────────────────────────
     e_kg = e_w = a = sized = carried = root_a = 0.0
     units = 0                                  # 0 left behind, 1 one flown home, 2 either
+    both = False                               # units 1, and two are searched beside it
     staged = (config.model_low_thrust_time and dv_penalty > 1.0
               and not config.size_ep_on_flown_load)
     if staged:
@@ -9677,6 +9739,7 @@ def _payload_bound(
                 units = 1
             if units == 1:
                 carried = max(0.0, 0.99 * (e_kg * (a + beta * d0)) - 0.01)
+                both = bool(config.separate_ep_units and config.search_ep_layout)
 
     def stage(m: float) -> Tuple[float, float]:
         """`(launch mass, watts)` of the stage under payload m."""
@@ -9684,7 +9747,9 @@ def _payload_bound(
         if units == 0:
             return e_kg * fuel, e_w * fuel
         one = w * (e_kg * fuel)
-        if units == 2:
+        if both:
+            fuel = a + sized * (grow * m + d0)
+        if units == 2 or both:
             two = root_a + math.sqrt(w * (fuel - a))
             two = e_kg * (two * two) / slack
             if two < one:
@@ -10173,6 +10238,8 @@ def _m3f_body_dicts(asteroid_row: Row, bulk_value_per_kg: float,
         station_keeping_floor_yr=config.station_keeping_floor_yr,
         damp_sizing_loop=bool(getattr(config, "damp_sizing_loop", False)),
         separate_ep_units=bool(config.separate_ep_units),
+        search_ep_layout=bool(config.search_ep_layout),
+        max_settle_repairs=_max_settle_repairs(config),
         refinery_throughput=_ops_value(
             ops_df, "In-space processing plant throughput", default=100.0),
         isru_plant_throughput=_ops_value(
@@ -10585,7 +10652,13 @@ def evaluate_combo(
     # did damp was None in v1.27.0, so the best UNDAMPED rung is v1.27.0's
     # overall coarse winner.  Refining around it too keeps every candidate
     # v1.27.0 priced in the search, so the damping can only add options.
-    und_found = best is not None and not best.get("sizing_damped", 0)
+    # calc 1.50.0, the same argument again: a candidate the last repair rescued
+    # (`finish_settle_repairs`) was None before, so the undamped winner and
+    # `ex_r`, the overall one, are taken among the others.
+    ex_found = best is not None and _exact(best)
+    ex_key = best_key if ex_found else (-np.inf, -np.inf)
+    ex_r = 1.0
+    und_found = ex_found and not best.get("sizing_damped", 0)
     und_key = best_key if und_found else (-np.inf, -np.inf)
     und_r = 1.0
 
@@ -10610,15 +10683,19 @@ def evaluate_combo(
         n = max(2, int(config.concentration_search_steps))
         step = (top / lo) ** (1.0 / (n - 1))
         best_past, past_key = None, (-np.inf, -np.inf)
+        ex_past, ex_past_key = None, (-np.inf, -np.inf)
         for r in [lo * step ** i for i in range(1, n)]:
             res = solve(r)
             key = selection_key(res, config)
             if res is not None and key > past_key:
                 best_past, past_key = r, key
+            if res is not None and _exact(res) and key > ex_past_key:
+                ex_past, ex_past_key = r, key
             if res is not None and key > best_key:
                 best_key, best = key, res
-        if best_past is not None:
-            for r in (best_past / (step ** 0.5), best_past * (step ** 0.5)):
+        for centre in ([ex_past] if ex_past is not None else []) + (
+                [best_past] if best_past != ex_past else []):
+            for r in (centre / (step ** 0.5), centre * (step ** 0.5)):
                 if lo <= r <= top:
                     res = solve(r)
                     key = selection_key(res, config)
@@ -10642,8 +10719,10 @@ def evaluate_combo(
         if (res is not None and not res.get("settle_repairs", 0)
                 and not res.get("sizing_damped", 0) and key > old_key):
             old_found, old_key, old_r = True, key, r
-        if (res is not None and not res.get("sizing_damped", 0)
-                and key > und_key):
+        if res is not None and _exact(res) and key > ex_key:
+            ex_found, ex_key, ex_r = True, key, r
+        if (res is not None and _exact(res)
+                and not res.get("sizing_damped", 0) and key > und_key):
             und_found, und_key, und_r = True, key, r
 
     # One refinement pass around the winner, on the same geometric spacing,
@@ -10653,11 +10732,14 @@ def evaluate_combo(
     # damped nothing walks exactly the ratios v1.27.0 walked.
     if best is not None and n > 2:
         step = r_max ** (1.0 / (n - 1))
+        if not ex_found:
+            ex_r = best_r
         if not und_found:
-            und_r = best_r
+            und_r = ex_r
         centres = [old_r, und_r] if (old_found and old_r != und_r) else [und_r]
-        if best_r not in centres:
-            centres.append(best_r)
+        for r in (ex_r, best_r):
+            if r not in centres:
+                centres.append(r)
         for centre in centres:
             for r in (centre / (step ** 0.5), centre * (step ** 0.5)):
                 if not (1.0 <= r <= r_max):
@@ -11493,9 +11575,9 @@ def evaluate_asteroid(
         # arguments of the frame that priced it.  A repair solves the candidate
         # again from the top and hands that answer up as it is, so evaluating
         # the last frame alone gives the row the whole chain gives.  The one
-        # thing a frame above adds is `volume_fits = False`, the last entry.
-        cap, depth, damped, relax, resize, unfit = best.get(
-            "_link", (None, 0, 0, None, True, False))
+        # thing a frame above adds is `volume_fits = False`, the sixth entry.
+        cap, depth, damped, relax, resize, unfit, layout = best.get(
+            "_link", (None, 0, 0, None, True, False, None))
         full = _evaluate_combo_at_ratio(
             asteroid_row, vehicle, propellant, bulk_value,
             dv_out, dv_ret, ops_df, config,
@@ -11507,7 +11589,7 @@ def evaluate_asteroid(
             power_mode=power_mode, ctx=ctx, refinery=refinery,
             dv_capture_m_s=dv_capture, tps_frac=dv_tps,
             payload_cap_kg=cap, _repair_depth=depth, _damped_steps=damped,
-            _relax=relax, _resize_load=resize,
+            _relax=relax, _resize_load=resize, _ep_layout=layout,
         )
         if unfit and full is not None:
             full["volume_fits"] = False

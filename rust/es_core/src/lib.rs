@@ -729,6 +729,18 @@ fn read_handles<'py>(
     Ok(Some((r, bd, c, x)))
 }
 
+/// `_ep_layout` as `Cand::layout`: None, "one" or "two"; anything else is None.
+pub(crate) fn layout_code(v: &Bound<'_, PyAny>) -> Option<u8> {
+    if v.is_none() {
+        return Some(0);
+    }
+    match v.extract::<String>().ok()?.as_str() {
+        "one" => Some(evaluator::ONE),
+        "two" => Some(evaluator::TWO),
+        _ => None,
+    }
+}
+
 /// The candidate's own arguments, each of the type Python's arithmetic sees.
 fn read_cand<'py>(cand: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Cand>> {
     use pyo3::exceptions::PyTypeError;
@@ -747,6 +759,10 @@ fn read_cand<'py>(cand: &Bound<'py, PyDict>) -> PyResult<Option<evaluator::Cand>
         power_rtg: b!(cand, "power_rtg"), target_ratio: f!(cand, "target_ratio"),
         beneficiate: bo!(cand, "beneficiate"), dv_capture_m_s: f!(cand, "dv_capture_m_s"),
         relax: b!(cand, "relax"),
+        layout: match cand.get_item("layout")? {
+            None => 0,
+            Some(v) => match layout_code(&v) { Some(n) => n, None => return Ok(None) },
+        },
     }))
 }
 
@@ -782,6 +798,11 @@ fn read_rbc<'py>(
         station_keeping_floor_yr: f!(&run, "station_keeping_floor_yr"),
         damp_sizing_loop: b!(&run, "damp_sizing_loop"),
         separate_ep_units: b!(&run, "separate_ep_units"),
+        search_ep_layout: b!(&run, "search_ep_layout"),
+        max_settle_repairs: {
+            let v = item(&run, "max_settle_repairs")?;
+            match v.downcast_exact::<PyInt>().ok().and_then(|n| n.extract().ok()) { Some(n) => n, None => return Ok(None) }
+        },
         refinery_throughput: f!(&run, "refinery_throughput"),
         isru_plant_throughput: f!(&run, "isru_plant_throughput"),
         water_wh: f!(&run, "water_wh"), g0: f!(&run, "g0"),
@@ -913,7 +934,7 @@ fn m3b_core<'py>(
     let (Some(depth), Some(damped)) = (ints("repair_depth")?, ints("damped_steps")?) else { return Ok(Err(Pre::HandBack("not_exact"))) };
     let (Some(resize), Some(relax_osc)) = (bx(&item("resize_load")?), bx(&item("relax_oscillating_sizing")?)) else { return Ok(Err(Pre::HandBack("not_exact"))) };
     let a = evaluator::After {
-        relax_oscillating_sizing: relax_osc, repair_depth: depth, damped_steps: damped, relax,
+        relax_oscillating_sizing: relax_osc, repair_depth: depth, max_repairs: r.max_settle_repairs, damped_steps: damped, relax,
         resize_load: resize, payload_cap: cap, mining_hardware_kg: get_f("mining_hardware_kg"),
         rtg_max_power_w: get_f("rtg_max_power_w"), station_keeping_floor_yr: get_f("station_keeping_floor_yr"),
         throughput_cap_kg: get_f("throughput_cap_kg"), mineable_kg: get_f("mineable_kg"),
@@ -1155,7 +1176,7 @@ fn m3c2a_settle<'py>(
         isru_prop_kg: ran.isru_prop_kg, isru_feed_kg: ran.isru_feed_kg,
         model_isru_feed_budget: feed_budget, throughput_cap_kg: a.throughput_cap_kg,
         mineable_kg: a.mineable_kg, return_dry_kg: ran.return_dry_kg,
-        repair_depth: a.repair_depth, damped: a.damped_steps + ran.damped_here as i64,
+        repair_depth: a.repair_depth, max_repairs: a.max_repairs, damped: a.damped_steps + ran.damped_here as i64,
         resize_load: a.resize_load,
     };
     let tag = if tried { "tried" } else { "plain" };
@@ -1207,7 +1228,7 @@ fn m3c2a_settle<'py>(
                 launch_capacity_rtol: rtol, repair_settled_overshoot: rep_over,
                 model_launch_liquid_volume: liquid, size_ep_on_flown_load: flown,
                 return_vehicle_dry_kg: rvd, density_kg_per_l: rho, g0: g0v,
-                repair_depth: a.repair_depth, damped: a.damped_steps + ran.damped_here as i64,
+                repair_depth: a.repair_depth, max_repairs: a.max_repairs, damped: a.damped_steps + ran.damped_here as i64,
                 resize_load: a.resize_load,
             };
             match evaluator::settle2b(&x3) {
@@ -1260,7 +1281,7 @@ fn m3c2a_settle<'py>(
                         model_rig_calendar_cadence: cal_cad, model_rig_trip_limit: trip_lim,
                         market_mode: &market_mode, has_markets, sell_surplus_at_discount: sell,
                         surplus_price_fraction: spf, phases: &phases5, model_reliability: rel,
-                        reliability: relt, repair_depth: a.repair_depth,
+                        reliability: relt, repair_depth: a.repair_depth, max_repairs: a.max_repairs,
                         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
                     };
                     match evaluator::shape(&mut x4) {
@@ -1345,7 +1366,7 @@ fn m3f_key<'py>(
     cap: Option<f64>, depth: i64, damped: i64, relax: Option<bool>, resize: bool, trace: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
     let h = frame::M3fHandle::from_dicts(&frame::Handles { run, body, combo, extra, s1, s2 })?;
-    h.answer(py, &cand, frame::Args { cap, depth, damped, relax, resize }, trace)
+    h.answer(py, &cand, frame::Args { cap, depth, damped, relax, resize, layout: 0 }, trace)
 }
 
 /// M3e's replay entry: from Python's locals at the cost prologue's first line

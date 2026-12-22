@@ -158,6 +158,10 @@ impl LoopGrid {
     #[classattr]
     const LINKS_WINNER: bool = true;
 
+    /// calc 1.50.0: `_link` ends with `_ep_layout`, which is searched.
+    #[classattr]
+    const SEARCHES_LAYOUT: bool = true;
+
     /// Whether the dicts still hold the very objects this grid was built from:
     /// `props`: (propellant, pre-filter constants, sizing constants);
     /// `vehicles`: (vehicle, its constants); the names they are stored under.
@@ -425,7 +429,7 @@ impl LoopGrid {
                                 (Some(hh), Some(d)) => hh.bound_native(&Cand {
                                     dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
                                     isru, power_rtg: rtg, target_ratio: 1.0, beneficiate: None,
-                                    dv_capture_m_s: d.4, relax: false,
+                                    dv_capture_m_s: d.4, relax: false, layout: 0,
                                 }),
                                 _ => None,
                             };
@@ -465,7 +469,7 @@ impl LoopGrid {
                     let (ans, n) = hh.search_native(py, Cand {
                         dv_out_m_s: d.0, dv_ret_m_s: d.1, aero: Some(d.3), tps_frac: Some(d.2),
                         isru: s.isru, power_rtg: s.rtg, target_ratio: 1.0, beneficiate: None,
-                        dv_capture_m_s: d.4, relax: false,
+                        dv_capture_m_s: d.4, relax: false, layout: 0,
                     })?;
                     if let Ok(k) = ans {
                         counts[2] += n;

@@ -44,7 +44,7 @@ pub(crate) struct Key {
 }
 
 /// A frame's own arguments: `payload_cap_kg`, `_repair_depth`,
-/// `_damped_steps`, `_relax`, `_resize_load`.
+/// `_damped_steps`, `_relax`, `_resize_load`, `_ep_layout`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Args {
     pub cap: Option<f64>,
@@ -52,15 +52,17 @@ pub(crate) struct Args {
     pub damped: i64,
     pub relax: Option<bool>,
     pub resize: bool,
+    pub layout: u8,
 }
 
 impl Args {
+    // `eval_frame_inner` hands every child its own layout, whatever is here
     fn of(r: &evaluator::Recurse) -> Args {
-        Args { cap: r.0, depth: r.1, damped: r.2, relax: r.3, resize: r.4 }
+        Args { cap: r.0, depth: r.1, damped: r.2, relax: r.3, resize: r.4, layout: 0 }
     }
     /// A settle-up repair: `_solved_under` and its kin pass `_relax=None`.
     fn settle(r: &evaluator::Recurse) -> Args {
-        Args { cap: r.0, depth: r.1, damped: r.2, relax: None, resize: r.4 }
+        Args { cap: r.0, depth: r.1, damped: r.2, relax: None, resize: r.4, layout: 0 }
     }
 }
 
@@ -92,9 +94,9 @@ pub(crate) struct Tally {
     pub trace: Option<Vec<Ev>>,
 }
 
-/// Python's recursion never runs deeper than this in practice (the repairs
-/// stop at `_repair_depth >= 3`); a frame past it hands back.
-const MAX_FRAMES: u64 = 256;
+/// Python's recursion never runs longer than this in practice (the repairs
+/// stop at `max_settle_repairs`); a frame past it hands back.
+const MAX_FRAMES: u64 = 512;
 
 /// calc's `_LOAD_RESIZE_TRIES`: how many smaller loads the resize tries.
 pub(crate) const LOAD_RESIZE_TRIES: usize = 4;
@@ -377,7 +379,23 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         return Ok(Err("depth"));
     }
     // a child frame differs from its parent only in its own arguments
-    let recurse = |r: Args, t: &mut Tally| eval_frame(py, p, x0, r, t);
+    let recurse = |r: Args, t: &mut Tally| eval_frame(py, p, x0, Args { layout: args.layout, ..r }, t);
+    if evaluator::splits_layout(&p.r, &p.c, &evaluator::Cand { layout: args.layout, ..*x0 }, p.flown) {
+        // `search_ep_layout`: `max((one, two), key=selection_key)`, first maximum
+        let mut ks: [Option<Key>; 2] = [None, None];
+        for (k, layout) in ks.iter_mut().zip([evaluator::ONE, evaluator::TWO]) {
+            *k = match eval_frame(py, p, x0, Args { layout, ..args }, t)? {
+                Ok(k) => k,
+                Err(why) => return Ok(Err(why)),
+            };
+        }
+        let (a, b) = (selection_key(&ks[0], p.on_profit), selection_key(&ks[1], p.on_profit));
+        if a.0.is_nan() || a.1.is_nan() || b.0.is_nan() || b.1.is_nan() {
+            return Ok(Err("nan"));
+        }
+        let two = if b.0 != a.0 { b.0 > a.0 } else { b.1 > a.1 };
+        return Ok(Ok(ks[usize::from(two)]));
+    }
     let ben_arg = x0.beneficiate;
     // `if beneficiate is None: beneficiate = config.use_beneficiation`
     let ben = ben_arg.unwrap_or(p.r.use_beneficiation);
@@ -386,6 +404,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     let (hold_cb, water_cb) = (hold_cb.bind(py), water_cb.bind(py));
     let mut x = *x0;
     x.relax = args.relax.unwrap_or(false);
+    x.layout = args.layout;
     // M3a/M3b (`m3b_core`): the loop's inputs, the loop, the exits' inputs
     let li = match evaluator::to_loop(&p.r, &p.bd, &p.c, &x) {
         evaluator::Exit::Refuse => return Ok(Ok(None)),
@@ -421,7 +440,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         }
     };
     let a = evaluator::After {
-        relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, damped_steps: args.damped,
+        relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, max_repairs: p.r.max_settle_repairs, damped_steps: args.damped,
         relax: args.relax, resize_load: args.resize, payload_cap: args.cap,
         mining_hardware_kg: get_f(0), rtg_max_power_w: get_f(1),
         station_keeping_floor_yr: get_f(2),
@@ -486,8 +505,11 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         match n1 {
             evaluator::Next1::Try(r, then, unfit) => {
                 match recurse(Args::of(&r), t)? {
-                    Ok(Some(k)) => return Ok(Ok(Some(Key { unfit: k.unfit || unfit, ..k }))),
-                    Ok(None) => n1 = *then,
+                    // an answer the last repair rescued does not stand in for
+                    // the mission that goes on without this one (calc's `_exact`)
+                    Ok(Some(k)) if k.settle_repairs <= evaluator::EXACT_REPAIRS =>
+                        return Ok(Ok(Some(Key { unfit: k.unfit || unfit, ..k }))),
+                    Ok(_) => n1 = *then,
                     Err(why) => return Ok(Err(why)),
                 }
             }
@@ -519,7 +541,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         isru_prop_kg: ran.isru_prop_kg, isru_feed_kg: ran.isru_feed_kg,
         model_isru_feed_budget: p.feed_budget, throughput_cap_kg: a.throughput_cap_kg,
         mineable_kg: a.mineable_kg, return_dry_kg: ran.return_dry_kg,
-        repair_depth: a.repair_depth, damped: a.damped_steps + ran.damped_here as i64,
+        repair_depth: a.repair_depth, max_repairs: a.max_repairs, damped: a.damped_steps + ran.damped_here as i64,
         resize_load: a.resize_load,
     };
     let vals = match evaluator::settle2a(&x2) {
@@ -557,7 +579,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         launch_capacity_rtol: p.rtol, repair_settled_overshoot: p.rep_over,
         model_launch_liquid_volume: p.liquid, size_ep_on_flown_load: p.flown,
         return_vehicle_dry_kg: p.rvd, density_kg_per_l: p.rho, g0: p.g0,
-        repair_depth: a.repair_depth, damped: a.damped_steps + ran.damped_here as i64,
+        repair_depth: a.repair_depth, max_repairs: a.max_repairs, damped: a.damped_steps + ran.damped_here as i64,
         resize_load: a.resize_load,
     };
     let vals3 = match evaluator::settle2b(&x3) {
@@ -592,7 +614,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         market_mode: &p.market_mode, has_markets: p.has_markets,
         sell_surplus_at_discount: p.sell, surplus_price_fraction: p.spf,
         phases: &p.phases5, model_reliability: p.rel,
-        reliability: p.relt, repair_depth: a.repair_depth,
+        reliability: p.relt, repair_depth: a.repair_depth, max_repairs: a.max_repairs,
         damped: a.damped_steps + ran.damped_here as i64, resize_load: a.resize_load,
     };
     let mut sh = match evaluator::shape(&mut x4) {
@@ -704,17 +726,17 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
                     return Ok(Err("zero_div"));
                 }
                 let cap = (budget - per_load * dry) / den2;
-                let k = if !(0.0 < cap && cap < m_payload) || a.repair_depth >= 3 {
+                let k = if !(0.0 < cap && cap < m_payload) || a.repair_depth >= a.max_repairs {
                     None
                 } else {
-                    match recurse(Args { cap: Some(cap), depth: a.repair_depth + 1, damped, relax: None, resize: false }, t)? {
+                    match recurse(Args { cap: Some(cap * evaluator::aim(a.repair_depth)), depth: a.repair_depth + 1, damped, relax: None, resize: false, layout: 0 }, t)? {
                         Ok(k) => k,
                         Err(why) => return Ok(Err(why)),
                     }
                 };
                 loads.push(k);
             }
-            let again = match recurse(Args { cap: a.payload_cap, depth: a.repair_depth, damped, relax: a.relax, resize: false }, t)? {
+            let again = match recurse(Args { cap: a.payload_cap, depth: a.repair_depth, damped, relax: a.relax, resize: false, layout: 0 }, t)? {
                 Ok(k) => k,
                 Err(why) => return Ok(Err(why)),
             };
@@ -759,14 +781,14 @@ impl M3fHandle {
         Ok(M3fHandle { p: Parsed::from_dicts(h)? })
     }
 
-    /// The candidate `cand` (its own arguments, as `read_cand` reads them)
+    /// The candidate `cand` (its own arguments and `layout`, as `read_cand` reads them)
     /// with the frame arguments given, as a Python answer.
     pub(crate) fn answer<'py>(&self, py: Python<'py>, cand: &Bound<'py, PyDict>, args: Args, trace: bool) -> PyResult<Bound<'py, PyAny>> {
         let mut t = Tally { frames: 0, trace: if trace { Some(Vec::new()) } else { None } };
         let ans: Ans = match (&self.p, crate::read_cand(cand)?) {
             (Err(why), _) => { t.frames = 1; Err(why) }
             (Ok(_), None) => { t.frames = 1; Err("not_exact") }
-            (Ok(p), Some(x)) => eval_frame(py, p, &x, args, &mut t)?,
+            (Ok(p), Some(x)) => eval_frame(py, p, &x, Args { layout: x.layout, ..args }, &mut t)?,
         };
         render(py, ans, t.frames, t.trace)
     }
@@ -848,13 +870,14 @@ pub(crate) fn key_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyD
 
 /// The winner's key with `_link`, the arguments of the frame that priced it:
 /// (`payload_cap_kg`, `_repair_depth`, `_damped_steps`, `_relax`,
-/// `_resize_load`, unfit).  calc evaluates that frame, not the chain above it.
+/// `_resize_load`, unfit, `_ep_layout`).  calc evaluates that frame, not the chain above it.
 pub(crate) fn linked_dict<'py>(py: Python<'py>, k: &Key) -> PyResult<Bound<'py, PyDict>> {
     let d = key_dict(py, k)?;
     let l = &k.link;
     // the plant: the mark `_check_winner` cannot see is lost
     let unfit = k.unfit && !cfg!(feature = "planted_link_defect");
-    d.set_item("_link", (l.cap, l.depth, l.damped, l.relax, l.resize, unfit))?;
+    let layout = match l.layout { evaluator::ONE => Some("one"), evaluator::TWO => Some("two"), _ => None };
+    d.set_item("_link", (l.cap, l.depth, l.damped, l.relax, l.resize, unfit, layout))?;
     Ok(d)
 }
 
@@ -966,7 +989,7 @@ impl M3fHandle {
     #[allow(clippy::too_many_arguments)]
     fn key<'py>(&self, py: Python<'py>, cand: Bound<'py, PyDict>, cap: Option<f64>, depth: i64,
                 damped: i64, relax: Option<bool>, resize: bool, trace: bool) -> PyResult<Bound<'py, PyAny>> {
-        self.answer(py, &cand, Args { cap, depth, damped, relax, resize }, trace)
+        self.answer(py, &cand, Args { cap, depth, damped, relax, resize, layout: 0 }, trace)
     }
 
     /// M5b: `_combo_key_bound(...)[0]` for the combo arguments in `cand`, or
@@ -1089,7 +1112,7 @@ impl Solver<'_, '_> {
         x.beneficiate = Some(b);
         self.t.frames = 0;
         self.candidates += 1;
-        eval_frame(self.py, self.p, &x, Args { cap: None, depth: 0, damped: 0, relax: None, resize: true }, &mut self.t)
+        eval_frame(self.py, self.p, &x, Args { cap: None, depth: 0, damped: 0, relax: None, resize: true, layout: 0 }, &mut self.t)
     }
 }
 
@@ -1118,7 +1141,12 @@ fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
     let mut old_found = matches!(best, Some(k) if k.settle_repairs == 0 && k.sizing_damped == 0);
     let mut old_key = if old_found { best_key } else { NO_KEY };
     let mut old_r = 1.0f64;
-    let mut und_found = matches!(best, Some(k) if k.sizing_damped == 0);
+    // calc 1.50.0: a rung the last repair rescued is not a centre of theirs
+    let exact = |k: &Key| k.settle_repairs <= evaluator::EXACT_REPAIRS;
+    let mut ex_found = matches!(&best, Some(k) if exact(k));
+    let mut ex_key = if ex_found { best_key } else { NO_KEY };
+    let mut ex_r = 1.0f64;
+    let mut und_found = matches!(&best, Some(k) if exact(k) && k.sizing_damped == 0);
     let mut und_key = if und_found { best_key } else { NO_KEY };
     let mut und_r = 1.0f64;
     let r_max = saturation_ratio(&s.p.phases5, sp.recovery, sp.max_ratio);
@@ -1146,7 +1174,12 @@ fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
                     old_key = key;
                     old_r = r;
                 }
-                if k.sizing_damped == 0 && gt!(key, und_key) {
+                if exact(&k) && gt!(key, ex_key) {
+                    ex_found = true;
+                    ex_key = key;
+                    ex_r = r;
+                }
+                if exact(&k) && k.sizing_damped == 0 && gt!(key, und_key) {
                     und_found = true;
                     und_key = key;
                     und_r = r;
@@ -1155,12 +1188,17 @@ fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
         }
         if best.is_some() && n > 2 {
             let step = pw!(cost::py_pow(r_max, 1.0 / nm1));
+            if !ex_found {
+                ex_r = best_r;
+            }
             if !und_found {
-                und_r = best_r;
+                und_r = ex_r;
             }
             let mut centres = if old_found && old_r != und_r { vec![old_r, und_r] } else { vec![und_r] };
-            if !centres.contains(&best_r) {
-                centres.push(best_r);
+            for r in [ex_r, best_r] {
+                if !centres.contains(&r) {
+                    centres.push(r);
+                }
             }
             for centre in centres {
                 let h = pw!(half_power(step));
@@ -1193,6 +1231,8 @@ fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
     }
     let mut best_past: Option<f64> = None;
     let mut past_key = NO_KEY;
+    let mut ex_past: Option<f64> = None;
+    let mut ex_past_key = NO_KEY;
     for r in rs {
         let res = ask!(s.solve(r, true));
         let key = sk(&res);
@@ -1200,12 +1240,17 @@ fn search(s: &mut Solver<'_, '_>, sp: &Search) -> PyResult<Ans> {
             best_past = Some(r);
             past_key = key;
         }
+        if matches!(&res, Some(k) if exact(k)) && gt!(key, ex_past_key) {
+            ex_past = Some(r);
+            ex_past_key = key;
+        }
         if res.is_some() && gt!(key, best_key) {
             best_key = key;
             best = res;
         }
     }
-    if let Some(bp) = best_past {
+    let other = if best_past != ex_past { best_past } else { None };
+    for bp in [ex_past, other].into_iter().flatten() {
         let h = pw!(half_power(step));
         for r in [bp / h, bp * h] {
             if lo <= r && r <= top {
@@ -1462,6 +1507,7 @@ impl Parsed {
         let (mut e_kg, mut e_w, mut a, mut sized) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
         let (mut carried, mut root_a) = (0.0f64, 0.0f64);
         let mut units = 0;
+        let mut both = false;
         let staged = r.model_low_thrust_time && c.dv_penalty > 1.0 && !p.flown;
         if staged {
             let (k, wt) = crate::prefilter::ep_stage_kg(p1, sc, &bd.ops, bd.solar_w_per_kg, 1.0)?;
@@ -1483,16 +1529,20 @@ impl Parsed {
                 }
                 if units == 1 {
                     carried = crate::py_max(0.0, 0.99 * (e_kg * (a + beta * d0)) - 0.01);
+                    both = r.separate_ep_units && r.search_ep_layout;
                 }
             }
         }
         let stage = |m: f64| -> (f64, f64) {
-            let fuel = a + sized * (grow * m + d0 + carried);
+            let mut fuel = a + sized * (grow * m + d0 + carried);
             if units == 0 {
                 return (e_kg * fuel, e_w * fuel);
             }
             let mut one = w * (e_kg * fuel);
-            if units == 2 {
+            if both {
+                fuel = a + sized * (grow * m + d0);
+            }
+            if units == 2 || both {
                 let two = root_a + (w * (fuel - a)).sqrt();
                 let two = e_kg * (two * two) / slack;
                 if two < one {
