@@ -4555,6 +4555,16 @@ def _exact(res: Dict[str, float]) -> bool:
     return res.get("settle_repairs", 0) <= _EXACT_REPAIRS
 
 
+def _firm_key(res: Optional[Dict[str, float]], config: CalcConfig) -> Tuple:
+    """`selection_key`, with an answer the last repair rescued behind the rest.
+
+    For a choice made INSIDE a candidate.  A repair the mission can do without
+    takes no rescued answer, so one that won here on its score would be thrown
+    away by the frame above, and the ordinary answer it beat with it.
+    """
+    return (res is not None and _exact(res), *selection_key(res, config))
+
+
 def _max_settle_repairs(config: CalcConfig) -> int:
     """How many settle repairs a candidate is given before it is refused."""
     return _EXACT_REPAIRS + bool(config.finish_settle_repairs)
@@ -8069,7 +8079,7 @@ def _evaluate_combo_at_ratio(
         return max(
             (_solved_again(payload_cap_kg, _repair_depth, False),
              _solved_again(payload_cap_kg, _repair_depth, True)),
-            key=lambda res: selection_key(res, config),
+            key=lambda res: _firm_key(res, config),
         )
     hardware_total_kg = (config.mining_hardware_kg + power_system_kg + ep_system_kg
                          + refinery_kg
@@ -8941,7 +8951,7 @@ def _evaluate_combo_at_ratio(
             return max(
                 [_solved_again(payload_cap_kg, _repair_depth, _relax, False)]
                 + loads,
-                key=lambda res: selection_key(res, config),
+                key=lambda res: _firm_key(res, config),
             )
         programmes = [p for p in programmes if p[0] == 1 or p[0] <= max_n]
         if not programmes:

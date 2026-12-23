@@ -121,6 +121,13 @@ pub(crate) fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
     }
 }
 
+/// calc's `_firm_key`, less its `selection_key`: an answer the last repair
+/// rescued comes behind the rest in a choice made inside a candidate.
+fn firm(k: &Option<Key>) -> bool {
+    cfg!(feature = "planted_firm_defect")
+        || k.as_ref().is_some_and(|k| k.settle_repairs <= evaluator::EXACT_REPAIRS)
+}
+
 /// Everything a candidate reads that does not vary with it, parsed once from
 /// the handles (calc 1.49.4, the second M3f round): the dict reads, the exact
 /// type checks and the cargo table were most of a frame's cost.  A value that
@@ -462,7 +469,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             if v.len() == 1 {
                 return recurse(Args::of(&v[0]), t);
             }
-            // the relax pair: `max((a, b), key=selection_key)`, first maximum
+            // the relax pair: `max((a, b), key=_firm_key)`, first maximum
             let mut best: Option<Option<Key>> = None;
             for r in &v {
                 let k = match recurse(Args::of(r), t)? {
@@ -477,7 +484,8 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
                     None => k,
                     Some(b) => {
                         let bk = selection_key(&b, on_profit);
-                        let gt = if kk.0 != bk.0 { kk.0 > bk.0 } else { kk.1 > bk.1 };
+                        let (kf, bf) = (firm(&k), firm(&b));
+                        let gt = if kf != bf { kf } else if kk.0 != bk.0 { kk.0 > bk.0 } else { kk.1 > bk.1 };
                         if gt { k } else { b }
                     }
                 });
@@ -710,7 +718,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             // target_ratio if beneficiate else 1.0, body_kg / n * (1.0 - 1e-9),
             // False)` for a spread of the rungs the body cannot feed, then
             // `max([_solved_again(payload_cap_kg, _repair_depth, _relax, False)]
-            // + loads, key=selection_key)`: the loads are evaluated first, and
+            // + loads, key=_firm_key)`: the loads are evaluated first, and
             // the first maximum wins
             let Some(body_kg) = p.body_kg else { return Ok(Err("body_mass")) };
             let damped = a.damped_steps + ran.damped_here as i64;
@@ -749,14 +757,17 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             cands.extend(loads);
             let mut best: Option<Key> = None;
             let mut best_k = (0.0f64, 0.0f64);
+            let mut best_f = false;
             for (i, k) in cands.into_iter().enumerate() {
                 let kk = selection_key(&k, on_profit);
                 if kk.0.is_nan() || kk.1.is_nan() {
                     return Ok(Err("nan"));
                 }
-                if i == 0 || (if kk.0 != best_k.0 { kk.0 > best_k.0 } else { kk.1 > best_k.1 }) {
+                let kf = firm(&k);
+                if i == 0 || (if kf != best_f { kf } else if kk.0 != best_k.0 { kk.0 > best_k.0 } else { kk.1 > best_k.1 }) {
                     best = k;
                     best_k = kk;
+                    best_f = kf;
                 }
             }
             Ok(Ok(best))

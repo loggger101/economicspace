@@ -553,6 +553,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_link_defect")
         || cfg!(feature = "planted_layout_defect")
         || cfg!(feature = "planted_aim_defect")
+        || cfg!(feature = "planted_firm_defect")
         || cfg!(feature = "planted_body_defect")
         || cfg!(feature = "planted_dv_defect")
         || cfg!(feature = "planted_capped_defect")
