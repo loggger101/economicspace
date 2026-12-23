@@ -462,8 +462,15 @@ tracing the bodies that seemed to gain from a heavier xenon tank in
   solve can settle over in turn; after three it was refused, once under a
   millionth over the vehicle's capacity. A fourth repair now aims 1% under the
   ceiling, the loop's own tolerance. It stands in only for a refusal: a repair
-  the mission could do without, and the ratio search's older refinement centres,
-  take no answer it rescued.
+  the mission could do without is solved without it, and the ratio search's older
+  refinement centres pass over a rung it rescued.
+- **That rule was wrong in the first full run of this release, and the population
+  showed it.** An optional repair was solved with the fourth one available and
+  its answer dropped afterwards if rescued. Inside, a rescued answer could
+  already have beaten the ordinary one on score, and both were lost. Every winner
+  stood and `verify.py`, the gate and the bounds all passed, but 556 bodies got
+  worse, 417 of them at `geo`. Solved without it instead, 12 of those 556 are
+  still worse. The figures below are a second full run.
 - **2020 WZ1 at `cislunar`**, the furthest mover of that release, was refused at
   most tank weights and cost 61,819x at 0.0383 kg/L; with both layouts priced it
   flies at 429x to 639x and only gets dearer as the tank gets heavier.
@@ -15583,7 +15590,7 @@ high-inclination arrival. No config field or output column moved, and
 **`1.50.0`  The engine layout is searched, and a last repair aims under its ceiling.** Full write-up: [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500).
 - **Default numbers move.** `search_ep_layout=False` and `finish_settle_repairs=False` give calc 1.49.17's rows to the bit.
 - Two new config fields, those two, both True. `settle_repairs` can now read 4: the row was rescued by the last repair and flies up to 1% under its ceiling.
-- `_evaluate_combo_at_ratio` and `_ep_units_kg` take the layout (`_ep_layout`, `layout`), and `_link` carries it; new functions `_exact` and `_max_settle_repairs`.
+- `_evaluate_combo_at_ratio` and `_ep_units_kg` take the layout (`_ep_layout`, `layout`), and `_link` carries it; `_may_finish` says whether a solve may use the last repair; new functions `_exact` and `_max_settle_repairs`.
 - **No new output column.** Pairs with an `es_core` built at this commit: an older one is refused.
 
 **`1.49.17`  A body's handle and its Delta-v options from Rust.** Full write-up: [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917).

@@ -14,7 +14,9 @@ A frame with no layout of its own (`Cand::layout` 0) and two electric units on
 offer is evaluated three times, `FREE`, `ONE` and `TWO`, and keeps the best key,
 first on a tie (`src/frame.rs`); every repair under it inherits the layout, and
 `_link` carries it. `evaluator::aim` puts the fourth repair 1% under its
-ceiling. `planted_layout_defect` and `planted_aim_defect` hold them through
+ceiling. A repair the mission can do without, and every frame under it, runs
+with `Args::may_finish` false and gets no fourth one;
+`planted_optional_defect` holds that through `loop_ab.py --bodies`. `planted_layout_defect` and `planted_aim_defect` hold them through
 `verify_sections.py --m3f`; `--m3a` counts split frames on its own rule.
 
 ### A body's handle and its Delta-v options, master v1.100.5 / calc v1.49.17 (2026-12-22)

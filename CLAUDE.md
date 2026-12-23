@@ -536,9 +536,10 @@ pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
   synced or shared folder (it is unpickled); a change to `_read_catalog_csv`
   re-runs `campaign/catalog_cache_check.py` under both pandas versions. It is
   keyed by the catalog's path, so each new input folder writes another copy.
-- **A last repair stands in only for a refusal** (calc 1.50.0, `_exact`): an
-  optional repair or a refinement centre that takes a rescued answer makes a
-  mission worse. A held layout is not a bound on the pass-by-pass one, so all
+- **A last repair stands in only for a refusal** (calc 1.50.0): an optional
+  repair is solved without it from the top (`_may_finish`), and a refinement
+  centre skips a rescued rung (`_exact`). Discarding a rescued answer on the
+  way out is too late: it has already beaten the ordinary one inside. A held layout is not a bound on the pass-by-pass one, so all
   three solves stay.
 - **A capped rung the Rust ladder sells never enters `cap_by_programme`**
   (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
