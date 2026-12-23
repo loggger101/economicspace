@@ -80,7 +80,7 @@ planted_link_defect = []
 # the last repair aims half a percent off its margin.
 planted_layout_defect = []
 planted_aim_defect = []
-# ...and a choice inside a candidate lets a rescued answer win on its score
+# ...and a choice inside a repair lets a rescued answer win on its score
 planted_firm_defect = []
 # ...and in a body's handle (calc 1.49.17): the first body's synodic period kept
 planted_body_defect = []

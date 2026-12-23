@@ -1873,9 +1873,9 @@ def s_cascade(out):
             "The model then solves the mission twice more from the top: once "
             "flying its last pass, as it always has, and once moving half "
             "way to each pass's sizing so an oscillation can die out. Both "
-            "are priced and the better one on the objective is kept, one the "
-            "last repair rescued only where the other did not close without "
-            "it. This is the %s solve%s."
+            "are priced and the better one on the objective is kept (inside "
+            "a repair, one the last repair rescued only where the other did "
+            "not close without it). This is the %s solve%s."
             % ("half-step" if M["relax_half"] else "last-pass",
                (", at %s against %s for the other"
                 % (prec(pair[1 if M["relax_half"] else 0], 12),

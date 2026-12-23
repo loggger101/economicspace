@@ -122,9 +122,10 @@ pub(crate) fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
 }
 
 /// calc's `_firm_key`, less its `selection_key`: an answer the last repair
-/// rescued comes behind the rest in a choice made inside a candidate.
-fn firm(k: &Option<Key>) -> bool {
+/// rescued comes behind the rest in a choice made inside a repair.
+fn firm(k: &Option<Key>, repair_depth: i64) -> bool {
     cfg!(feature = "planted_firm_defect")
+        || repair_depth == 0
         || k.as_ref().is_some_and(|k| k.settle_repairs <= evaluator::EXACT_REPAIRS)
 }
 
@@ -484,7 +485,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
                     None => k,
                     Some(b) => {
                         let bk = selection_key(&b, on_profit);
-                        let (kf, bf) = (firm(&k), firm(&b));
+                        let (kf, bf) = (firm(&k, args.depth), firm(&b, args.depth));
                         let gt = if kf != bf { kf } else if kk.0 != bk.0 { kk.0 > bk.0 } else { kk.1 > bk.1 };
                         if gt { k } else { b }
                     }
@@ -763,7 +764,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
                 if kk.0.is_nan() || kk.1.is_nan() {
                     return Ok(Err("nan"));
                 }
-                let kf = firm(&k);
+                let kf = firm(&k, args.depth);
                 if i == 0 || (if kf != best_f { kf } else if kk.0 != best_k.0 { kk.0 > best_k.0 } else { kk.1 > best_k.1 }) {
                     best = k;
                     best_k = kk;

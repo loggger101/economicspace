@@ -4432,7 +4432,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             got = priced_candidate(C, B, DV, ratio, m, resize)
             pair.append((got["ladder"]["best"]["obj"] if got
                          else float("inf"), got))
-        won = min(pair, key=lambda p: (rescued(p[1]), p[0]))[1]
+        won = min(pair, key=lambda p: (rescued(p[1], depth), p[0]))[1]
         if won is None:
             return None
         won["M"]["relax_pair"] = [p[0] for p in pair]
@@ -5247,13 +5247,15 @@ def programme_ladder(C, M):
             "best": min(everything, key=lambda p: p["obj"])}
 
 
-def rescued(got):
+def rescued(got, depth):
     """Whether a priced candidate closed only by the last repair, or not at all.
 
-    calc's `_firm_key`: in a choice made inside a candidate such an answer
-    comes behind any other, whatever its objective.
+    calc's `_firm_key`: in a choice made inside a repair (`depth` past 0) such
+    an answer comes behind any other, whatever its objective.
     """
     import master
+    if depth == 0:
+        return False
     return got is None or got["M"]["repairs"] > master._EXACT_REPAIRS
 
 
@@ -5310,7 +5312,7 @@ def priced_candidate(C, B, DV, ratio, M, resize=True):
             # The full load first, then the resized ones in rung order:
             # calc's `max` keeps the first best, and `min` here does too.
             tried = [best] + loads
-            best = min(tried, key=lambda p: (rescued(p),
+            best = min(tried, key=lambda p: (rescued(p, M["repairs"]),
                                              p["ladder"]["best"]["obj"]))
             best["M"]["loads_tried"] = [
                 (p["M"].get("repair") or {}).get("n_over") if p is not tried[0]
