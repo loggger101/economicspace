@@ -491,18 +491,16 @@ between the two moved a number):
 
 @@FILL reading of the table: winners, bodies gained of those 1.100.3 lost, worse rows
 
-- **The sample, for scale**: 212 bodies at each destination, 25 of them picked
-  because they stopped closing and 25 because they moved, so its shares are not
-  the catalog's. Every winner stood, 163 bodies flew that had not, none was
-  lost, and one got worse: 2019 BP1 at `gto`, by 0.22%. Never-worse is a
-  property of each candidate, not of a coarse-then-refine search over them.
+- **Never-worse is a property of each candidate**, not of a coarse-then-refine
+  search over them.
 - **Not re-run**: the other twenty-four cells are run12's, without the flown
   xenon tank or these two rules.
 
 | check | result |
 |---|---|
-| `verify_sections.py`, every section, live and fuzzed; `loop_ab`, `frame_ab`, `prefilter_ab`, `bound_ab`, `body_ab`, `dv_ab` | the whole gate, 115 steps, 0 bad |
-| `planted_layout_defect`, `planted_aim_defect` | both caught |
+| `verify_sections.py`, every section, live and fuzzed; `loop_ab`, `frame_ab`, `prefilter_ab`, `bound_ab`, `body_ab`, `dv_ab` | the whole gate, 117 steps: 113 passed and 4 replays of inner frames failed, because the replay never told Rust a frame had been solved without the last repair. The replay fixed, all 31 steps that run it pass, those 4 included. No model or Rust code changed between the two, and a normal run enters Rust only where that repair is allowed |
+| `m3a_fuzz` | failed once in that batch of 31 with its output discarded, cause unknown; passed in the whole gate and in three repeats, 20,000 cases identical each time |
+| `planted_layout_defect`, `planted_aim_defect`, `planted_optional_defect` | all caught |
 | `verify.py check` (Rust mode) against a calc 1.49.17 baseline, both fields False | check 1 `MATCH` on all four cells |
 | the same, both fields True | check 1 differs, as it must; every other check passes, prune on and off and serial against parallel included |
 | `campaign/bound_destinations.py` | the bounds hold at all eight destinations; at `earth_surface` no capped sale binds, so the rung ceiling is untested there, as before |
