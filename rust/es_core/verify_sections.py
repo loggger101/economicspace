@@ -52,7 +52,9 @@ def handles(a):
         damp_sizing_loop=bool(getattr(config, "damp_sizing_loop", False)),
         separate_ep_units=bool(config.separate_ep_units),
         search_ep_layout=bool(config.search_ep_layout),
-        max_settle_repairs=calc._max_settle_repairs(config),
+        # calc 1.50.0: a repair the mission can do without is solved without the
+        # last one, and the replay's entries take no argument for it
+        max_settle_repairs=calc._max_settle_repairs(config, a["_may_finish"]),
         refinery_throughput=calc._ops_value(
             ops_df, "In-space processing plant throughput", default=100.0),
         isru_plant_throughput=calc._ops_value(
@@ -1548,7 +1550,11 @@ def m3f(argv):
         mine = (run, body, combo, extra_dict(a), s1_dict(a), s2_dict(a))
         ex_c, ex_m = dict(h[3]), dict(mine[3])
         ex_m["payload_cap_kg"] = None   # calc's is the top frame's; Rust sets each frame's
-        ok = all(same(x, y) for x, y in zip(h[:3] + h[4:], mine[:3] + mine[4:]))
+        # calc's is the top frame's here too: held to the config, then set to this
+        # frame's, as Rust does for each frame it solves itself
+        ok = h[0]["max_settle_repairs"] == calc._max_settle_repairs(a["config"])
+        h = (dict(h[0], max_settle_repairs=run["max_settle_repairs"]),) + tuple(h[1:])
+        ok &= all(same(x, y) for x, y in zip(h[:3] + h[4:], mine[:3] + mine[4:]))
         probe = (500.0, 1000.0)
         for k in CB:
             ok &= same(ex_c.pop(k)(*probe), ex_m.pop(k)(*probe))
