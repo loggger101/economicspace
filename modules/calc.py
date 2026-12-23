@@ -4555,23 +4555,13 @@ def _exact(res: Dict[str, float]) -> bool:
     return res.get("settle_repairs", 0) <= _EXACT_REPAIRS
 
 
-def _firm_key(res: Optional[Dict[str, float]], config: CalcConfig,
-              repair_depth: int) -> Tuple:
-    """`selection_key`, with an answer the last repair rescued behind the rest
-    when the choice is made inside a repair.
+def _max_settle_repairs(config: CalcConfig, may_finish: bool = True) -> int:
+    """How many settle repairs a candidate is given before it is refused.
 
-    A repair the mission can do without takes no rescued answer, so one that
-    won in there on its score would be thrown away by the frame above, and the
-    ordinary answer it beat with it.  Outside every repair nothing is thrown
-    away and the score alone decides.
+    `may_finish` is False inside a repair the mission can do without, which is
+    solved as it was before `finish_settle_repairs`.
     """
-    return (repair_depth == 0 or (res is not None and _exact(res)),
-            *selection_key(res, config))
-
-
-def _max_settle_repairs(config: CalcConfig) -> int:
-    """How many settle repairs a candidate is given before it is refused."""
-    return _EXACT_REPAIRS + bool(config.finish_settle_repairs)
+    return _EXACT_REPAIRS + bool(config.finish_settle_repairs and may_finish)
 
 
 def _ep_units_kg(
@@ -7291,6 +7281,7 @@ def _evaluate_combo_at_ratio(
     _relax:            Optional[bool] = None,
     _resize_load:      bool = True,
     _ep_layout:        Optional[str] = None,
+    _may_finish:       bool = True,
     key_only:          bool = False,
 ) -> Optional[Dict[str, float]]:
     """Evaluate one (vehicle × propellant × architecture) mission for one asteroid.
@@ -7617,7 +7608,7 @@ def _evaluate_combo_at_ratio(
         ops_df, "Water liberation energy (bound water)", default=2_500.0,
     )
     def _solved_again(cap_kg, repair_depth, relax, resize_load=_resize_load,
-                      layout=None):
+                      layout=None, may_finish=_may_finish):
         """This candidate, solved from the top."""
         return _evaluate_combo_at_ratio(
             asteroid_row, vehicle, propellant, bulk_value_per_kg,
@@ -7635,12 +7626,14 @@ def _evaluate_combo_at_ratio(
             _relax=relax,
             _resize_load=resize_load,
             _ep_layout=_ep_layout if layout is None else layout,
+            _may_finish=may_finish,
             key_only=key_only,
         )
 
-    def _solved_under(cap_kg, resize_load=_resize_load):
+    def _solved_under(cap_kg, resize_load=_resize_load, may_finish=_may_finish):
         """This candidate with `cap_kg` as its ceiling."""
-        return _solved_again(cap_kg * aim, _repair_depth + 1, None, resize_load)
+        return _solved_again(cap_kg * aim, _repair_depth + 1, None, resize_load,
+                             may_finish=may_finish)
 
     def _refit_to_plant_ceiling(payload_kg, watts, dig_yr):
         """Price the candidate again at the payload the plant ceiling allows.
@@ -7658,7 +7651,8 @@ def _evaluate_combo_at_ratio(
         return _solved_under(payload_kg * scale * (1.0 - 1e-9))
 
     def _refit_to_feed_budget(payload_kg, fuel_feed_kg, feed_per_payload,
-                              budget_kg=None, resize_load=_resize_load):
+                              budget_kg=None, resize_load=_resize_load,
+                              may_finish=_may_finish):
         """Price the candidate again at the payload its feed budget allows.
 
         Fuel feed is linear in payload through the return stack, so the payload
@@ -7674,7 +7668,7 @@ def _evaluate_combo_at_ratio(
                / (feed_per_payload + per_load * (1.0 + structure_frac_eff)))
         if not 0.0 < cap < payload_kg or _repair_depth >= max_repairs:
             return None
-        return _solved_under(cap, resize_load)
+        return _solved_under(cap, resize_load, may_finish)
 
     cascade = None
     # v1.28.0, `damp_sizing_loop`.  `base` is the state the last CLOSING pass
@@ -7694,9 +7688,11 @@ def _evaluate_combo_at_ratio(
     ep_ret_share = 0.0
     # `finish_settle_repairs`: where this frame's repair, if it needs one, aims.
     # Two repairs a mission can do without (the feed budget's first, the
-    # volume's reclose) take no answer the last repair rescued, so it only ever
-    # stands in for a refusal.
-    max_repairs = _max_settle_repairs(config)
+    # volume's reclose) are solved without it (`_may_finish`), so it only ever
+    # stands in for a refusal.  Refusing what it rescued on the way out is not
+    # enough: a rescued answer can win a choice made in there, on its score,
+    # over the ordinary one the mission would have flown.
+    max_repairs = _max_settle_repairs(config, _may_finish)
     aim = _LAST_AIM if _repair_depth >= _EXACT_REPAIRS else 1.0
     # `search_ep_layout`: the lighter layout of each pass, one shared stage
     # throughout, and two units throughout are three missions; a tie flies the
@@ -8083,7 +8079,7 @@ def _evaluate_combo_at_ratio(
         return max(
             (_solved_again(payload_cap_kg, _repair_depth, False),
              _solved_again(payload_cap_kg, _repair_depth, True)),
-            key=lambda res: _firm_key(res, config, _repair_depth),
+            key=lambda res: selection_key(res, config),
         )
     hardware_total_kg = (config.mining_hardware_kg + power_system_kg + ep_system_kg
                          + refinery_kg
@@ -8142,8 +8138,9 @@ def _evaluate_combo_at_ratio(
             and (trial_payload * (target_ratio if beneficiate else 1.0)
                  + isru_feed_kg) > min(throughput_cap_kg, mineable_kg) + 1e-6):
         refit = _refit_to_feed_budget(trial_payload, isru_feed_kg,
-                                      target_ratio if beneficiate else 1.0)
-        if refit is not None and _exact(refit):
+                                      target_ratio if beneficiate else 1.0,
+                                      may_finish=False)
+        if refit is not None:
             return refit
 
     m_payload_demand = min(cascade["max_payload_kg"], ore_mineable_kg)
@@ -8160,9 +8157,7 @@ def _evaluate_combo_at_ratio(
     if (config.reclose_volume_capped_hold and models_boiloff and not volume_fits
             and m_payload == volume_capacity_kg
             and _repair_depth < _EXACT_REPAIRS):
-        reclosed = _solved_under(volume_capacity_kg)
-        if reclosed is not None and not _exact(reclosed):
-            reclosed = None
+        reclosed = _solved_under(volume_capacity_kg, may_finish=False)
         if reclosed is not None and not key_only:
             # Still the hold that did not fit, whatever the ceiling made of it.
             reclosed["volume_fits"] = False
@@ -8387,6 +8382,7 @@ def _evaluate_combo_at_ratio(
                     _damped_steps=_damped_steps + damped_here,
                     _resize_load=_resize_load,
                     _ep_layout=_ep_layout,
+                    _may_finish=_may_finish,
                     key_only=key_only,
                 )
         return None
@@ -8955,7 +8951,7 @@ def _evaluate_combo_at_ratio(
             return max(
                 [_solved_again(payload_cap_kg, _repair_depth, _relax, False)]
                 + loads,
-                key=lambda res: _firm_key(res, config, _repair_depth),
+                key=lambda res: selection_key(res, config),
             )
         programmes = [p for p in programmes if p[0] == 1 or p[0] <= max_n]
         if not programmes:

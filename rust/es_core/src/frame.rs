@@ -44,7 +44,7 @@ pub(crate) struct Key {
 }
 
 /// A frame's own arguments: `payload_cap_kg`, `_repair_depth`,
-/// `_damped_steps`, `_relax`, `_resize_load`, `_ep_layout`.
+/// `_damped_steps`, `_relax`, `_resize_load`, `_ep_layout`, `_may_finish`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Args {
     pub cap: Option<f64>,
@@ -53,16 +53,18 @@ pub(crate) struct Args {
     pub relax: Option<bool>,
     pub resize: bool,
     pub layout: u8,
+    pub may_finish: bool,
 }
 
 impl Args {
-    // `eval_frame_inner` hands every child its own layout, whatever is here
+    // `eval_frame_inner` hands every child its own layout and `may_finish`,
+    // whatever is here
     fn of(r: &evaluator::Recurse) -> Args {
-        Args { cap: r.0, depth: r.1, damped: r.2, relax: r.3, resize: r.4, layout: 0 }
+        Args { cap: r.0, depth: r.1, damped: r.2, relax: r.3, resize: r.4, layout: 0, may_finish: true }
     }
     /// A settle-up repair: `_solved_under` and its kin pass `_relax=None`.
     fn settle(r: &evaluator::Recurse) -> Args {
-        Args { cap: r.0, depth: r.1, damped: r.2, relax: None, resize: r.4, layout: 0 }
+        Args { cap: r.0, depth: r.1, damped: r.2, relax: None, resize: r.4, layout: 0, may_finish: true }
     }
 }
 
@@ -119,14 +121,6 @@ pub(crate) fn selection_key(k: &Option<Key>, on_profit: bool) -> (f64, f64) {
             }
         }
     }
-}
-
-/// calc's `_firm_key`, less its `selection_key`: an answer the last repair
-/// rescued comes behind the rest in a choice made inside a repair.
-fn firm(k: &Option<Key>, repair_depth: i64) -> bool {
-    cfg!(feature = "planted_firm_defect")
-        || repair_depth == 0
-        || k.as_ref().is_some_and(|k| k.settle_repairs <= evaluator::EXACT_REPAIRS)
 }
 
 /// Everything a candidate reads that does not vary with it, parsed once from
@@ -387,7 +381,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         return Ok(Err("depth"));
     }
     // a child frame differs from its parent only in its own arguments
-    let recurse = |r: Args, t: &mut Tally| eval_frame(py, p, x0, Args { layout: args.layout, ..r }, t);
+    let recurse = |r: Args, t: &mut Tally| eval_frame(py, p, x0, Args { layout: args.layout, may_finish: args.may_finish, ..r }, t);
     if evaluator::splits_layout(&p.r, &p.c, &evaluator::Cand { layout: args.layout, ..*x0 }, p.flown) {
         // `search_ep_layout`: `max(..., key=selection_key)`, first maximum
         let mut best: Option<(Option<Key>, (f64, f64))> = None;
@@ -453,7 +447,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
         }
     };
     let a = evaluator::After {
-        relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, max_repairs: p.r.max_settle_repairs, damped_steps: args.damped,
+        relax_oscillating_sizing: p.relax_osc, repair_depth: args.depth, max_repairs: if args.may_finish { p.r.max_settle_repairs } else { p.r.max_settle_repairs.min(evaluator::EXACT_REPAIRS) }, damped_steps: args.damped,
         relax: args.relax, resize_load: args.resize, payload_cap: args.cap,
         mining_hardware_kg: get_f(0), rtg_max_power_w: get_f(1),
         station_keeping_floor_yr: get_f(2),
@@ -470,7 +464,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             if v.len() == 1 {
                 return recurse(Args::of(&v[0]), t);
             }
-            // the relax pair: `max((a, b), key=_firm_key)`, first maximum
+            // the relax pair: `max((a, b), key=selection_key)`, first maximum
             let mut best: Option<Option<Key>> = None;
             for r in &v {
                 let k = match recurse(Args::of(r), t)? {
@@ -485,8 +479,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
                     None => k,
                     Some(b) => {
                         let bk = selection_key(&b, on_profit);
-                        let (kf, bf) = (firm(&k, args.depth), firm(&b, args.depth));
-                        let gt = if kf != bf { kf } else if kk.0 != bk.0 { kk.0 > bk.0 } else { kk.1 > bk.1 };
+                        let gt = if kk.0 != bk.0 { kk.0 > bk.0 } else { kk.1 > bk.1 };
                         if gt { k } else { b }
                     }
                 });
@@ -518,10 +511,11 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
     let done = loop {
         match n1 {
             evaluator::Next1::Try(r, then, unfit) => {
-                match recurse(Args::of(&r), t)? {
-                    // an answer the last repair rescued does not stand in for
-                    // the mission that goes on without this one (calc's `_exact`)
-                    Ok(Some(k)) if k.settle_repairs <= evaluator::EXACT_REPAIRS =>
+                // solved without the last repair: the mission goes on without
+                // this one where it is refused (calc's `_may_finish`)
+                let r = Args { layout: args.layout, may_finish: cfg!(feature = "planted_optional_defect"), ..Args::of(&r) };
+                match eval_frame(py, p, x0, r, t)? {
+                    Ok(Some(k)) =>
                         return Ok(Ok(Some(Key { unfit: k.unfit || unfit, ..k }))),
                     Ok(_) => n1 = *then,
                     Err(why) => return Ok(Err(why)),
@@ -719,7 +713,7 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             // target_ratio if beneficiate else 1.0, body_kg / n * (1.0 - 1e-9),
             // False)` for a spread of the rungs the body cannot feed, then
             // `max([_solved_again(payload_cap_kg, _repair_depth, _relax, False)]
-            // + loads, key=_firm_key)`: the loads are evaluated first, and
+            // + loads, key=selection_key)`: the loads are evaluated first, and
             // the first maximum wins
             let Some(body_kg) = p.body_kg else { return Ok(Err("body_mass")) };
             let damped = a.damped_steps + ran.damped_here as i64;
@@ -743,14 +737,14 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
                 let k = if !(0.0 < cap && cap < m_payload) || a.repair_depth >= a.max_repairs {
                     None
                 } else {
-                    match recurse(Args { cap: Some(cap * evaluator::aim(a.repair_depth)), depth: a.repair_depth + 1, damped, relax: None, resize: false, layout: 0 }, t)? {
+                    match recurse(Args { cap: Some(cap * evaluator::aim(a.repair_depth)), depth: a.repair_depth + 1, damped, relax: None, resize: false, layout: 0, may_finish: true }, t)? {
                         Ok(k) => k,
                         Err(why) => return Ok(Err(why)),
                     }
                 };
                 loads.push(k);
             }
-            let again = match recurse(Args { cap: a.payload_cap, depth: a.repair_depth, damped, relax: a.relax, resize: false, layout: 0 }, t)? {
+            let again = match recurse(Args { cap: a.payload_cap, depth: a.repair_depth, damped, relax: a.relax, resize: false, layout: 0, may_finish: true }, t)? {
                 Ok(k) => k,
                 Err(why) => return Ok(Err(why)),
             };
@@ -758,17 +752,14 @@ fn eval_frame_inner(py: Python<'_>, p: &Parsed, x0: &evaluator::Cand, args: Args
             cands.extend(loads);
             let mut best: Option<Key> = None;
             let mut best_k = (0.0f64, 0.0f64);
-            let mut best_f = false;
             for (i, k) in cands.into_iter().enumerate() {
                 let kk = selection_key(&k, on_profit);
                 if kk.0.is_nan() || kk.1.is_nan() {
                     return Ok(Err("nan"));
                 }
-                let kf = firm(&k, args.depth);
-                if i == 0 || (if kf != best_f { kf } else if kk.0 != best_k.0 { kk.0 > best_k.0 } else { kk.1 > best_k.1 }) {
+                if i == 0 || (if kk.0 != best_k.0 { kk.0 > best_k.0 } else { kk.1 > best_k.1 }) {
                     best = k;
                     best_k = kk;
-                    best_f = kf;
                 }
             }
             Ok(Ok(best))
@@ -1065,7 +1056,7 @@ impl M3fHandle {
     #[allow(clippy::too_many_arguments)]
     fn key<'py>(&self, py: Python<'py>, cand: Bound<'py, PyDict>, cap: Option<f64>, depth: i64,
                 damped: i64, relax: Option<bool>, resize: bool, trace: bool) -> PyResult<Bound<'py, PyAny>> {
-        self.answer(py, &cand, Args { cap, depth, damped, relax, resize, layout: 0 }, trace)
+        self.answer(py, &cand, Args { cap, depth, damped, relax, resize, layout: 0, may_finish: true }, trace)
     }
 
     /// M5b: `_combo_key_bound(...)[0]` for the combo arguments in `cand`, or
@@ -1199,7 +1190,7 @@ impl Solver<'_, '_> {
         x.beneficiate = Some(b);
         self.t.frames = 0;
         self.candidates += 1;
-        eval_frame(self.py, self.p, &x, Args { cap: None, depth: 0, damped: 0, relax: None, resize: true, layout: 0 }, &mut self.t)
+        eval_frame(self.py, self.p, &x, Args { cap: None, depth: 0, damped: 0, relax: None, resize: true, layout: 0, may_finish: true }, &mut self.t)
     }
 }
 

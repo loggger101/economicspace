@@ -553,7 +553,7 @@ fn planted_defect() -> bool {
         || cfg!(feature = "planted_link_defect")
         || cfg!(feature = "planted_layout_defect")
         || cfg!(feature = "planted_aim_defect")
-        || cfg!(feature = "planted_firm_defect")
+        || cfg!(feature = "planted_optional_defect")
         || cfg!(feature = "planted_body_defect")
         || cfg!(feature = "planted_dv_defect")
         || cfg!(feature = "planted_capped_defect")
@@ -1373,7 +1373,7 @@ fn m3f_key<'py>(
     cap: Option<f64>, depth: i64, damped: i64, relax: Option<bool>, resize: bool, trace: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
     let h = frame::M3fHandle::from_dicts(&frame::Handles { run, body, combo, extra, s1, s2 })?;
-    h.answer(py, &cand, frame::Args { cap, depth, damped, relax, resize, layout: 0 }, trace)
+    h.answer(py, &cand, frame::Args { cap, depth, damped, relax, resize, layout: 0, may_finish: true }, trace)
 }
 
 /// M3e's replay entry: from Python's locals at the cost prologue's first line

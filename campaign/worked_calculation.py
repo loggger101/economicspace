@@ -4177,18 +4177,22 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     feed_budget = C["gr"]["model_isru_feed_budget"]
     # calc 1.50.0 `finish_settle_repairs`: past the third repair, one more is
     # tried and aims 1% under the ceiling, and it only ever stands in for a
-    # refusal: the two repairs a mission can fly without take no answer it
-    # rescued.
+    # refusal: the two repairs a mission can fly without are solved without it.
     last_repair = master._EXACT_REPAIRS + bool(C["finish_repairs"])
     aim = master._LAST_AIM if depth >= master._EXACT_REPAIRS else 1.0
 
-    def stands(m):
-        """Whether a repair the mission can do without gave an answer to fly
-        in its place: one, and not one the last repair rescued."""
-        if m is None or not C["finish_repairs"]:
-            return m is not None
-        got = priced_candidate(C, B, DV, ratio, m, resize)
-        return got is not None and got["M"]["repairs"] <= master._EXACT_REPAIRS
+    def optional(solve):
+        """A repair the mission can do without, solved and priced as it was
+        before the last repair existed (calc's `_may_finish`), or None."""
+        kept = C["finish_repairs"]
+        if not kept:
+            return solve()
+        C["finish_repairs"] = False
+        try:
+            got = priced_candidate(C, B, DV, ratio, solve(), resize)
+        finally:
+            C["finish_repairs"] = kept
+        return None if got is None else got["M"]
 
     def refit_to_feed_budget(payload_kg, fuel_feed, feed_per_payload, f_str,
                              where):
@@ -4432,7 +4436,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             got = priced_candidate(C, B, DV, ratio, m, resize)
             pair.append((got["ladder"]["best"]["obj"] if got
                          else float("inf"), got))
-        won = min(pair, key=lambda p: (rescued(p[1], depth), p[0]))[1]
+        won = min(pair, key=lambda p: p[0])[1]
         if won is None:
             return None
         won["M"]["relax_pair"] = [p[0] for p in pair]
@@ -4459,10 +4463,10 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     if (feed_budget and isru and depth < master._EXACT_REPAIRS
             and (trial_pay * (ratio if C["beneficiated"] else 1.0) + isru_feed)
             > min(throughput, B["mineable"]) + 1e-6):
-        refit = refit_to_feed_budget(
+        refit = optional(lambda: refit_to_feed_budget(
             trial_pay, isru_feed, ratio if C["beneficiated"] else 1.0, struct,
-            "before settling")
-        if stands(refit):
+            "before settling"))
+        if refit is not None:
             return refit
     demand = min(cas["m_pay"], ore_mineable)
     if cap is not None and demand > cap:
@@ -4481,13 +4485,12 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     if (C["gr"]["reclose_volume_capped_hold"] and models_boiloff
             and not demand <= vol_cap and m_pay == vol_cap
             and depth < master._EXACT_REPAIRS):
-        again = mass_and_clock(C, B, DV, ratio, vol_cap, depth + 1,
-                               {"kind": "reclose", "m_pay": demand,
-                                "vol_cap": vol_cap, "ceiling": vol_cap,
-                                "aim": aim, "prev": attempt},
-                               damped0 + damped, resize=resize,
-                              layout=layout)
-        if stands(again):
+        again = optional(lambda: mass_and_clock(
+            C, B, DV, ratio, vol_cap, depth + 1,
+            {"kind": "reclose", "m_pay": demand, "vol_cap": vol_cap,
+             "ceiling": vol_cap, "aim": aim, "prev": attempt},
+            damped0 + damped, resize=resize, layout=layout))
+        if again is not None:
             return again
     feed = (max(min(m_pay * ratio, ore_throughput, ore_mineable), m_pay)
             if C["beneficiated"] else m_pay)
@@ -5247,18 +5250,6 @@ def programme_ladder(C, M):
             "best": min(everything, key=lambda p: p["obj"])}
 
 
-def rescued(got, depth):
-    """Whether a priced candidate closed only by the last repair, or not at all.
-
-    calc's `_firm_key`: in a choice made inside a repair (`depth` past 0) such
-    an answer comes behind any other, whatever its objective.
-    """
-    import master
-    if depth == 0:
-        return False
-    return got is None or got["M"]["repairs"] > master._EXACT_REPAIRS
-
-
 def priced_candidate(C, B, DV, ratio, M, resize=True):
     """{"M", "ladder"}: a solve's best programme, or a smaller load's.
 
@@ -5312,8 +5303,7 @@ def priced_candidate(C, B, DV, ratio, M, resize=True):
             # The full load first, then the resized ones in rung order:
             # calc's `max` keeps the first best, and `min` here does too.
             tried = [best] + loads
-            best = min(tried, key=lambda p: (rescued(p, M["repairs"]),
-                                             p["ladder"]["best"]["obj"]))
+            best = min(tried, key=lambda p: p["ladder"]["best"]["obj"])
             best["M"]["loads_tried"] = [
                 (p["M"].get("repair") or {}).get("n_over") if p is not tried[0]
                 else None for p in tried]

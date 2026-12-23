@@ -4333,10 +4333,7 @@ def fixed_point_steps(S, out):
                 "half way to each pass's sizing so an oscillation can die "
                 "out.  Both are priced whole, each with its own repairs and "
                 "programme, and the better on the objective is kept (the "
-                "first on a tie; inside a repair, one the last repair "
-                "rescued only where the other did not close without it): "
-                "here the %s "
-                "re-solve.%s"
+                "first on a tie): here the %s re-solve.%s"
                 % (depth + 1, "half-step" if M["relax_half"] else "last-pass",
                    "  The table above is the passes of the solve finally "
                    "flown, after the repairs worked out below."
@@ -7055,8 +7052,7 @@ def body_budget_steps(S, out):
             "of those rungs the model prices the payload whose feed fills "
             "m / N, by the feed-budget closed form, solved one repair "
             "deeper and searching no further, and flies the best load on "
-            "the objective (inside a repair, one the last repair "
-            "rescued only where no other closed).  The first row is the full load the rest are "
+            "the objective.  The first row is the full load the rest are "
             "measured against.")
     tries = _load_resize_tries()
     S.put("resize_tries", "n_tries", "how many of those rungs a smaller "
