@@ -474,7 +474,9 @@ and the record.
 - **A model release is now two**: one there, then a repin here. The pin is held
   like the other two (check 7), `requirements-rust.txt` builds the Rust from
   the same tag, and spacemission refuses to start beside a spacevalue other
-  than the one it was measured with.
+  than the one it was measured with. **Each machine rebuilds the Rust once
+  after this release**: the engine does not use an `es_core` pip built from
+  another commit, and says which two it found; until then it runs in Python.
 - **`verify_stage2.py` is new**: check 6 of `verify.py`, which recomputes the
   installed price table, and the rule that every mineral phase resolves to a
   market. Both are about what Stage 2 installed, so they stayed.
@@ -489,9 +491,26 @@ and the record.
 - **A run's manifest names the engine's commit** as well as this repository's.
 - **Python 3.12 is the floor**, which spacemission asks for: `sum()` over
   floats is compensated from there on, so an older Python gives other numbers.
-- **Tracked here**: 100 files to @FILES@, @MB@; Python 29,920 lines to @LINES@.
+- **Tracked here**: 100 files to 47, 4.04 MB to 2.20 MB; Python 29,920 lines to 9,456.
 
-@PROOF@
+**What proved it**, old checkout against new, on the same inputs:
+
+- **Two whole catalogs at `lunar_surface`**: raw with one mission a body
+  (626,430 rows), and beneficiated with the programme search (644,394 rows), each
+  the same in every row and column. The second was compared with run 14's
+  archive.
+- **64 small runs, byte for byte**: eight destinations, four cells, Rust and
+  Python. The Rust ones on 300 bodies, and once more on 100 at the released
+  commit; the Python ones on 100, three of them on 300.
+- **The whole Rust gate** from its new place: 117 steps, each as wanted.
+- **The dashboard**: the same 143 settings with the same help, and a run
+  started from it writes the file the command line writes.
+- **spacesheet's worked pages** for 32 missions: the same content, and each of
+  the 294 model lines they cite holds the same text in its new file.
+- **One fault was found by the review of this change**, not by these: the
+  dashboard stopped on a checkout that had just been updated, because it reads
+  Stage 4's settings before anything has installed the package. A test holds it.
+
 ## master v1.104.0
 
 *2026-12-24. No module stamp moves and no number moves.*
