@@ -472,7 +472,7 @@ CURATED_KEYS = {
 # had drifted.  The traps behind each part of the rule are documented there.
 #
 # `scrape_field_docs` stays the name this file, verify_docs.py check 8 and
-# campaign/verification_sheet.py read it by.
+# the spacesheet repository read it by.
 scrape_field_docs = field_docs
 
 

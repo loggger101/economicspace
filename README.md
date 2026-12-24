@@ -139,8 +139,8 @@ traceback will not mention Stage 3.
 **Stage 3 prices fuel from a recorded quote snapshot**, `fuel-2026-10-17`
 (`TransportConfig.quote_snapshot`), so re-running it rebuilds the same tables,
 byte for byte and offline. It fetched live fuel prices until master v1.59.0,
-which is why `campaign/stage3/spacecost-<ver>/` holds hand-frozen copies; they
-stay as the record of the cells that read them.
+which is why hand-frozen copies exist; they stay, in [spacesheet](https://github.com/loggger101/spacesheet)'s
+`frozen/stage3/`, as the record of the cells that read them.
 
 🚨  **A repin can move values, and the data on disk adopts one
 deliberately.** `pipeline_version` is spacecost's data contract, inherited with
@@ -223,8 +223,9 @@ destination change needs no network.
 
 **Why.** A live price cannot be fetched twice. While Stage 2 fetched its own,
 re-running it replaced the only copy of the prices every baseline and archived
-cell was measured on, and `campaign/stage2/` filled with hand-frozen copies,
-which stay as the record of the campaigns that read them.
+cell was measured on, so copies were frozen by hand. They stay, in
+[spacesheet](https://github.com/loggger101/spacesheet)'s `frozen/stage2/`, as the
+record of the campaigns that read them.
 
 **Changing a price is a release, then a repin.** A new snapshot, a utility
 factor or a reference price is a spacevalue change and a new `prices-*`
@@ -1001,11 +1002,12 @@ py verify_docs.py
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
 | 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README or MODEL.md |
 | 13 | scope | a document disagreeing with `verify.py` about which checks it runs: its docstring list, the check table above, and the sentences that say what `invariants` or `--skip prune parallel` covers |
-| 14 | prose | a number typed into a sentence the worked calculation renders, unless it is on the `TYPED_OK` register in `campaign/worked_calculation.py` |
 | 15 | guards | a FETCHING stage module that would overwrite its own outputs when run directly: each must gate its build on `_runtime.confirm_overwrite` and exit on a refusal |
-| 16 | borrows | the worked calculation touching something in `master` that is on no row of its `BORROWED` register, or a row that matches no call |
 | 17 | dest table | the destination table under [What a kilogram is worth](MODEL.md#what-a-kilogram-is-worth) drifting from `master.DELIVERY_DESTINATIONS`, and the launcher menus and calc's `DELIVERY_ARCHITECTURES` offering a different set of destinations |
-| 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently |
+| 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) reads from here, that has gone |
+
+Checks 14 and 16 moved to [spacesheet](https://github.com/loggger101/spacesheet)
+with the worksheet they read; their numbers are not used again.
 
 Every check fails if a file it is supposed to read is not on disk; the
 checks samebytes runs (4, 5, 6, 10, 11 and 12) name it among their findings. Checks 6
@@ -1270,8 +1272,8 @@ in the history:
   model then had, at both ore states and both programme settings, on the full
   catalog, 63.2 h of compute. Reproducing a cell takes the four calc v1.22.0
   flags above, `model_mineral_phases`, `model_refinery` and
-  `model_detailed_phases` off, and the inputs frozen under `campaign/stage2/`
-  and `campaign/stage3/`. See [`campaign/FINDINGS.md`](campaign/FINDINGS.md)
+  `model_detailed_phases` off, and the inputs frozen under `frozen/stage2/` and
+  `frozen/stage3/` in [spacesheet](https://github.com/loggger101/spacesheet). See [`campaign/FINDINGS.md`](campaign/FINDINGS.md)
   and [the 2026-09 campaign](versions.md#the-2026-09-campaign-population-detail).
 - **The cislunar 2x2 at the v1.22.0 defaults** (2026-09-16), where a
   configure-nothing run answered 3.1822x:

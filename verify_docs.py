@@ -39,17 +39,11 @@ counts-in-prose failure this file was written to catch:
    13. scope         which checks `verify.py` runs, against every sentence in
                      either file that says -- its own docstring list, README's
                      table, and the four claims about what a subcommand covers
-   14. prose         no number typed into a sentence the worked calculation
-                     renders, against the register beside the derivation that
-                     would otherwise have had to produce it
+   14. and 16.       moved to the spacesheet repository with the worksheet they
+                     read; the numbers are not used again
    15. guards        every FETCHING stage module refuses to overwrite its own
                      outputs when it is run directly: each gates its build
                      on `_runtime.confirm_overwrite` and exits on a refusal
-   16. borrows       every `master` attribute the worked calculation touches is
-                     on its own register, and every register row is touched --
-                     the footer's claim about what it borrows is derived from
-                     that scan rather than typed, because it was typed once and
-                     was false in four places
    17. dest table    MODEL.md's destination table -- the price, its stage-
                      hardware share, the kg-in-LEO ratio and every delta-v its
                      chain column quotes -- against
@@ -215,22 +209,7 @@ CAMPAIGN_PY = ["campaign/analyse.py", "campaign/extra_checks.py",
                # (2026-10-20): the supervisor sat outside this list from its
                # first commit, and the pin check prints what a detached
                # start's log is left saying.
-               "campaign/_supervisor.py", "campaign/quietqueue_pin.py",
-               # The two largest campaign scripts, and the pair that spent the
-               # longest outside every check in here: together they are more
-               # source than the rest of this list combined, and one of them RENDERS
-               # prose into a document a reader is meant to trust.  A file
-               # nothing checks is clean until it is not, which is the whole
-               # argument this list is built on.
-               "campaign/worked_calculation.py",
-               "campaign/worked_calculation_doc.py",
-               # The second renderer over the same derivation: it states the
-               # same numbers as a step-by-step worksheet and cites where
-               # each input came from.  On this list from its first commit,
-               # because "a file nothing checks is clean until it is not" is
-               # the argument the list is built on and a file added later is
-               # a file that spent time outside it.
-               "campaign/verification_sheet.py"]
+               "campaign/_supervisor.py", "campaign/quietqueue_pin.py"]
 
 MODULES = {
     "catalog":   "modules/catalog.py",
@@ -1761,79 +1740,6 @@ def check_harness_scope() -> bool:
     return not bad
 
 
-# ------------------------------------------------------------------ 14. prose
-def check_prose_numbers() -> bool:
-    """No number typed into a sentence the worked calculation renders.
-
-    🚨  THE ONE DOCUMENT IN THIS REPO THAT CANNOT GO STALE HAD SHIPPED TWO
-    STALE NUMBERS.  `campaign/worked_calculation.py` derives every figure it
-    prints and then compares all of them against the row the run produced,
-    which is why the page can claim what it claims; but the PROSE around those
-    figures is ordinary writing, and two sentences in it asserted values
-    nothing derived.  One said Module 1's taxonomy fractions "sum to between
-    0.73 and 0.96" and the other that solar and a radioisotope source "cross
-    near 3.46 AU".  Both were correct when written, neither was ever executed,
-    and the first pair had already been WRONG at birth elsewhere in this repo
-    -- 0.76 rather than 0.73, because somebody read the `C` row and
-    generalised it to the complex, and the correction then reached the docs
-    and left seven copies standing in code, of which this document was the one
-    that RENDERED its copy to a reader.
-
-    Both are derivations now.  This is the checker that stops the third one,
-    and it is here rather than in `--audit` because it is the half that needs
-    no model, no catalog and no run: it reads the renderer's source.  A check
-    that can only run after a three-minute build against gigabytes of inputs is a
-    check CI cannot have.
-
-    ⚠️  PROSE, NOT ARITHMETIC.  A substitution block exists to show
-    `365.25 * 24 * 3600`, and an equation exists to show its own constants; a
-    check that flagged those would be asking the page to stop being a
-    derivation.  The distinction is what the number is DOING -- a substitution
-    displays a constant the reader is meant to CHECK, a sentence asserts one
-    they are meant to BELIEVE -- and it is why this reads only the calls that
-    write sentences.
-
-    The register of survivors lives in `worked_calculation.py` beside the
-    function, not here, because it is a statement about that document rather
-    than about this harness.
-    """
-    path = os.path.join(REPO, "campaign", "worked_calculation.py")
-    if absent(["campaign/worked_calculation.py"]):
-        print("14. prose      ! campaign/worked_calculation.py is not on disk")
-        return False
-    # Imported by source rather than by `import`, because importing that
-    # module pulls in `master` and gigabytes of catalogs, and this check exists
-    # precisely to be runnable without them.
-    namespace: dict = {"os": os, "re": re,
-                       "CAMP": os.path.join(REPO, "campaign")}
-    tree = ast.parse(read(path))
-    wanted = ("prose_numbers", "PROSE_CALLS", "TYPED_OK")
-    body = [n for n in tree.body
-            if (isinstance(n, ast.FunctionDef) and n.name in wanted)
-            or (isinstance(n, ast.Assign)
-                and any(getattr(t, "id", "") in wanted for t in n.targets))]
-    missing = set(wanted) - {getattr(n, "name", None) or
-                             getattr(n.targets[0], "id", None) for n in body}
-    if missing:
-        print("14. prose      ! worked_calculation.py no longer defines %s"
-              % ", ".join(sorted(missing)))
-        return False
-    exec(compile(ast.Module(body=body, type_ignores=[]), path, "exec"),
-         namespace)
-    typed = namespace["prose_numbers"](
-        os.path.join(REPO, "campaign", "worked_calculation_doc.py"))
-    print("14. prose      %d number(s) typed into the worked calculation's "
-          "prose, %d on its register"
-          % (len(typed), len(namespace["TYPED_OK"])))
-    for line, word, context in typed:
-        where = "line %d" % line if line else "register"
-        print("     ! %-10s %-12s %s" % (word, where, context[:88]))
-    if typed:
-        print("       Derive it, or add a row to TYPED_OK in "
-              "campaign/worked_calculation.py saying why it cannot rot.")
-    return not typed
-
-
 # ------------------------------------------------------------- 15. guards
 # The three modules that FETCH.  Stage 4 computes and is not on this list: it
 # writes a catalog it can rebuild from inputs that are still there.
@@ -1905,69 +1811,6 @@ def check_overwrite_guards() -> bool:
     for line in bad:
         print("     " + line)
     return not bad
-
-
-# ------------------------------------------------------------ 16. borrows
-def check_model_borrows() -> bool:
-    """Every `master` attribute the worked calculation touches is on its register.
-
-    🚨  A PAGE THAT DERIVES EVERY FIGURE CAN STILL TYPE A CLAIM ABOUT
-    ITSELF.  The document's Verification footer told every reader that what
-    the derivation reads from the model is "reference data and table
-    accessors", and that was FALSE in four places -- the night-side derate,
-    the synodic period, the delivered price and the programme ladder -- two of
-    them inside things the same sentence NAMES as written out there.  The
-    module docstring carried the same denial while the function twelve hundred
-    lines below it explained why the borrowing was deliberate.
-
-    ⚠️  NO EXISTING CHECK COULD SEE IT, AND THE REASON IS THE REUSABLE
-    PART.  Check 14 fails on any DIGIT reaching prose; this claim carries no
-    digit.  It is a sentence about which functions a file calls, and the only
-    thing that can read that is the file's AST -- which is what
-    `model_borrows` does, against the `BORROWED` register beside it.
-
-    The two halves are both findings.  A borrow on no row is a borrowing
-    nobody decided; a row matching no borrow is a permission still being
-    granted for a call that has gone, which is how an allowlist stops being a
-    decision -- the same rule check 14 holds `TYPED_OK` to.
-
-    Source-only, like check 14 and for the same reason: importing that module
-    pulls in `master` and gigabytes of catalogs, and this has to be runnable on a
-    clone with no inputs at all.
-    """
-    rel = "campaign/worked_calculation.py"
-    path = os.path.join(REPO, *rel.split("/"))
-    if absent([rel]):
-        print("16. borrows    ! %s is not on disk" % rel)
-        return False
-    namespace: dict = {"os": os, "re": re,
-                       "CAMP": os.path.join(REPO, "campaign")}
-    tree = ast.parse(read(path))
-    wanted = ("model_borrows", "BORROWED")
-    body = [n for n in tree.body
-            if (isinstance(n, ast.FunctionDef) and n.name in wanted)
-            or (isinstance(n, ast.Assign)
-                and any(getattr(t, "id", "") in wanted for t in n.targets))]
-    missing = set(wanted) - {getattr(n, "name", None) or
-                             getattr(n.targets[0], "id", None) for n in body}
-    if missing:
-        print("16. borrows    ! %s no longer defines %s"
-              % (rel, ", ".join(sorted(missing))))
-        return False
-    exec(compile(ast.Module(body=body, type_ignores=[]), path, "exec"),
-         namespace)
-    borrows, findings = namespace["model_borrows"](path)
-    shape = sum(1 for kind, _why in borrows.values() if kind == "shape")
-    print("16. borrows    %d borrowing(s) from the model in the worked "
-          "calculation, %d of them decisions rather than data, %d unregistered"
-          % (len(borrows), shape, len(findings)))
-    for line, name, why in findings:
-        where = "line %d" % line if line else "register"
-        print("     ! %-28s %-12s %s" % (name, where, why[:76]))
-    if findings:
-        print("       Derive it, or add a row to BORROWED in %s saying what "
-              "kind of borrowing it is." % rel)
-    return not findings
 
 
 # ---------------------------------------------------------------- 18. shim
@@ -2366,9 +2209,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                check_docstrings,
                check_pairs,
                check_harness_scope,
-               check_prose_numbers,
                check_overwrite_guards,
-               check_model_borrows,
                check_destination_table,
                check_shim):
         ok = fn() and ok

@@ -264,7 +264,7 @@ so it is priced by shipping it home rather than written off:
 
 The used-in-space rows are mineral_value 1.15.0 on spacecost `v0.9.0`; the
 shipped-down rows were computed on `v0.4.0` from the 2026-09-09 terrestrial
-quotes frozen under `campaign/stage2/`, and the LEO anchor does not reach them,
+quotes frozen under spacesheet's `frozen/stage2/`, and the LEO anchor does not reach them,
 though the lunar ones carry `v0.9.0`'s ascent ($197/kg less downleg). Precious-metal rows carry a recorded futures close, so they
 move when the pinned price release does; the rest are reference prices. Four things in that table
 are worth reading twice:

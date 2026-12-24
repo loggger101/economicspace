@@ -17,7 +17,7 @@ read it.
 WHY.  A live price cannot be fetched twice.  While this stage fetched its own,
 re-running it replaced the only copy of the prices every `.verify` baseline
 and every archived cell was measured on, so the rule was "never re-run
-Stage 2", and campaign/stage2/ filled up with hand-frozen copies.  A pinned
+Stage 2", and hand-frozen copies piled up (now spacesheet's frozen/stage2/).  A pinned
 release is the same bytes on every host and every day: re-running Stage 2 is
 safe, and switching destination needs no network once a release is cached.
 
@@ -166,8 +166,8 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 #                            installed table through them, which is what says
 #                            the release on disk is what the pinned package
 #                            computes
-#   the delivery names       campaign/worked_calculation.py re-derives a
-#                            delivered price from them (its BORROWED register)
+#   the delivery names       the spacesheet repository re-derives a delivered
+#                            price from them (verify_docs.WORKSHEET_READS)
 #
 # spacevalue's tests/test_consumer_contract.py names every one, so dropping
 # one there is a breaking change it has to declare.

@@ -328,7 +328,7 @@ def run_cell(m, name: str, *, workers: int = 1, **override):
     #
     # What that costs is not the file, which regenerates, but the RUN behind
     # it: the catalog on disk after a campaign is a full-catalog cell that took
-    # hours, and `campaign/worked_calculation.py` with no `--catalog`, the
+    # hours, and spacesheet's `worked_calculation.py` with no `--catalog`, the
     # dashboard, and `preflight()`'s destination test all read exactly that
     # file.  Overwriting it with a 400-row stride sample leaves every one of
     # them answering about the sample, and nothing says so.

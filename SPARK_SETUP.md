@@ -238,8 +238,7 @@ knapsack with a `sorted()` in it.
 
 **This is the one that will stop you, and it stops you before anything else
 does.** The whole of `asteroid_pipeline/` is gitignored, because everything in
-it is regenerated per run, so a fresh clone has the code, the frozen Stage 2
-prices under `campaign/stage2/`, and **none of the gigabytes that Stage 4
+it is regenerated per run, so a fresh clone has the code and **none of the gigabytes that Stage 4
 actually reads**:
 
 | file | stage that writes it | size |
@@ -303,8 +302,8 @@ comparable with nothing committed.
 
 Stage 2's prices travel as a pin: `run_cell.py` installs the destination's
 table from the pinned price release before each cell, the same bytes on every
-host, and stops the cell if that fails. The frozen tables under
-`campaign/stage2/` are the record of the campaigns before master v1.59.0. The
+host, and stops the cell if that fails. The frozen tables in
+spacesheet's `frozen/stage2/` are the record of the campaigns before master v1.59.0. The
 rest of what a cell reads does not travel with the repo at all; see
 [the inputs git does not carry](#the-inputs-git-does-not-carry). Re-running a
 stage to "check something" still overwrites its CSV, and Stage 2 installs one
