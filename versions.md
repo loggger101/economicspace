@@ -302,7 +302,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
-| [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500) | @@FILL date | **The engine layout is searched, and a mission a hair over its ceiling is not refused**: the default cell at all eight destinations again; @@FILL gained, winners, medians |
+| [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500) | 2026-12-23 | **The engine layout is searched, and a mission a hair over its ceiling is not refused**: the default cell at all eight destinations again; every winner stands, 225,453 more missions close, none is lost, and 12 of 6,626,355 are worse, by at most 0.7% |
 | [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917) | 2026-12-22 | **A body's handle and its Delta-v options come from Rust**: the full raw cislunar cell went from about 200 s to 172 s, run back to back; no number moves |
 | [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916) | 2026-12-22 | **Rows are read a column at a time, and a winner is evaluated once**: 26 to 33 s off each full cislunar cell, run back to back; no number moves |
 | [master v1.100.3](#master-v11003) | 2026-12-22 | **The xenon tank's full cells**: the default cell at all eight destinations; every winner stands, `leo` alone moves (17.5554x), and 71,870 of 6,698,073 missions no longer close; no stamp moved |
@@ -487,9 +487,32 @@ The default cell (concentrate, programme search on) at every destination over
 the whole catalog, paired by body against run13's (calc 1.49.13; no stamp
 between the two moved a number):
 
-@@FILL table from record.py --table
+| destination | best before | best now | median body before | now | bodies before | gained | no longer close | better by over 1% | worse |
+|---|---|---|---|---|---|---|---|---|---|
+| `mars_surface` | 1.6042x | 1.6042x | 3.7760x | 3.8273x | 865,533 | 17,958 | 0 | 44,512 | 0 |
+| `lunar_surface` | 2.7878x | 2.7878x | 20.9825x | 21.5283x | 637,179 | 7,215 | 0 | 5,149 | 0 |
+| `mars_orbit` | 4.6088x | 4.6088x | 16.5870x | 17.0653x | 918,582 | 38,097 | 0 | 17,637 | 1 |
+| `cislunar` | 4.9030x | 4.9030x | 33.2472x | 33.5709x | 796,503 | 10,844 | 0 | 7,573 | 0 |
+| `geo` | 6.9903x | 6.9903x | 157.6972x | 163.5898x | 805,580 | 21,747 | 0 | 48,682 | 4 |
+| `gto` | 9.4187x | 9.4187x | 185.6148x | 191.9546x | 866,236 | 42,056 | 0 | 23,153 | 3 |
+| `leo` | 17.5554x | 17.5554x | 97.1006x | 100.1310x | 864,679 | 42,356 | 0 | 37,711 | 2 |
+| `earth_surface` | 5,935.04x | 5,935.04x | 44,085.41x | 46,017.80x | 872,063 | 45,180 | 0 | 43,862 | 2 |
 
-@@FILL reading of the table: winners, bodies gained of those 1.100.3 lost, worse rows
+- **Every winner is the same body on the same mission**, at the same value. No
+  body is profitable anywhere.
+- **225,453 more missions close and none is lost.** 38,381 of them are among the
+  71,870 that [master v1.100.3](#master-v11003) reported lost to the heavier
+  xenon tank, so the search lost those, not the tank. The other 33,489 still do
+  not close, 29,911 of them at `lunar_surface`.
+- **The median body rises because dear bodies joined the count**, not because
+  any got dearer: the paired median is 1.0 at every destination, and the bodies
+  gained are far dearer than the rest (a median 1,553x at `cislunar`). The
+  bodies both runs evaluated have a `cislunar` median of 33.2458x now.
+- **243,851 bodies improve**, 186,130 of them by more than a tenth.
+- **12 bodies are worse**, by 0.7% at most. Each keeps its vehicle and
+  propellant and lands on another concentration ratio, which is where a
+  coarse-then-refine search can settle differently when its candidates change.
+- **110,322 winning rows fly the last repair** (`settle_repairs` above 3).
 
 - **Never-worse is a property of each candidate**, not of a coarse-then-refine
   search over them.
@@ -505,11 +528,14 @@ between the two moved a number):
 | the same, both fields True | check 1 differs, as it must; every other check passes, prune on and off and serial against parallel included |
 | `campaign/bound_destinations.py` | the bounds hold at all eight destinations; at `earth_surface` no capped sale binds, so the rung ceiling is untested there, as before |
 | `verification_sheet.py --check` on winners of calc 1.26.0, 1.34.0 and 1.49.13 | every compared column bit-exact |
-| the same on this release's winners | @@FILL |
+| the same on this release's eight winners | all pass; 96 of 96 derived quantities bit-exact on each |
 
-- **Runtime**: @@FILL wall clocks and their conditions, or why none is recorded.
+- **No wall clock is recorded**: the cells ran at idle priority, at first beside
+  other work. Expect a run to cost more than at calc 1.49.17, since an electric
+  candidate can now be solved three times; `MEASURED_CELL_SECONDS` still holds
+  calc 1.49.10's figures.
 - Each cell's record, with the archive's sha256, is
-  `campaign/logs/run14_layout_calc-1.50.0.record.json` @@FILL make it a link once the file exists.
+  [`campaign/logs/run14_layout_calc-1.50.0.record.json`](campaign/logs/run14_layout_calc-1.50.0.record.json).
 
 ## master v1.100.5 / calc v1.49.17
 

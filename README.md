@@ -1142,21 +1142,27 @@ question downstream.
 
 **4.9030x, and still zero viable missions.** The default cell (`cislunar`,
 concentrate, programme search on) was run over every row of
-`data-2026-12-03` at calc 1.49.13 (spacecost `v0.24.0`, spacevalue `v0.9.2`,
-`prices-2026-12-02b`) on 2026-12-22, Stage 4 in Rust ([master v1.100.3](versions.md#master-v11003)):
+`data-2026-12-03` at calc 1.50.0 (spacecost `v0.24.0`, spacevalue `v0.9.2`,
+`prices-2026-12-02b`) on 2026-12-23, Stage 4 in Rust ([master v1.101.0](versions.md#master-v11010--calc-v1500)):
 
 | | |
 |---|---|
 | best case | **2018 DT (M), 4.9030x**: New Glenn on iodine Hall thrusters, one ship flying 3 missions, concentrated 1.95x |
 | next | 2021 CX5 (D) 5.0076x, 2016 GS2 (D) 5.1139x, 2005 QP87 (X) 5.1643x, 2010 CE55 (X) 5.1644x |
-| evaluable bodies | 796,503 of 1,596,878 |
-| median body | 33.2472x |
+| evaluable bodies | 807,347 of 1,596,878 |
+| median body | 33.5709x |
 
-**The xenon tank is what moved last** ([master v1.100.0](versions.md#master-v11000--transportation-v1320--calc-v14913)):
-Dawn's flown 0.051 of the load replaces 0.0205. Against the same cell before it
-(calc 1.49.10: 803,331 bodies, median 31.7741x) the best case is unmoved, 6,841
-bodies that flew xenon no longer close, and those still flying are worse by a
-paired median of 7.4%.
+**The sizing search is what moved last** ([master v1.101.0](versions.md#master-v11010--calc-v1500)):
+it now tries both engine layouts to the end and no longer refuses a mission a
+hair over its ceiling. Against the same cell before it (calc 1.49.13: 796,503
+bodies, median 33.2472x) the best case is unmoved, 10,844 more bodies close, none
+is lost and none is worse. The median rises because the bodies that joined are
+dear ones; the paired median does not move.
+
+**The xenon tank moved before it** ([master v1.100.0](versions.md#master-v11000--transportation-v1320--calc-v14913)):
+Dawn's flown 0.051 of the load replaces 0.0205. Of the 6,841 bodies that stopped
+closing then (calc 1.49.10: 803,331 bodies, median 31.7741x), 3,461 close again
+now: the search had lost those, not the tank.
 
 That calc 1.49.10 cell, against the same cell at calc 1.48.0 on the inputs before master v1.89.0's
 repin (4.9024x, median 31.7599x, 795,944 bodies), the 795,364 bodies both
@@ -1176,25 +1182,26 @@ paired comparison at every destination is in
 
 #### Every destination at this release: Mars surface is still the best case
 
-The default cell at every destination, over the whole catalog on 2026-12-22
-(run13, calc 1.49.13, on the flown xenon tank), is the answer to "where is it
+The default cell at every destination, over the whole catalog on 2026-12-23
+(run14, calc 1.50.0), is the answer to "where is it
 best to deliver" today:
 
 | destination | cost / revenue | winner | median body |
 |---|---|---|---|
-| **`mars_surface`** | **1.6042x** | 2005 QP87 (X), New Glenn on iodine, 3 missions, concentrated 5.10x | **3.7760x** |
-| `lunar_surface` | 2.7878x | 2018 DT (M), Falcon Heavy (expendable) on iodine, 3 missions | 20.9825x |
-| `mars_orbit` | 4.6088x | 350751 (B), New Glenn on iodine, 12 missions by 4 ships | 16.5870x |
-| `cislunar` | 4.9030x | 2018 DT (M), above | 33.2472x |
-| `geo` | 6.9903x | 2021 CX5 (D), New Glenn on iodine, 12 missions by 3 ships | 157.6972x |
-| `gto` | 9.4187x | 2021 CX5 (D), New Glenn on water-electric, 21 missions by 7 ships | 185.6148x |
-| `leo` | 17.5554x | 2018 DT (M), Falcon Heavy (expendable) on xenon, 21 missions by 7 ships | 97.1006x |
-| `earth_surface` | 5,935.04x† | 2014 YN (M), Falcon Heavy (expendable) on iodine, 128 missions by 64 ships | 44,085.41x |
+| **`mars_surface`** | **1.6042x** | 2005 QP87 (X), New Glenn on iodine, 3 missions, concentrated 5.10x | **3.8273x** |
+| `lunar_surface` | 2.7878x | 2018 DT (M), Falcon Heavy (expendable) on iodine, 3 missions | 21.5283x |
+| `mars_orbit` | 4.6088x | 350751 (B), New Glenn on iodine, 12 missions by 4 ships | 17.0653x |
+| `cislunar` | 4.9030x | 2018 DT (M), above | 33.5709x |
+| `geo` | 6.9903x | 2021 CX5 (D), New Glenn on iodine, 12 missions by 3 ships | 163.5898x |
+| `gto` | 9.4187x | 2021 CX5 (D), New Glenn on water-electric, 21 missions by 7 ships | 191.9546x |
+| `leo` | 17.5554x | 2018 DT (M), Falcon Heavy (expendable) on xenon, 21 missions by 7 ships | 100.1310x |
+| `earth_surface` | 5,935.04x† | 2014 YN (M), Falcon Heavy (expendable) on iodine, 128 missions by 64 ships | 46,017.80x |
 
 † At `max_fleet_ships`, so the ladder's top rung, not an optimum.
 
 All thirty-two cells (both ore states, both programme settings) were last run
-together on 2026-12-19/20 (run12, calc 1.49.10), before the xenon tank moved, so
+together on 2026-12-19/20 (run12, calc 1.49.10), before the xenon tank and the
+sizing search moved, so
 `leo`'s default cell reads 17.4186x here. The best case of every cell, and how
 much each setting buys the median body
 (`median(1 - r)` over bodies paired by designation; `r` is the setting on over
