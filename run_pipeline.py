@@ -10,8 +10,7 @@ is a field on one of the four config dataclasses, set through MASTER_CONFIG
 before the stage builders are called.  It adds no model behaviour of its own.
 
 DELIBERATELY NOT IN `modules/`, which holds the four stage modules and nothing
-else.  This is a consumer of `master.py`, exactly as `ui.py` and `verify.py`
-are.
+else.  This is a consumer of `master.py`, exactly as `ui.py` is.
 
 THREE THINGS IT HAS TO GET RIGHT, all of them traps this repo has already hit:
 
@@ -188,7 +187,7 @@ def unit_float(text):
     Refused at the flag rather than downstream, the same argument `nonneg_int`
     makes one function along. Above 1.0 is not merely meaningless -- it says a
     kilogram is worth more for being unsellable, and it inverts the invariant
-    `verify.py` check 7 exists to enforce, because the tiered knapsack would
+    check 7 of spacemission's `verify.py` exists to enforce: the tiered knapsack would
     sort a phase's discounted tier ahead of its full-price one. `calc` refuses
     it too, in `market_config_check`; this catches it a second earlier and with
     a better message.
@@ -398,7 +397,7 @@ def build_parser(destinations) -> argparse.ArgumentParser:
     # a field a cell can differ on needs a way to say so from the command line,
     # or the headless path cannot express a run the docs tell people to make.
     # Every default below is read off the dataclass rather than typed, for the
-    # reason the reset list in verify.py is: a literal here is a second copy of
+    # reason spacemission's reset list is: a literal here is a second copy of
     # a default, right until somebody moves the first one.
     surp = p.add_mutually_exclusive_group()
     surp.add_argument("--surplus-sales", dest="surplus", action="store_true",
@@ -699,8 +698,8 @@ def preflight(cfg, stages, destination_given: bool) -> list:
         % ("".join(str(x) for x in sorted(set(stages) | {2})), mine),
         "",
         "WARNING: Stage 2 installs the pinned release's table for that",
-        "destination over the one on disk, and every .verify baseline taken",
-        "against the old one stops reproducing. Copy asteroid_pipeline/*.csv",
+        "destination over the one on disk, and every baseline taken against",
+        "the old one stops reproducing. Copy asteroid_pipeline/*.csv",
         "first if you may want to compare against them.",
     ]
 
@@ -888,7 +887,7 @@ def overwrite_warning(cfg, stages) -> list:
     """Lines naming every fetch that would replace data already on disk.
 
     WHY THIS EXISTS, twice over. Stages 1-3 each write over their CSVs, and
-    every `.verify` baseline is built against those exact inputs, so replacing
+    a baseline of spacemission's `verify.py` is built on them, so replacing
     one makes four cells stop reproducing, which looks exactly like a code
     regression and is not one.  Since master v1.59.0 all three build from pins
     and a re-run at the same pins writes the same bytes, but a different
@@ -943,7 +942,7 @@ def overwrite_warning(cfg, stages) -> list:
     lines += ["    Stage %d  %s" % (stage, what) for stage, what in at_risk]
     lines += [
         "",
-        "Any verify.py baseline built on what is there now stops",
+        "Any baseline built on what is there now stops",
         "reproducing, and that reads exactly like a code regression. Copy",
         "asteroid_pipeline/*.csv first if you may want to compare against",
         "them.",
@@ -988,7 +987,7 @@ def confirm_overwrite(cfg, stages) -> bool:
     NOT the same question as `confirm_long_run`, and the distinction is the
     point: that one asks about spending hours, this one asks about replacing
     the inputs a baseline was measured on. A Stage 2 run takes seconds and can
-    install another destination's table over the one every `.verify` baseline
+    install another destination's table over the one every baseline
     on disk read; a runtime question would wave it straight through. Skipped by `--yes`, which
     `run.bat` passes on every scripted invocation.
     """

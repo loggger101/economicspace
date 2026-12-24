@@ -15,7 +15,7 @@ and installs the table for `delivery_destination` where Stage 4 has always
 read it.
 
 WHY.  A live price cannot be fetched twice.  While this stage fetched its own,
-re-running it replaced the only copy of the prices every `.verify` baseline
+re-running it replaced the only copy of the prices every Stage 4 baseline
 and every archived cell was measured on, so the rule was "never re-run
 Stage 2", and hand-frozen copies piled up (now spacesheet's frozen/stage2/).  A pinned
 release is the same bytes on every host and every day: re-running Stage 2 is
@@ -34,7 +34,7 @@ WHAT THIS FILE STILL OWNS:
     the re-exports      spacevalue's names that something here reads as
                         `master.<name>`: the destination list (the entry
                         points, the dashboard, verify_docs), the judgement
-                        tables verify.py check 6 recomputes the installed
+                        tables verify_stage2.py recomputes the installed
                         table through, and the delivery names the worked
                         calculation borrows
     the RUN & PREVIEW   the standalone-module behaviour every stage has
@@ -118,7 +118,7 @@ class MineralValueConfig:
     # is worth its terrestrial price, and anywhere in space the better of the
     # launch cost it saves there and its Earth price less the trip home.  The
     # destinations, their derived prices and the judgement behind them are
-    # spacevalue's README and MODEL.md's destination table.
+    # spacevalue's README and the destination table in spacemission's MODEL.md.
     #
     # ⚠️  Module 4's CALC_CONFIG carries a delivery_destination of its own,
     # and it must MATCH this one; it selects the mission architecture that
@@ -162,7 +162,7 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 #   DELIVERY_DESTINATIONS    the destination list: run_pipeline.py's
 #                            --destination choices, the dashboard's selector,
 #                            verify_docs check 17
-#   the judgement tables     verify.py check 6 recomputes every row of the
+#   the judgement tables     verify_stage2.py recomputes every row of the
 #                            installed table through them, which is what says
 #                            the release on disk is what the pinned package
 #                            computes

@@ -11,8 +11,8 @@ Its MODEL.md says what the model does, charges for and declines; its CLAUDE.md
 how to change it.  A change to the model is a release there and then one pin
 here, as it is for Stages 1, 2 and 3.
 
-THIS NAME IS THE PACKAGE'S MODULE, NOT A COPY OF IT.  The last line but one
-puts `spacemission.calc` in this file's place in sys.modules, so `modules.calc`,
+THIS NAME IS THE PACKAGE'S MODULE, NOT A COPY OF IT.  The last line puts
+`spacemission.calc` in this file's place in sys.modules, so `modules.calc`,
 `master.CALC_CONFIG` and what the engine reads are one object.  A harness that
 sets a switch here, and the dashboard that writes a config field here, change
 the thing that runs.  Names imported into this file would be a second set that

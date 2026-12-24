@@ -5,7 +5,7 @@
 # does and does not buy on this workload.
 #
 # THERE IS NO CUDA IN THIS IMAGE, DELIBERATELY.  The GPU question was measured
-# rather than assumed and the answer is in CLAUDE.md: on the reference machine's
+# rather than assumed and the answer is in spacemission's CLAUDE.md: on the reference machine's
 # card, fp64 `exp` over 40 M elements ran 7.6x SLOWER on the GPU than on the
 # CPU, because consumer and workstation Blackwell/Turing parts run fp64 at a
 # small fraction of fp32.  GB10 is the same shape of part.  fp32 is 1.6x faster

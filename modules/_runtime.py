@@ -45,12 +45,13 @@ for _stream in (sys.stdout, sys.stderr):
 # -----------------------------------------------------------------------------
 # SPAWNED-WORKER QUIET MODE
 # -----------------------------------------------------------------------------
-# Stage 4 evaluates asteroids across a process pool.  Windows has no fork, so
-# every worker imports `modules.calc`, and with it this file, and would replay
-# calc's banners -- 60 lines each, 700+ for a full pool, interleaved into the
+# Stage 4 evaluates asteroids across a process pool, and Windows has no fork.
+# A worker imports spacemission.calc and nothing here, except under a caller
+# started with `python -m`: spawn then imports that module again in every
+# worker, and with it these stages, whose banners would be interleaved into the
 # run log the UI parses.  Stage 4's parent sets ASTEROID_PIPELINE_WORKER before
-# creating the pool; children inherit it.  Must run before calc's install
-# block prints, which is why it is here: calc imports this file first.
+# creating the pool; children inherit it.  Must run before a stage's install
+# block prints, which is why it is here: each imports this file first.
 #
 # Flipped to "silenced" rather than cleared, so that a second copy of this
 # file in one process (imported once as `modules._runtime` and once as
@@ -88,8 +89,8 @@ PIP_SPEC = {
     "spacemission": "git+https://github.com/loggger101/spacemission@v0.1.0",
 }
 
-# samebytes, the toolkit behind tree_check.py, platform_check.py and verify.py's
-# run comparison, is the opposite arrangement on purpose: typed ONCE, as the
+# samebytes, the toolkit behind tree_check.py, platform_check.py and
+# verify_docs.py, is the opposite arrangement on purpose: typed ONCE, as the
 # one `samebytes @ git+...@vX.Y.Z` line in requirements-verify.txt, and read
 # from there.  Only the harnesses and the dashboard's ui_meta.py, whose config
 # help is samebytes' `source.field_docs`, install it
@@ -255,7 +256,7 @@ def install(required):
 # -----------------------------------------------------------------------------
 # OVERWRITE GUARD
 # -----------------------------------------------------------------------------
-# Stages 1-3 write over the inputs every `.verify` baseline and every
+# Stages 1-3 write over the inputs every Stage 4 baseline and every
 # committed measurement was taken against.  Since master v1.59.0 each builds
 # from a pin and gives the same bytes back, but a different destination or a
 # moved pin does not, and before the pins there was no undo at all.  `run_pipeline.py` has
@@ -286,7 +287,7 @@ def confirm_overwrite(paths, what):
     if len(existing) > 8:
         print("    ... and %d more" % (len(existing) - 8))
     print("")
-    print("  Any verify.py baseline or archived measurement taken against")
+    print("  Any baseline or archived measurement taken against")
     print("  what is there now stops reproducing if the result differs, and")
     print("  that looks exactly like a code regression.")
     print("")

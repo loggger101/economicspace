@@ -62,7 +62,7 @@ def check_stage2(m) -> bool:
         takes an UNLIMITED terrestrial market and can never saturate.  The
         first is now an import-time assert in the module, so it should always
         report zero; the second is reported because `nickel-iron` is a known,
-        measured, deliberately-unfixed instance -- see CLAUDE.md.  A count that
+        measured, deliberately-unfixed instance -- see spacemission's CLAUDE.md.  A count that
         GROWS is the signal, not the count itself.
     """
     import pandas as pd

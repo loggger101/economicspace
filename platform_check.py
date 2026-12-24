@@ -33,7 +33,7 @@ _PY = "py" if os.name == "nt" else os.path.basename(sys.executable)
 
 # This repository's phrases in samebytes' advice; see `samebytes.parity.HINTS`.
 HINTS = {
-    "rebaseline": "%s verify.py baseline" % _PY,
+    "rebaseline": "spacemission's verify.py baseline",
     "record": "%s platform_check.py --record" % _PY,
     "record_missing": "python platform_check.py --record",
     "traps_doc": "CLAUDE.md",
