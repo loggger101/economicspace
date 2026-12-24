@@ -14,8 +14,8 @@ REM                         and closes this window)
 REM      run.bat quick      400-row sample, all four stages
 REM      run.bat rerun      Stage 4 only, against the catalogs already on disk
 REM      run.bat standard   20,000-row sample, Stage 4 only
-REM      run.bat full       the pipeline's own defaults (1.6 to 3.8 h)
-REM      run.bat verify     run verify.py against the committed baseline
+REM      run.bat full       the pipeline's own defaults, on every row
+REM      run.bat verify     check Stage 1's catalog and Stage 2's prices
 REM      run.bat help       run_pipeline.py --help
 REM
 REM  A run option takes the destination as an optional second argument,
@@ -81,7 +81,7 @@ if not defined PY (
   echo.
   echo   Python was not found.
   echo.
-  echo   Install Python 3.11 or newer from https://www.python.org/downloads/
+  echo   Install Python 3.12 or newer from https://www.python.org/downloads/
   echo   and tick "Add python.exe to PATH" in the installer.
   echo.
   if not defined ARG1 pause
@@ -97,11 +97,11 @@ REM  brought it. With an argument nothing may prompt or pause (a scheduled job
 REM  would hang there): a scripted run installs without asking, which the
 REM  modules do at import anyway, and a failure exits with a code instead of a
 REM  pause.
-%PY% -c "import requests,pandas,numpy,tqdm,spacecost,spacevalue" >nul 2>&1
+%PY% -c "import requests,pandas,numpy,tqdm,spacecost,spacevalue,spacemission" >nul 2>&1
 if errorlevel 1 (
   echo.
   echo   Some required packages are missing:
-  echo     requests  pandas  numpy  tqdm  spacecost  spacevalue
+  echo     requests  pandas  numpy  tqdm  spacecost  spacevalue  spacemission
   echo.
   if not defined ARG1 (
     set "INSTALL="
@@ -153,7 +153,7 @@ echo         2-4 override those defaults so a run finishes in reasonable
 echo         time. Every run prints each setting marked [default], or
 echo         [default: ...] naming the default it replaced.
 echo.
-echo    [6]  Verify                 check this build against the baseline
+echo    [6]  Verify                 check the Stage 1 and 2 tables against their pins
 echo    [7]  Command-line help
 echo.
 echo    [Q]  Quit
@@ -275,43 +275,23 @@ echo.
 goto done
 
 :verify
-REM  verify.py defaults to `--tag head`, and there is no baseline-head -- so
-REM  check 1 would compare against nothing and say so in one line nobody
-REM  reads, silently turning the most important check into a hash print.
-REM  Use the newest baseline actually on disk. /o-d sorts newest first.
-set "TAG="
-for /f "delims=" %%d in ('dir /b /ad /o-d ".verify\baseline-*" 2^>nul') do (
-  if not defined TAG set "TAG=%%d"
-)
 echo.
-if defined TAG (
-  set "TAG=!TAG:baseline-=!"
-  echo   Comparing against baseline "!TAG!".
-) else (
-  echo   No baseline under .verify\ -- check 1 has nothing to compare
-  echo   against, so it reports NOT VERIFIED and exits 1. That is not
-  echo   a failure of this build: the other checks still run and count.
-  echo.
-  echo   To make one, run this on a CLEAN tree BEFORE editing anything:
-  echo       py verify.py baseline --tag mytag
-)
-echo.
-echo   Stage 1 installs a published AsteroidCatalog release, so that seam
-echo   is checked first. It needs no baseline and writes nothing; it reads
-echo   the release's small manifest over the network, in seconds. Stage 3's
-echo   seam is held at import: the pinned spacecost tag or nothing.
+echo   Stage 1 installs a published AsteroidCatalog release and Stage 2 a
+echo   published price release, so what is checked here is each seam: the
+echo   release behind the pin, over the network, and the table on disk.
+echo   Neither writes anything, and both take seconds. Stage 3's and
+echo   Stage 4's seams are held at import: the pinned tag or nothing.
 echo.
 %PY% verify_stage1.py
+set "BAD=!ERRORLEVEL!"
+%PY% verify_stage2.py
+if errorlevel 1 set "BAD=1"
 echo.
-echo   A full check builds ~20 cells and takes about half an hour.
-echo   This skips checks 2 and 3 to run in ~5 minutes, and still catches
-echo   any change to any number. Drop --skip before committing.
-echo.
-if defined TAG (
-  %PY% verify.py check --tag !TAG! --skip prune parallel
-) else (
-  %PY% verify.py check --skip prune parallel
-)
+echo   Whether a change moved a number is checked where the model is:
+echo   verify.py in https://github.com/loggger101/spacemission
+REM  The code is set and not exited with: :done pauses for a menu and hands
+REM  the code on for an argument.
+if not "!BAD!"=="0" cmd /c exit 1
 goto done
 
 :clihelp

@@ -10,7 +10,8 @@
 `master.py` at the repo root imports all four and is what the entry points
 use.  Each module also runs on its own (`python modules/calc.py`).
 
-This file imports none of them on purpose: a spawned Stage 4 worker imports
-`modules.calc` and nothing else.  The console encoding and the worker's quiet
-mode happen in `_runtime`, which every module imports before it prints.
+This file imports none of them on purpose: importing a stage installs what it
+pins, and a caller after one stage should not get all four.  The console
+encoding and the worker's quiet mode happen in `_runtime`, which every module
+imports before it prints.
 """

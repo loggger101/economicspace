@@ -33,19 +33,19 @@ from typing import Any, Dict, List, Optional, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
-# The comment scraper is samebytes' `source.field_docs`.  samebytes is pinned
-# once, in requirements-verify.txt, and `_runtime.install` puts that tag in
-# place, as it does for the harnesses: the dashboard needs it too since the
-# scraper moved there.  It has no dependencies of its own, so installing it
-# cannot move a pin.  install() says "OK  All packages present" when there is
-# nothing to do; only what it says otherwise is passed on.
+# This file reads three pinned packages before ui.py has imported `master`,
+# whose modules install their pins: the comment scraper is samebytes'
+# `source.field_docs`, and the comments of Stages 3 and 4 are in spacecost and
+# spacemission.  So it asks `_runtime.install` for them itself, or a checkout
+# that has just been updated would stop here.  install() says "OK  All packages
+# present" when there is nothing to do; only what it says otherwise is passed on.
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from modules import _runtime  # noqa: E402
 
 _said = io.StringIO()
 with contextlib.redirect_stdout(_said):
-    _runtime.install(["samebytes"])
+    _runtime.install(["samebytes", "spacecost", "spacemission"])
 if _said.getvalue().replace("OK  All packages present\n", ""):
     print(_said.getvalue(), end="")
 
@@ -55,13 +55,15 @@ from samebytes.source import field_docs  # noqa: E402
 # later source's help replaces an earlier one's for the fields it redefines.
 # Stage 3's config is spacecost's `SpacecostConfig` with two defaults
 # overridden here, so its help is the package's, read from wherever the package
-# is installed (`find_spec` imports `spacecost`, never master).
+# is installed (`find_spec` imports `spacecost`, never master).  Stage 4's is
+# spacemission's, read the same way; that import is the package alone, not the
+# model.
 CONFIG_SOURCES: Dict[str, List[Tuple[str, str]]] = {
     "catalog":   [(os.path.join(_HERE, "modules", "catalog.py"),       "CatalogConfig")],
     "mineral":   [(os.path.join(_HERE, "modules", "mineral_value.py"), "MineralValueConfig")],
     "transport": [(importlib.util.find_spec("spacecost.config").origin, "SpacecostConfig"),
                   (os.path.join(_HERE, "modules", "transportation.py"), "TransportConfig")],
-    "calc":      [(os.path.join(_HERE, "modules", "calc.py"),          "CalcConfig")],
+    "calc":      [(importlib.util.find_spec("spacemission.calc").origin, "CalcConfig")],
 }
 
 SECTION_LABELS: Dict[str, str] = {

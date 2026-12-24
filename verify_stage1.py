@@ -403,9 +403,9 @@ def read_catalog():
     health.
 
     `float_precision="round_trip"` because the default CSV float parser is fast
-    rather than correctly rounded; it is the fourth entry in `verify.py`'s
-    table of harness bugs, and it belongs in a COMPARISON like this one and
-    never in Stage 4's loader.
+    rather than correctly rounded; it is the fourth entry in the table of
+    harness bugs in spacemission's `verify.py`, and it belongs in a COMPARISON
+    like this one and never in Stage 4's loader.
     """
     import pandas as pd
 

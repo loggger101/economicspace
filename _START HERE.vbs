@@ -52,7 +52,7 @@ End If
 
 If py = "" Then
   MsgBox "Python was not found." & vbCrLf & vbCrLf & _
-         "Install Python 3.11 or newer from python.org and tick" & vbCrLf & _
+         "Install Python 3.12 or newer from python.org and tick" & vbCrLf & _
          """Add python.exe to PATH"" in the installer, then" & vbCrLf & _
          "double-click this file again.", _
          16, "Asteroid Pipeline"

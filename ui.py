@@ -1045,8 +1045,8 @@ def load_results(path: str, token: float) -> pd.DataFrame:
     """Read the profitability catalog and add the ranking column.
 
     `cost_revenue_ratio` is computed here rather than read, because Stage 4 does
-    not write it. CLAUDE.md is emphatic that this, and not `profit_usd`, is the
-    ranking to use: revenue sits orders of magnitude below cost in most
+    not write it. spacemission's CLAUDE.md is emphatic that this, and not
+    `profit_usd`, is the ranking to use: revenue sits orders of magnitude below cost in most
     configurations, so profit is approximately -cost and ranking by it
     degenerates into a Δv table wearing a profit label.
     """
@@ -1152,7 +1152,8 @@ def render_results(df: pd.DataFrame) -> None:
     ⚠️  `cost_revenue_ratio` is computed HERE, by `load_results`; it is not a
     column the pipeline writes. The objective Stage 4 actually ranks on is
     `total_cost_usd / gross_value_usd`, and a harness that went looking for a
-    column by this name is entry 7 in `verify.py`'s table of harness bugs.
+    column by this name is entry 7 in the table of
+    harness bugs in spacemission's `verify.py`.
     """
     ranked = df.dropna(subset=["cost_revenue_ratio"]).sort_values("cost_revenue_ratio")
     n_viable = int(df["viable"].sum()) if "viable" in df.columns else None
@@ -1745,7 +1746,7 @@ def _render_orbit(row: pd.Series) -> None:
         f"{a_au * (1 + ecc):,.3f} AU. A flat line in the right-hand panel is a "
         "body in the ecliptic; a tall one is the plane change the Delta-v model "
         "is charging for. The pale diamond is the apsis the architecture "
-        "search chose to meet it at, which CLAUDE.md is emphatic "
+        "search chose to meet it at, which spacemission's CLAUDE.md is emphatic "
         "must stay a search and not a rule: at a = 0.6, e = 0.8 the old "
         "aphelion-if-above-1-AU rule cost 18.5 km/s outbound where perihelion "
         "needs 12.1."
@@ -2039,8 +2040,8 @@ def render_sidebar() -> None:
             icon="⚠️",
         )
 
-    # Stages 1-3 each write over the CSV already on disk, and verify.py
-    # compares against baselines built on those exact inputs, so replacing them
+    # Stages 1-3 each write over the CSV already on disk, and spacemission's
+    # verify.py compares with baselines built on those inputs, so replacing them
     # makes four cells stop reproducing -- which looks precisely like a code
     # regression and is not one.  Somebody did exactly that here on
     # 2026-08-23, running Stage 2 to look at a banner; CLAUDE.md carries the
@@ -2064,7 +2065,7 @@ def render_sidebar() -> None:
                           for st_ in refetch)
         st.sidebar.warning(
             "This overwrites data already on disk:\n\n" + lines +
-            "\n\nAny verify.py baseline built on what is there now will "
+            "\n\nAny baseline built on what is there now will "
             "stop reproducing if the result differs. Copy "
             "`asteroid_pipeline/*.csv` first if you may want to compare "
             "against them.",

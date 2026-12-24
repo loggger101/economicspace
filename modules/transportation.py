@@ -39,7 +39,7 @@ RE-RUNNING STAGE 3 IS SAFE.  Since spacecost v0.14.0 it prices fuel from a
 recorded quote snapshot (`quote_snapshot` below) rather than fetching live, so
 a re-run rebuilds the same tables byte for byte, on any day and offline.  It
 used to re-fetch live fuel prices over the only copy of the tables every
-committed measurement and every `.verify` baseline was taken against, which is
+committed measurement and every Stage 4 baseline was taken against, which is
 why hand-frozen copies exist (spacesheet's `frozen/stage3/`), as history.
 
 Active sources:

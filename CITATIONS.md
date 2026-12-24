@@ -11,16 +11,16 @@ standing rule is that two copies of one measurement is a bug, so this file does
 a Delta-v figure is cited inline, in the `notes` field of the row that carries
 it (in [spacecost](https://github.com/loggger101/spacecost) for Stage 3's
 tables, in [spacevalue](https://github.com/loggger101/spacevalue) for Stage 2's,
-in `modules/*.py` for the rest), and that row stays the authority for the
-number. What lives here is the bibliographic reference, the licence, and the
+in [spacemission](https://github.com/loggger101/spacemission) for the model's own constants), and that row stays the
+authority for the number. What lives here is the bibliographic reference, the licence, and the
 attribution obligation.
 
 | you want | read |
 |---|---|
-| which number came from where | the `notes` field on the row: spacecost's or spacevalue's tables, or `modules/*.py` |
+| which number came from where | the `notes` field on the row in spacecost's or spacevalue's tables, or the line in spacemission's `calc.py` |
 | how to cite a source, or what it obliges | **this file** |
 | what the pipeline currently answers | [`README.md`](README.md) |
-| what the model does with a number | [`MODEL.md`](MODEL.md) |
+| what the model does with a number | [`MODEL.md`](https://github.com/loggger101/spacemission/blob/main/MODEL.md) |
 | what a number used to be | [`versions.md`](versions.md) |
 
 ⚠️  **Two sources ask to be cited and it is a condition of use, not a
@@ -162,162 +162,16 @@ Finance closes recorded in spacecost's `spacecost/quotes/`.
   (Scott & Wasson 1975), and the mineral densities, are cited in spacevalue's
   `CITATIONS.md` beside the rows that carry them.
 
-### Assumptions named rather than modelled
+### The model's own sources
 
-Cited in MODEL.md's [What the model does not capture](MODEL.md#what-the-model-does-not-capture)
-to say what a held-fixed assumption ignores; neither reaches a value.
-
-- **Terzi, F. & Nicoli, F. (2026)**, *From Sputnik to Starship: Estimating the
-  experience curve of space launch technology*, PNAS Nexus,
-  doi:10.1093/pnasnexus/pgag217: the launch-cost experience curve beside the
-  flat launch prices (General_Research rc-025).
-- **Metzger, P. T., Zacny, K. & Morrison, P. (2020)**, *Thermal Extraction of
-  Volatiles from Lunar and Asteroid Regolith in Axisymmetric Crank-Nicolson
-  Modeling*, J. Aerospace Engineering, doi:10.1061/(ASCE)AS.1943-5525.0001165:
-  the drill's cool-down time the dig clock does not carry (General_Research
-  rc-029).
+The works behind Stage 4's constants, the facts its comments state and the
+assumptions MODEL.md names rather than models are in spacemission's
+[`CITATIONS.md`](https://github.com/loggger101/spacemission/blob/main/CITATIONS.md),
+beside the code that states them, since master v1.105.0.
 
 ⚠️  A figure derived from this pipeline is a figure **on a date**: the prices
 come from quotes recorded on one day, and every Stage 2 row carries that day
 as `catalog_date`. Quote it, and the price release.
-
-### Facts the comments state
-
-Cited in code comments, or in MODEL.md, beside a value they explain; none
-reaches a value. The rc- numbers are General_Research revision candidates.
-
-- **NASA Office of Inspector General (2023)**, *NASA's Management of Its
-  Radioisotope Power Systems Program*, IG-23-010,
-  <https://oig.nasa.gov/docs/IG-23-010.pdf>: DOE's Pu-238 production goal and
-  its shortfall (p27) and an MMRTG's fuel load (Table 1, p13), the reasons
-  calc gives for `rtg_max_power_w` (General_Research rc-120).
-- **Tiesinga, E., Mohr, P. J., Newell, D. B. & Taylor, B. N. (2021)**,
-  *CODATA recommended values of the fundamental physical constants: 2018*,
-  Rev. Mod. Phys. 93(2), 025010,
-  <https://doi.org/10.1103/RevModPhys.93.025010>, Table XXX: G =
-  6.67430(15) x 10^-11 m^3 kg^-1 s^-2, calc's `_G_SI` in the spin-limit
-  calculation (General_Research rc-850).
-- **Keszthelyi, L. P., Hagerty, J., Bowers, A., Ellefsen, K. J., King, T.,
-  Ridley, I., Trilling, D., Moskovitz, N. & Grundy, W. (2017)**,
-  *Feasibility study for the quantitative assessment of mineral resources in
-  asteroids*, U.S. Geological Survey Open-File Report 2017-1041, 28 p.,
-  <https://doi.org/10.3133/ofr20171041>: Earth resource-assessment methods
-  tried on asteroids, a feasibility study that by its own account does not
-  include a complete analysis of uncertainty (p. 1). Cited beside
-  `max_mining_fraction`'s 1.0 no-depletion ceiling as method context, not a
-  recoverable fraction (General_Research rc-851; the ceiling's reading is
-  rc-491).
-- **NASA NSSDCA, *Mars Fact Sheet***,
-  <https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html>: the CO2 and
-  N2 fractions and surface pressure behind `mars_surface`'s utility comments,
-  which moved to spacevalue with them (General_Research rc-165).
-- **Kabemba, Mutombo & Waters (2025)**, *A Predictive Geometallurgical
-  Framework for Flotation Kinetics in Complex Platinum Group Metal Orebodies*,
-  Minerals 15:701, doi:10.3390/min15070701; and **Liddell, Adams, Smith &
-  Muller (2019)**, *Kell hydrometallurgical extraction of precious and base
-  metals from flotation concentrates*, J. SAIMM: terrestrial flotation recovery
-  and refinery extraction beside `beneficiation_recovery` (rc-122).
-- **Bogmans, Pescatori, Petrella, Prifti & Stuermer (2024)**, *The Power of
-  Prices: How Fast Do Commodity Markets Adjust to Shocks?*, IMF Working Paper
-  2024/077, doi:10.5089/9798400271953.001.A001: measured metal demand
-  elasticities beside `demand_elasticity` (rc-123).
-- **Whitley, S. & Shinn, S. (2012)**, *The Economics of NASA Mission Cost
-  Reserves*, IEEE Aerospace Conference, NTRS 20120002314; and **National
-  Research Council (2010)**, *Controlling Cost Growth of NASA Earth and Space
-  Science Missions*: reserve consumption and cost growth beside
-  `contingency_fraction` (rc-124).
-- **Chen, G. & McLennan, D. D. (2004)**, *A Study of Learning Curve Impact on
-  Three Identical Small Spacecraft*, NTRS 20040035806: the one measured
-  spacecraft learning case beside `learning_curve_rate` (rc-127).
-- **Sowers, G. (2020)**, *Thermal Mining of Ices on Cold Solar System Bodies*,
-  NIAC Phase I final report; **Schuler, Nick, Leucht, Langton & Smith (2022)**,
-  *ISRU Pilot Excavator: Bucket Drum Scaling Experimental Results*, ASCE Earth
-  and Space; and **Giel et al. (2025)**, *Design and Development of a Modular
-  Bucket Drum Excavator for Lunar ISRU*, arXiv:2511.00492: plant and tool
-  throughputs beside `mining_rate_kg_per_day_per_kg_rig` (rc-136).
-- **NASA Office of Inspector General (2018)**, *Audit of Commercial Resupply
-  Services to the International Space Station*, IG-18-016; and **Motiwala,
-  Mathias & Mattenberger (2014)**, *Conceptual Launch Vehicle and Spacecraft
-  Design for Risk Assessment*, NTRS 20150000182: cargo-vehicle upmass and
-  stage structural fractions beside `return_structure_frac_of_payload`
-  (rc-137).
-- **Sjauw, McGuire & Freeh (2016)**, *Mission Design Considerations for Mars
-  Cargo of the Human Spaceflight Architecture Team's Evolvable Mars Campaign*,
-  AIAA, NTRS 20160010261: a solar-electric cargo stage's Earth-Mars trip time
-  beside `ep_target_thrust_yr` (rc-138).
-- **Northrop Grumman (2016)**, *Propulsion Products Catalog* (OSR No.
-  16-S-1432), STAR 48B pages: the motor-case fraction MODEL.md's tankage table
-  holds the APCP class against (rc-179).
-- **Petit, G. & Luzum, B. (eds.) (2010)**, *IERS Conventions (2010)*, IERS
-  Technical Note 36, Table 1.1: Earth's equatorial radius; and NASA's SLS
-  capability tables, whose "typical" LEO is a 200 km circle: `R_LEO_KM`
-  (rc-356).
-- **Mueller, Smith, Schuler et al. (2016)**, *Design of an Excavation Robot:
-  RASSOR 2.0*, ASCE Earth & Space, NTRS
-  20210011366: a 66 kg excavator's daily regolith beside `mining_hardware_kg`
-  (rc-370).
-- **Cohen et al. (2013)**, *Robotic Asteroid Prospector*, NASA NIAC Phase I
-  final report, p. 65: 1-5 year mission capability beside
-  `max_mining_duration_yr` and `max_mission_duration_yr` (rc-371, rc-412).
-- **Antreasian et al. (2021)**, *OSIRIS-REx Proximity Operations and
-  Navigation Performance at (101955) Bennu*, NTRS 20210025471: over 2 years of
-  proximity operations beside `station_keeping_floor_yr` (rc-372).
-- **Bierhaus et al. (2018)**, *The OSIRIS-REx Spacecraft and the
-  Touch-and-Go Sample Acquisition Mechanism*, Space Sci. Rev. 214:107: ~880 kg
-  dry beside `return_vehicle_dry_kg` (rc-376).
-- **Marciniak et al. (2015)**, *Against the biases in spins and shapes of
-  asteroids*, Planet. Space Sci. 118:256, Table 1: an LCDB rotation-period median beside
-  `default_rotation_period_h` (rc-382).
-- **NASA/JPL NHATS**: the best round-trip delta-v beside the per-leg floors in
-  `asteroid_dv_options` (rc-387).
-- **Sibanye-Stillwater (2026)**, Rustenburg technical report summary, Table
-  57: concentrator feed and concentrate tonnages beside
-  `max_concentration_ratio` (rc-388).
-- **Fincannon, J. (2007)**, *Lunar South Pole Illumination: Review,
-  Reassessment, and Power System Implications*, NASA/TM-2007-215025: storage
-  hours beside `max_dark_period_h` (rc-411).
-- **Terzi & Nicoli (2026)**, *From Sputnik to Starship*, PNAS Nexus: launch-cost
-  experience curves beside `learning_curve_rate` (rc-385). RASSOR 2.0, above,
-  also sits beside `mining_rate_kg_per_day_per_kg_rig` (rc-309), and NHATS
-  beside `asteroid_mission_duration_yr` (rc-354).
-- **NASA Office of Safety and Mission Assurance (2021)**, *Process for
-  Limiting Orbital Debris*, NASA-STD-8719.14C, sec. 3.2, p. 13,
-  <https://www.nasa.gov/wp-content/uploads/2023/02/nasa-std-871914c.pdf>: the
-  35,786 km nominal altitude of a circular GEO which, over IERS 2010's
-  equatorial radius above, gives `R_GEO_KM` (rc-600). IERS 2010's Table 1.1
-  also gives the J2000.0 obliquity, 84,381.406 arcsec, behind the 23.44 deg
-  in `_COS_ECLIPTIC_TILT` (rc-601).
-- **Bollman, Clarke, Feitis & Roth (1966)**, *Design Parameters for Ballistic
-  Interplanetary Trajectories, Part II*, JPL Technical Report 32-77
-  (NASA-CR-70154), Table 2-1, p. 12, NTRS 19660007302,
-  <https://ntrs.nasa.gov/citations/19660007302>: the 1950.0-epoch mean
-  element 1.523679 AU, `A_MARS_AU`; NASA's Mars Fact Sheet, above, gives the
-  J2000 value 1.52366231 AU (rc-603).
-- **JPL Solar System Dynamics**, *Planetary Satellite Physical Parameters*,
-  <https://ssd.jpl.nasa.gov/sats/phys_par/>: Mars GM 42,828.37362 km³/s²
-  (MAR097), `MU_MARS_KM3_S2` to two decimals; and *Astrodynamic Parameters*,
-  <https://ssd.jpl.nasa.gov/astro_par.html>, whose DE440 Mars-system GM,
-  42,828.375816, would round to .38 (rc-654).
-- **NASA (2009)**, *Human Exploration of Mars Design Reference Architecture
-  5.0*, NASA SP-2009-566, printed p. 22,
-  <https://www.nasa.gov/pdf/373665main_NASA-SP-2009-566.pdf>: the 250 km x
-  33,793 km 1-sol orbit, over the Mars Fact Sheet's 3,396.2 km equatorial
-  radius, behind `R_MARS_1SOL_PERIAPSIS_KM` and `R_MARS_1SOL_APOAPSIS_KM`
-  (rc-693).
-- **Orloff, R. W. (2000)**, *Apollo by the Numbers: A Statistical Reference*,
-  NASA SP-2000-4029, NTRS 20010008244,
-  <https://ntrs.nasa.gov/citations/20010008244>: the 2,050 m/s powered descent
-  Apollo 15-17 flew, in `DV_NRHO_TO_LUNAR_SURFACE_KM_S` and the worksheet's
-  Apollo descent note (rc-786).
-- **Kleinhenz, J. & Paz, A. (2017)**, *An ISRU Propellant Production System
-  for a Fully Fueled Mars Ascent Vehicle*, AIAA 2017-0423, 10th Symposium on
-  Space Resource Utilization, <https://doi.org/10.2514/6.2017-0423>; NTRS
-  20170005179 hosts it as *An ISRU Propellant Production System to Fully Fuel
-  a Mars Ascent Vehicle*: the 1.7 t, 35-52 kW Mars CH4/O2 plant calc cites as
-  scale context beside the carbon-reduction process. It gives no
-  carbon-reduction yield, which calc says has no source (rc-784).
-
----
 
 ### Sources read only by the research probes
 
@@ -413,8 +267,10 @@ this repository's statement of what it owes them.
 
 ⚠️  **spacevalue** is this project's own as well, extracted from Stage 2 and MIT licensed; it is pinned to tag `v0.9.2` and carries the mineral reference table, the destinations, the in-space utility and demand tables and the recorded metal quotes, with the citations for them, and since calc 1.33.0 Stage 4's cargo valuation (`spacevalue.cargo`), which cites nothing of its own: its prices and yields are the table's. Stage 2 installs one of its published price releases, pinned by `MineralValueConfig.price_release`.
 
+⚠️  **spacemission** is this project's own too, split out of Stage 4 and MIT licensed; it is pinned to tag `v0.1.0` and carries the model, in Python and in Rust, with the works behind its constants and assumptions in its own `CITATIONS.md`.
+
 Runtime, from `requirements.txt`: **requests**, **pandas**, **numpy**,
-**tqdm**, **spacecost** and **spacevalue**. Dashboard, from `requirements-ui.txt`:
+**tqdm**, **spacecost**, **spacevalue** and **spacemission**. Dashboard, from `requirements-ui.txt`:
 **streamlit**.
 Exact pins are in `requirements-lock.txt`; do not
 restate them here.
@@ -431,11 +287,11 @@ This file does not duplicate them. It says where they are.
 | commodity prices and market depths | per-commodity in [`spacevalue`](https://github.com/loggger101/spacevalue)'s `spacevalue/catalog.py`, since master v1.59.0 |
 | taxonomy to composition | `TAXONOMY_COMPOSITION` in `asteroid_catalog/taxonomy.py`; Stage 1 installs the copy each catalog release was built with, as `catalog_taxonomy.json` |
 | the delivery LEG CHAINS and the downleg (tug and lander dry-mass fractions, the Mars entry survival fraction) | `spacecost/delivery.py`, since master v1.30.0; spacevalue reads them and `modules/mineral_value.py` re-exports them, and neither cites anything itself |
-| delivery architectures and utility factors | spacevalue (utility) and `modules/calc.py` (architectures); these are **engineering judgements**, not measurements, and MODEL.md says so |
+| delivery architectures and utility factors | spacevalue (utility) and spacemission's `calc.py` (architectures); these are **engineering judgements**, not measurements, and MODEL.md says so |
 
 ⚠️  **The utility factors are the softest assumption in the pipeline** and have
 no citation because there is nothing to cite. They are a dial (MODEL.md,
-[What a kilogram is worth](MODEL.md#what-a-kilogram-is-worth)); this note is
+[What a kilogram is worth](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-a-kilogram-is-worth)); this note is
 here so that nobody reads the gap in this file as an oversight. The
 verification worksheet sets the nearest published work beside each one, as it
 does for every value no work gives; spacesheet's `published.csv` holds those

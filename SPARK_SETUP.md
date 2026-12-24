@@ -34,8 +34,8 @@ touching:
 | the worker pool | asks for `mp.get_context("spawn")` explicitly rather than inheriting the platform default, so Linux behaves exactly as Windows does |
 | encoding | every `print` in the four modules is pure ASCII, and every file open names its encoding |
 | line endings in the repo | `.gitattributes` pins `*.py` to LF, so a Linux checkout is byte-identical to the Windows one |
-| the Python floor | only the walrus operator is newer than 3.8, so nothing here needs a recent interpreter |
-| dependencies | pandas, numpy, pyarrow, tqdm and streamlit all ship manylinux aarch64 wheels; spacecost and spacevalue are pure Python |
+| the Python floor | 3.12, which spacemission asks for; `run.sh setup` builds the environment from whatever `python3` is, so check it first |
+| dependencies | pandas, numpy, pyarrow, tqdm and streamlit all ship manylinux aarch64 wheels; spacecost, spacevalue and spacemission are pure Python |
 | `launch_ui.py` | hands over to quietlaunch, which branches on `os.name`, kills the server's process group on POSIX, and degrades when tkinter is absent, which is what a headless box has |
 
 ## What was broken, and is now fixed
@@ -103,7 +103,8 @@ Cell hashes produced on the Spark are directly comparable with the ones in
 The Spark's results are still correct. They are just not bit-comparable with
 the Windows record, so:
 
-- **Re-baseline on the Spark** (`python verify.py baseline --tag spark`) and
+- **Re-baseline on the Spark** (`python verify.py baseline --tag spark`, in a
+  spacemission checkout beside this one) and
   every comparison *within* that host stays exact, which is what `verify.py`
   is actually for.
 - **Compare across hosts on values with a tolerance**, not on hashes. The
@@ -171,7 +172,7 @@ then follow `requirements-rust.txt`'s own header:
 .venv/bin/python -m pip install -r requirements-rust.txt
 ```
 
-The `rust` workflow (`.github/workflows/rust.yml`) builds both on an arm64
+spacemission's `rust` workflow builds both on an arm64
 runner and holds them to calc's Python there, so a failure to build or to
 agree on aarch64 shows in CI first. Confirm on the Spark with
 `ECONOMICSPACE_RUST=1 .venv/bin/python -c "import master"`, which refuses
@@ -298,7 +299,7 @@ Every committed wall clock is at 12 workers, the reference host's core count.
 GB10 has 20 cores, 10 Cortex-X925 plus 10 Cortex-A725; `workers = 20` in a run's
 `run.toml` uses them.
 
-**Worker count cannot move a result.** `verify.py` check 3 holds serial and
+**Worker count cannot move a result.** spacemission's `verify.py` check 3 holds serial and
 parallel to the same hash, and chunks are consumed with `imap`, which yields in
 submission order. What it moves is the wall clock, so a time measured at a
 different width is not comparable to the committed ones.

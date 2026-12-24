@@ -12,7 +12,7 @@ profitability table.
 
 What the pipeline is, how to run and verify it, and the current numbers. What
 the model does with a kilogram, and what it charges for, declines and cannot
-capture, is in [MODEL.md](MODEL.md); the release history is in
+capture, is in spacemission's [MODEL.md](https://github.com/loggger101/spacemission/blob/main/MODEL.md); the release history is in
 [versions.md](versions.md); the editing traps are in [CLAUDE.md](CLAUDE.md).
 
 - [Start here](#start-here)
@@ -59,22 +59,20 @@ launch_ui.py           What it runs -- hands ui.py to quietlaunch, which owns th
 run.bat                Windows launcher: a terminal menu over everything below
 run.sh                 Linux / macOS launcher: the same options, POSIX
 run_pipeline.py        Headless CLI the launcher drives (presets + flags)
-verify.py              Release verification: the checks every change runs
 verify_stage1.py       Stage 1 verification: the pinned catalog release, installed
+verify_stage2.py       Stage 2 verification: the installed prices, recomputed
 verify_docs.py         Docs verification: the docs still describe the code
 tree_check.py          Does the disk hold what git says it holds? ~0.4 s
 platform_check.py      Can THIS host reproduce the committed numbers? ~10 s
-requirements-verify.txt  The pinned samebytes those two (and verify.py's run
-                       comparison, the docs checks and the dashboard's
-                       config help) are shims over;
-                       installed on first use
+requirements-verify.txt  The pinned samebytes those two are shims over; the
+                       docs checks, verify_stage2.py and the dashboard's
+                       config help use it too.  Installed on first use
 .github/workflows/     CI: the checks that need no catalog, run on every push
 platform_reference.json  What it compares against, recorded on the ref host
 requirements-lock.txt  The exact versions every committed number was measured on
 requirements-rust.txt  Rust for Stage 4, used by default once installed
                        (ECONOMICSPACE_RUST=0 forces Python); needs a Rust
                        toolchain, never auto-installed
-rust/es_core/         That Rust: its README, contract, measurements and gate
 Dockerfile             Container image for a second host. No CUDA layer, on purpose
 SPARK_SETUP.md         Standing this up on a DGX Spark (aarch64 Linux)
 master.py              Import surface: the four modules, their configs, the orchestrator
@@ -83,19 +81,19 @@ ui_meta.py             Config introspection + curation for ui.py
 orbital.py             Elements to state vectors, numpy only; ui.py's orbit
                        diagram draws with it
 modules/               A package: master.py imports it
-    __init__.py        Imports no stage, so a Stage 4 worker loads calc alone
+    __init__.py        Imports no stage, so running one stage loads that one alone
     _runtime.py        What every stage does first: console encoding, worker
                        quiet mode, output directory, installs, overwrite guard
     _release.py        Download and checksum a published release (Stages 1, 2)
     catalog.py         Stage 1 - asteroid catalog
     mineral_value.py   Stage 2 - installs a published spacevalue price release
     transportation.py  Stage 3 - ADAPTER over the spacecost package
-    calc.py            Stage 4 - profitability calculation
-campaign/              Checks that need a real catalog, and the archives of
-                       full runs (cells/, gitignored).  The spaceruns
+    calc.py            Stage 4 - ADAPTER over the spacemission package
+tests/                 pytest: the Stage 4 adapter and the two checkers' own checks
+campaign/              The archives of full runs (cells/, gitignored) and the
+                       logs the wall clocks below are held to.  The spaceruns
                        repository starts those runs and keeps their records
 README.md              This file: what it is, how to run it, current numbers
-MODEL.md               What the model does, charges for, declines and cannot capture
 versions.md            What changed in which release, what numbers used to be,
                        and the per-module changelogs
 CITATIONS.md           Every source, dataset and borrowed line, and what each
@@ -109,13 +107,13 @@ Each document is the authority for one thing:
 | file | holds | is the authority for |
 |---|---|---|
 | `README.md` | what the pipeline is, how to run and verify it, and the **current** numbers | the current answer |
-| [`MODEL.md`](MODEL.md) | what the model does with a kilogram: the mission, the prices, the propulsion tables, beneficiation, programme scale, and what it charges for, declines and cannot capture | what a run means |
 | [`versions.md`](versions.md) | what changed in which release, what every number used to be, and the per-module changelogs | the measurement history |
 | [`CITATIONS.md`](CITATIONS.md) | where every source, dataset and borrowed line came from, and what each obliges | references and attribution |
 | [`CLAUDE.md`](CLAUDE.md) | the traps, the invariants, and the decisions that look wrong, one rule at a time | how to edit it safely |
 | [`LESSONS.md`](LESSONS.md) | how each of those rules was learned, word for word as of 2026-10-17, and maintained as current about nothing | why a rule exists |
 | the [`spacecost`](https://github.com/loggger101/spacecost) repo | Stage 3's reference tables, their citations, their release history, the recorded fuel quotes, and the delivery chains Stage 2's prices are built on | every launch, propellant, delta-v, operational and storage row, and what a kilogram costs to deliver or return |
 | the [`spacevalue`](https://github.com/loggger101/spacevalue) repo | Stage 2's pricing: the mineral reference table, the destinations, in-space utility and demand, the recorded metal quotes, and the published price releases | what a kilogram of each commodity is worth at each destination, and why |
+| the [`spacemission`](https://github.com/loggger101/spacemission) repo | Stage 4's model: the mission search, the mass and cost cascade, the Rust engine, and [`MODEL.md`](https://github.com/loggger101/spacemission/blob/main/MODEL.md), which says what the model does with a kilogram and what it charges for, declines and cannot capture | what a run means |
 | the [`General_Research`](https://github.com/loggger101/General_Research) repo | the peer-reviewed and tiered-authoritative sources behind the model's weakest-sourced cells, with one extracted-data CSV per source | what backs a number, and how strongly |
 
 ### Stage 3's tables live in another repository
@@ -152,7 +150,7 @@ what caused this project's worst recorded incident
 the data and the config are single-sourced (Stage 3's config is spacecost's
 `SpacecostConfig` with two defaults overridden), and the package that imports
 is held to the pinned tag at import. The invariants are in
-[CLAUDE.md](CLAUDE.md#stages-1-2-and-3-live-in-other-repositories).
+[CLAUDE.md](CLAUDE.md#the-stages-live-in-other-repositories).
 
 **spacecost is pinned to a tagged release**, `v0.24.0`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
@@ -236,6 +234,37 @@ names it re-exports, Stage 4 for `spacevalue.cargo`, the cargo valuation that
 moved there at calc 1.33.0); and in prose here, in [CLAUDE.md](CLAUDE.md) and in
 [CITATIONS.md](CITATIONS.md).
 
+### Stage 4's model lives in another repository
+
+**[`spacemission`](https://github.com/loggger101/spacemission)** holds the model:
+for every asteroid, the search over vehicle, propellant, power, return mode,
+rendezvous and programme size, and the rocket-equation and cost cascade behind
+each candidate, in Python and in the Rust that runs by default. Its
+[MODEL.md](https://github.com/loggger101/spacemission/blob/main/MODEL.md)
+says what the model does and what it leaves out. It was split out of
+`modules/calc.py` with its history at master v1.105.0, and it knows nothing of
+this pipeline: it reads the three tables Stages 1 to 3 write, by name, and
+writes the result.
+
+`modules/calc.py` is a thin adapter that puts the package's module under the
+name `modules.calc`, so `MASTER_CONFIG`, the dashboard and every script here
+set the same `CalcConfig` the model runs on. **The model has two version
+numbers**: `pipeline_version`, stamped into every result row and in the table
+below, which moves when a number can; and the package's own, which is the tag
+pinned here.
+
+**Changing the model is a release there, then a repin here**, as it is for the
+other three stages. Whether a number moved is argued there, with
+[`verify.py`](https://github.com/loggger101/spacemission#verifying-a-change).
+
+**spacemission is pinned to a tagged release**, `v0.1.0`, in all five places
+that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
+`modules/_runtime.py` (what Stage 4 installs from at import); and in prose
+here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md). It refuses
+to start beside any spacevalue but the one it was measured with, so those two
+pins move together, and `requirements-rust.txt` builds its Rust from the same
+tag.
+
 `run.bat`, `run_pipeline.py`, `ui.py` and `ui_meta.py` sit at the root rather
 than in `modules/` on purpose: that package holds the four stages and nothing
 else, and all four are consumers of `master.py`, not stages of it.
@@ -249,8 +278,8 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 |-------|--------|---------|--------------|
 | 1 | `modules/catalog.py` | 1.13.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE + AKARI AcuA + Gaia DR4, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
 | 2 | `modules/mineral_value.py` | 1.23.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
-| 3 | `modules/transportation.py` | 1.32.0 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](MODEL.md#the-propulsion-and-storage-catalog) |
-| 4 | `modules/calc.py` | 1.50.0 | Per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
+| 3 | `modules/transportation.py` | 1.32.0 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](https://github.com/loggger101/spacemission/blob/main/MODEL.md#the-propulsion-and-storage-catalog) |
+| 4 | `modules/calc.py` | 1.50.0 | Drives [**spacemission**](https://github.com/loggger101/spacemission): per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
@@ -303,7 +332,7 @@ semantics, so `./run.sh quick leo` does what `run.bat quick leo` does:
 ./run.sh rerun     Stage 4 only, against the catalogs already on disk
 ./run.sh standard  20,000-row sample, Stage 4 only
 ./run.sh full      THE PIPELINE DEFAULTS (0.6 h at cislunar; 0.8 h at earth_surface at calc 1.49.10)
-./run.sh verify    verify_stage1.py, then verify.py against the newest baseline
+./run.sh verify    Stage 1's catalog and Stage 2's prices against their pins
 ./run.sh campaign  says where full measured runs start: the spaceruns repository
 ./run.sh ui        the dashboard, in the foreground, reachable over the network
 ./run.sh help      run_pipeline.py --help
@@ -344,19 +373,19 @@ run.bat quick      400-row sample, all four stages
 run.bat rerun      Stage 4 only, against the catalogs already on disk
 run.bat standard   20,000-row sample, Stage 4 only
 run.bat full       THE PIPELINE DEFAULTS (0.6 h at cislunar; 0.8 h at earth_surface at calc 1.49.10)
-run.bat verify     verify_stage1.py, then verify.py against the baseline
+run.bat verify     Stage 1's catalog and Stage 2's prices against their pins
 run.bat help       run_pipeline.py --help
 ```
 
 It is a launcher and nothing else. Four of its options go through
 `run_pipeline.py` and one through the dashboard, and from there through
-`master.py`; `verify` calls `verify.py`.
+`master.py`; `verify` calls `verify_stage1.py` and `verify_stage2.py`.
 No model behaviour lives in it, and it adds no default the pipeline does not
 already have, except that `quick` and `standard` cap rows and fly raw ore at
 N = 1 rather than starting the multi-hour default cell on a double-click.
 
 **Stages 1-3 overwrite, so they ask first.** Each replaces its CSV on disk,
-and every `verify.py` baseline is built against those exact bytes. The pinned
+and every baseline of the model is built against those exact bytes. The pinned
 inputs make a re-run give the same bytes back, but a different destination or
 a repin does not. `run_pipeline.py` names what a run would overwrite and waits
 for a `yes`, unless the file does not exist yet (nothing to lose) or you pass
@@ -442,7 +471,7 @@ wasted run.
 
 ### From source
 
-Python 3.9+ (developed on 3.13, currently run on 3.14). Then:
+Python 3.12 or later, which Stage 4 needs (currently run on 3.14). Then:
 
 ```bash
 pip install -r requirements.txt
@@ -527,7 +556,7 @@ It reads and displays only; every number still comes from the pipeline.
 ### Stage dependencies
 
 Stages 1, 2 and 3 are independent of each other and can be run in any order or
-alone. **Stage 4 is not**; `modules/calc.py` reads the CSVs the other three
+alone. **Stage 4 is not**; it reads the CSVs the other three
 wrote, so it needs a populated `output_dir` before it will do anything. Run the
 full `master.py` at least once, or run stages 1-3 individually first.
 
@@ -648,8 +677,8 @@ that actually move the answer:
 | Knob | Default | Effect |
 |------|---------|--------|
 | `MASTER_CONFIG.output_dir` | platform-dependent | Where everything lands |
-| `MASTER_CONFIG.delivery_destination` | `"earth_surface"` | **Read [Where the material is sold](MODEL.md#where-the-material-is-sold) before changing.** Sets every price *and* the mission architecture. One of `earth_surface`, `leo`, `gto`, `geo`, `cislunar`, `lunar_surface`, `mars_orbit`, `mars_surface`. Writes Stage 2 and Stage 4 together, never set the two sub-configs separately |
-| `.calc.use_beneficiation` | `True` | Return concentrate instead of run-of-mine ore. Charges the extra dig time, processing energy and solar-array mass. **Default since calc v1.17.0**; almost every historical table is `False`. See [Beneficiation](MODEL.md#beneficiation) |
+| `MASTER_CONFIG.delivery_destination` | `"earth_surface"` | **Read [Where the material is sold](https://github.com/loggger101/spacemission/blob/main/MODEL.md#where-the-material-is-sold) before changing.** Sets every price *and* the mission architecture. One of `earth_surface`, `leo`, `gto`, `geo`, `cislunar`, `lunar_surface`, `mars_orbit`, `mars_surface`. Writes Stage 2 and Stage 4 together, never set the two sub-configs separately |
+| `.calc.use_beneficiation` | `True` | Return concentrate instead of run-of-mine ore. Charges the extra dig time, processing energy and solar-array mass. **Default since calc v1.17.0**; almost every historical table is `False`. See [Beneficiation](https://github.com/loggger101/spacemission/blob/main/MODEL.md#beneficiation) |
 | `.calc.beneficiation_recovery` | `0.90` | Fraction of the valuable phase reporting to concentrate |
 | `.calc.max_concentration_ratio` | `50.0` | Safety cap on feed:concentrate. The purity bound normally binds first |
 | `.calc.use_per_asteroid_dv` | `True` | Δv from each asteroid's own orbital elements. `False` gives every asteroid the same Δv |
@@ -663,31 +692,31 @@ that actually move the answer:
 | `.calc.max_mining_fraction` | `1.0` | Share of asteroid mass one mission may remove. `1.0` puts the whole body on the table and leaves the dig rate, the capsule volume and the rocket equation to bound the haul |
 | `.calc.use_aerocapture_return` | `True` | Makes aerocapture *available*. Trades return Δv for a TPS mass penalty (15% of payload); Stage 4 prices both and flies whichever pays, per asteroid |
 | `.calc.use_isru_return_propellant` | `True` | Makes ISRU *available* at bodies whose composition supplies the propellant, with the extra rock dug, timed and charged |
-| `.calc.model_isru_processing` | `True` | Charge the energy and the plant that turn the feed into propellant: Stage 3's `isru_processing_wh_per_kg` (hydrolox 15,200 Wh/kg, electrolysis and liquefaction) goes through the array, and the plant (Stage 3's "ISRU propellant plant throughput") rides with the rig at the rig's rate. **Default since calc v1.32.0**; `False` is the earlier model to the bit. See [What the model charges for](MODEL.md#what-the-model-charges-for) |
+| `.calc.model_isru_processing` | `True` | Charge the energy and the plant that turn the feed into propellant: Stage 3's `isru_processing_wh_per_kg` (hydrolox 15,200 Wh/kg, electrolysis and liquefaction) goes through the array, and the plant (Stage 3's "ISRU propellant plant throughput") rides with the rig at the rig's rate. **Default since calc v1.32.0**; `False` is the earlier model to the bit. See [What the model charges for](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-model-charges-for) |
 | `.calc.isru_processing_usd_per_kg` | `0.0` | A flat $/kg on propellant made on site. **Retired at calc v1.32.0**: it was an unsourced `50.0` that `model_isru_processing` now charges as energy and plant, and it was billed on water ISRU, which processes nothing. `50.0` with `model_isru_processing = False` reproduces v1.31.0 |
 | `.calc.operational_propellants_only` | `True` | Restrict the search to propellants that have flown. `False` admits Stage 3's development and concept rows: nuclear thermal, VASIMR, fusion, Orion pulse |
 | `.calc.model_tank_mass` | `True` | Put propellant tankage in the rocket equation. Tank mass scales with volume, so this is what stops low-density propellants flying their tanks for free |
 | `.calc.allow_rtg_power` | `True` | Let the processing plant use radioisotope power where it is lighter than solar (past 3.46 AU), capped by `rtg_max_power_w` |
 | `.calc.charge_tanker_flights` | `True` | Charge the orbital-refuelling flights a vehicle's escape payload assumes |
-| `.calc.model_mineral_phases` | `True` | Sell a body as the MINERALS it is made of (Stage 1's `comp_phases`) rather than as four coarse fractions: each phase at the better of its own price and the value of its elements. **Default since calc v1.24.0**; `False` is the earlier model to the bit. See [What the rock is made of](MODEL.md#what-the-rock-is-made-of) |
-| `.calc.model_refinery` | `True` | Fly the refinery (its energy through the array, its plant with the rig) and value every phase before Stage 2's refining deduction, instead of taking an estimated plant out of the price. **Default since calc v1.25.0**; `False` is the earlier model to the bit. See [What the rock is made of](MODEL.md#what-the-rock-is-made-of) |
-| `.calc.model_detailed_phases` | `True` | Read Stage 1's `comp_phases_detailed` rather than `comp_phases`: the metal as the kamacite, taenite, tetrataenite and cohenite a class holds, the sulfide by species (pyrrhotite, pentlandite, niningerite, oldhamite, daubreelite), and the phosphates and CAI oxides named. **Default since calc v1.26.0**; `False` is the earlier model to the bit. See [What the rock is made of](MODEL.md#what-the-rock-is-made-of) |
-| `.calc.charge_insurance` | `False` | Charge Module 3's two insurance premiums: a $1.5M third-party liability flat and launch insurance at 10% of (launch + spacecraft book value). **Off since calc v1.20.0** because a premium is priced off an underwriter's book rather than off a mass; every table measured before it is a `True` run. See [What the model deliberately does not charge for](MODEL.md#what-the-model-deliberately-does-not-charge-for) |
+| `.calc.model_mineral_phases` | `True` | Sell a body as the MINERALS it is made of (Stage 1's `comp_phases`) rather than as four coarse fractions: each phase at the better of its own price and the value of its elements. **Default since calc v1.24.0**; `False` is the earlier model to the bit. See [What the rock is made of](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-rock-is-made-of) |
+| `.calc.model_refinery` | `True` | Fly the refinery (its energy through the array, its plant with the rig) and value every phase before Stage 2's refining deduction, instead of taking an estimated plant out of the price. **Default since calc v1.25.0**; `False` is the earlier model to the bit. See [What the rock is made of](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-rock-is-made-of) |
+| `.calc.model_detailed_phases` | `True` | Read Stage 1's `comp_phases_detailed` rather than `comp_phases`: the metal as the kamacite, taenite, tetrataenite and cohenite a class holds, the sulfide by species (pyrrhotite, pentlandite, niningerite, oldhamite, daubreelite), and the phosphates and CAI oxides named. **Default since calc v1.26.0**; `False` is the earlier model to the bit. See [What the rock is made of](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-rock-is-made-of) |
+| `.calc.charge_insurance` | `False` | Charge Module 3's two insurance premiums: a $1.5M third-party liability flat and launch insurance at 10% of (launch + spacecraft book value). **Off since calc v1.20.0** because a premium is priced off an underwriter's book rather than off a mass; every table measured before it is a `True` run. See [What the model deliberately does not charge for](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-model-deliberately-does-not-charge-for) |
 | `.calc.optimise_architecture_per_asteroid` | `True` | Search return mode and propellant sourcing per target rather than fixing them catalog-wide |
 | `.calc.selection_objective` | `"cost_revenue_ratio"` | What the per-asteroid search maximises. `"profit"` restores pre-v1.10.0 behaviour |
 | `.calc.return_structure_frac_of_payload` | `0.15` | Return-vehicle structure as a fraction of the haul, on top of the 500 kg base |
 | `.calc.nre_amortization_missions` | `1` | Programme size N. With the search on it is the FLOOR rather than the answer |
-| `.calc.optimise_programme_scale` | `True` | Search programme size and fleet size per asteroid instead of setting N. **Default since calc v1.17.0.** It changes the question the run answers, so most historical tables are `False`, at N = 1. See [Programme scale](MODEL.md#programme-scale) |
-| `.calc.market_model` | `"capacity_cap"` | What a delivered kilogram sells for and how much of it clears. `"capacity_cap"` holds price constant and clips quantity at Stage 2's `annual_market_kg`; `"single_mission"` pins N = 1; `"elasticity"` is the v1.14.0 demand curve; `"unbounded"` is a diagnostic. **Default since calc v1.21.0**, replacing the `model_market_saturation` flag. See [The market model](MODEL.md#what-the-model-charges-for) |
+| `.calc.optimise_programme_scale` | `True` | Search programme size and fleet size per asteroid instead of setting N. **Default since calc v1.17.0.** It changes the question the run answers, so most historical tables are `False`, at N = 1. See [Programme scale](https://github.com/loggger101/spacemission/blob/main/MODEL.md#programme-scale) |
+| `.calc.market_model` | `"capacity_cap"` | What a delivered kilogram sells for and how much of it clears. `"capacity_cap"` holds price constant and clips quantity at Stage 2's `annual_market_kg`; `"single_mission"` pins N = 1; `"elasticity"` is the v1.14.0 demand curve; `"unbounded"` is a diagnostic. **Default since calc v1.21.0**, replacing the `model_market_saturation` flag. See [The market model](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-model-charges-for) |
 | `.calc.demand_elasticity` | `0.5` | The e in `(1 + Q/Q_market)^(-1/e)`. Read ONLY when `market_model` is `"elasticity"` |
-| `.calc.sell_surplus_at_discount` | `True` | Sell what is past a market ceiling at a discount instead of abandoning it. **Default since calc v1.22.0**; `False` is v1.21.0's hard wall, which is what the 2026-09 campaign measured. Ceilings still bound the programme, because the marginal kilogram past one is worth strictly less than the one before it. See [The market model](MODEL.md#what-the-model-charges-for) |
+| `.calc.sell_surplus_at_discount` | `True` | Sell what is past a market ceiling at a discount instead of abandoning it. **Default since calc v1.22.0**; `False` is v1.21.0's hard wall, which is what the 2026-09 campaign measured. Ceilings still bound the programme, because the marginal kilogram past one is worth strictly less than the one before it. See [The market model](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-model-charges-for) |
 | `.calc.surplus_price_fraction` | `0.5` | What a kilogram past a ceiling fetches, as a fraction of the full price. Read ONLY when `sell_surplus_at_discount` is `True`; `0.0` reproduces the wall |
 | `.calc.max_fleet_ships` | `64` | Where the fleet ladder stops. Rows piling up against it mean their payloads have no finite market, not that bigger is better; the run says so |
 | `.calc.programme_search_steps` | `8` | Rungs in the coarse fleet sweep, before one refinement pass. Same idiom as `concentration_search_steps` |
 | `.calc.model_rig_trip_limit` | `True` | Cap rig life in duty CYCLES as well as calendar years. Inert at N = 1 |
 | `.calc.model_programme_calendar` | `True` | Charge the calendar a programme actually spans: the NRE and rig are bought once and carried across every campaign. Inert at N = 1; also what makes the programme search two-dimensional |
 | `.calc.contingency_fraction` | `0.20` | Flat contingency on the cost cascade |
-| `.calc.apply_wacc_compounding` | `False` | Cost of capital: compound up-front costs over the mission, bucketed by when each is incurred, at Module 3's 10% WACC. **Off since calc v1.22.0** because a discount rate is a statement about whose money this is, which is outside a marginal-cost model; it also silences `model_programme_calendar`, whose multipliers are exactly 1.0 at a zero rate. See [What the model deliberately does not charge for](MODEL.md#what-the-model-deliberately-does-not-charge-for) |
+| `.calc.apply_wacc_compounding` | `False` | Cost of capital: compound up-front costs over the mission, bucketed by when each is incurred, at Module 3's 10% WACC. **Off since calc v1.22.0** because a discount rate is a statement about whose money this is, which is outside a marginal-cost model; it also silences `model_programme_calendar`, whose multipliers are exactly 1.0 at a zero rate. See [What the model deliberately does not charge for](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-model-deliberately-does-not-charge-for) |
 | `.calc.model_reliability` | `False` | Multiply expected revenue by `P(launch) x P(cruise) x P(mining)` while charging every cost in full. **Off since calc v1.22.0**: two of those three are assumptions about a machine nobody has built, and multiplying the answer by them buries them in every headline. A default run now answers what it costs IF IT WORKS |
 | `.calc.model_reliability_growth` | `True` | Let `p_mining` grow across a programme under the Duane model rather than sitting at the first-of-kind figure. Inert while `model_reliability` is off |
 | `.calc.model_learning_curve` | `False` | Apply a learning curve to recurring hardware across a programme. **Off since calc v1.22.0**: it is a statement about a factory's learning, fitted to programmes that built dozens of articles, and this one prices the marginal physics. Exactly inert at N = 1 either way |
@@ -715,7 +744,7 @@ costs, and hydrolox pays it: **15.2 kWh per kg** to split the water and
 liquefy both gases, on top of the 3.2 kWh/kg of liberating it, and a plant
 the size of **one kilogram per 7.28 kg of propellant a year**. Charged, it
 wins no sampled row at any destination. The ISRU that wins is water burnt as
-it comes. See [What the model charges for](MODEL.md#what-the-model-charges-for).
+it comes. See [What the model charges for](https://github.com/loggger101/spacemission/blob/main/MODEL.md#what-the-model-charges-for).
 
 🚨  **The dangerous corner is ISRU on *and* aerocapture off**, and what closes
 it is `return_structure_frac_of_payload`. Without a payload-proportional term
@@ -737,7 +766,7 @@ reads the reference tables and writes nothing, so since calc **v1.10.1** it
 does that across a process pool instead of on one core.
 
 **No number changes.** Serial and parallel output is byte-identical, and that
-is one of the checks `verify.py` runs on every release. Chunks are consumed
+is one of the checks spacemission's `verify.py` runs. Chunks are consumed
 in submission order specifically so that the row order, and therefore the
 ordering of `profit_usd` ties under a non-stable sort, is unchanged.
 
@@ -749,90 +778,35 @@ Leave `parallel_workers` at `0` unless you have a reason:
 
 Auto mode will not start a worker that cannot repay its own startup, so short
 interactive runs stay serial. That matters more than it sounds: startup is
-**linear** in the worker count, because each worker re-imports `modules.calc`
-(Windows has no fork), and on a Google Drive working copy those reads
-serialise. The useful ceiling is the **physical** core count, hyperthreading
+**linear** in the worker count, because each worker re-imports the model
+(Windows has no fork). The useful ceiling is the **physical** core count, hyperthreading
 adds ~17% on this branch-heavy pure-Python workload, not 2×.
 
-🚨  **If you drive the pipeline from your own script, import it by name.** A
-spawned worker rebuilds the parent by importing `__main__`, and
-`_spawn_environment` in `modules/calc.py` repoints that at the pipeline module
-so a plain `Pool()` under Streamlit does not execute the whole app once per
-worker. **The guard fails silently unless `master` is in `sys.modules` under
-its own name**, which loading it by file path does not do, and then every
-worker executes *your harness* as `__main__` instead:
-
-```python
-sys.path.insert(0, REPO)
-import master as m
-assert sys.modules.get("master") is m and m.__spec__ is not None
-```
-
-If your driver script re-runs itself once per worker, that is why; the full
-account is in [LESSONS.md](LESSONS.md#entry-points).
+**Your own script can drive it.** A spawned worker normally rebuilds the
+parent by running its `__main__` again; for as long as its pool lives, Stage 4
+points that at the package's own module instead, so neither a Streamlit app nor
+a harness of yours is executed once per worker. `tests/test_stage4_adapter.py`
+starts a pool from a script and looks at what the worker imported. How that was
+learned is in [LESSONS.md](LESSONS.md#entry-points).
 
 ## Verifying a change
 
-Almost every release of Stage 4 is argued from **bit-identity**: the claim is
-not "the numbers look right", it is "these are the same floats, and here is the
-hash". `verify.py` is those checks, committed:
+**Whether a number moved is a question for spacemission.** Almost every
+release of the model is argued from bit-identity: not "the numbers look right"
+but "these are the same floats, and here is the hash". The harness that says so,
+`verify.py`, is
+[beside the model](https://github.com/loggger101/spacemission#verifying-a-change);
+it reads the tables in this checkout and never writes them.
 
-```bash
-py verify.py baseline --tag 1.17.7
-```
+What is checked here is the pipeline around it: that the disk holds what git
+says, that each stage installs what its pin names, and that the documents still
+describe the code.
 
-Run that on a clean tree **before** editing. It builds four cells, raw and
-beneficiated, each with the programme search off and on, and writes their CSVs
-and hashes under `.verify/` (gitignored). Then make the change and:
-
-```bash
-py verify.py check --tag 1.17.7
-```
-
-which runs every check in this table:
-
-| # | check | catches |
-|---|---|---|
-| 1 | bit-identity vs the baseline | any change to any number, column by column and by hash |
-| 2 | each pruner on vs off | the pre-filter and the solver drifting apart (they are two statements of one algebra), or the combo or rung bound skipping a candidate that would have won |
-| 3 | serial vs 8 workers | a worker seeing different reference data from its parent |
-| 4 | mass ledger | a kilogram in the rocket equation with no price in the ledger |
-| 5 | never-worse | a search optimising something other than what it reports |
-| 6 | Stage 2 tables | a judgement-table edit that moved a number, or a commodity falling through a silent default |
-| 7 | market ceilings | a capacity ceiling that pays rather than costs, and the three market columns swapping meanings: `saturation_multiplier`, `unsold_payload_kg` and v1.22.0's `surplus_payload_kg` |
-| 8 | bounds | a bound that is not admissible: the combo bound asserted on every solve and every programme rung, and the rung ceiling on every market-capped sale, with pruning off; it must also catch a planted floor 1.6x too high and a planted ceiling 1.6x too low |
-
-`py verify.py invariants` runs 4 to 8 and needs no baseline, so it works on any
-tree and is the fast way to check an upstream table edit; `--cells` takes a
-subset.
-
-🚨  **`check` refuses a baseline taken over a modified model path.** Baseline a
-tree that already carries the change and check 1 compares the change against
-itself and prints **MATCH** on every cell. `baseline` records its commit and
-whether `modules/` or `master.py` differed from HEAD, by
-`git diff` and never `git status` (which reports phantom changes on a synced
-folder). Pass `--allow-dirty-baseline` only when the edit really was
-unrelated. Docs, harnesses and campaign scripts are not model paths. Cells are
-built into `.verify/scratch/`, so the live `profitability_catalog.csv` is never
-overwritten.
-
-⚠️  A full `check` builds about twenty cells and takes **roughly half an hour**.
-Most of that is check 2; turning the pre-filter off is exactly what v1.14.1 and
-v1.17.4 exist to avoid, so an unpruned cell runs the entire search. Iterate with
-
-```bash
-py verify.py check --skip prune parallel
-```
-
-which is ~5 minutes and still catches any change to any number, then run the
-full set once before committing. A verification you will not run is worse than
-a slow one.
-
-**Add to `verify.py` rather than starting another harness**, and read its
-header's list of past harness bugs before writing any comparison of your own:
-a broken checker looks exactly like a broken release, which is why the report
-prints **both** a hash and a column diff. When the two disagree, the hash is
-right and the comparator is at fault.
+| you changed | run |
+|---|---|
+| a document, a config field, a launcher, any printed number | `py verify_docs.py` |
+| a pin, or anything in `modules/` | `py -m pytest tests`, and the stage's own check below |
+| the model | nothing here: `verify.py` in spacemission, then a repin |
 
 ### Verifying the working tree
 
@@ -854,14 +828,28 @@ clean throughout: git's stat cache trusts size and mtime and never re-reads
 content, so the two can disagree while status says nothing. On a plain clone it
 can only pass, which is why CI runs it, as the control that it still works.
 
-The check itself, the host probes behind `platform_check.py`, `verify.py`'s
-run comparison, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12, check 7's pin
-comparison and the comment scraper the dashboard reads its config help with
-live in [samebytes](https://github.com/loggger101/samebytes),
+The check itself, the host probes behind `platform_check.py`, the exact reader
+`verify_stage2.py` uses, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12, check
+7's pin comparison and the comment scraper the dashboard reads its config help
+with live in [samebytes](https://github.com/loggger101/samebytes),
 split out of this repo with their history; the two files here are shims bound
 to this repository. The pin is the one line in `requirements-verify.txt`, and
 `modules/_runtime.py` installs that tag on first use and refuses an editable
 or shadowing copy, exactly as it does spacecost.
+
+### Verifying Stage 2
+
+```bash
+py verify_stage2.py
+```
+
+It recomputes every row of the price table on disk through the pinned
+spacevalue, and says which commodities would fall through a silent default. It
+also holds Stage 2 to its neighbours: every mineral phase Stage 1's catalog can
+carry and Stage 4 can put in a hold must resolve to a market with a ceiling,
+because a phase with none is priced and unbounded. It reads the installed
+table, writes nothing, and fails if there is none. Until master v1.105.0 it was
+check 6 of `verify.py`.
 
 ### Verifying Stage 3
 
@@ -872,15 +860,13 @@ spacecost but the pinned tag at import: another tag or revision is reinstalled
 in place, and an editable checkout, a shadowing copy or an install with no git
 record is refused with the command to fix it.
 
-⚠️  **`verify.py` covers Stage 4, and it never re-runs Stages 1-3.** That is
-deliberate: a run at a moved pin installs a different catalog, a different
-price release or different fuel quotes, any of which moves the inputs
-underneath the comparison and invalidates every baseline in the same
-session. The consequence is that **a change to an upstream module can pass
-every check here and still be wrong**: v1.12.1's propellant-flag fix lives in
-Stage 3's `validate()`, which Stage 4 never calls, and had to be checked by
-running that function under `-W error::FutureWarning` instead. If you change
-Stage 1, 2 or 3, this file is not your evidence.
+⚠️  **No check of the model re-runs Stages 1-3.** That is deliberate: a run at
+a moved pin installs a different catalog, price release or set of fuel quotes,
+any of which moves the inputs underneath a comparison and invalidates every
+baseline at once. The consequence is that **a change to an upstream module can
+pass every check of the model and still be wrong**: v1.12.1's propellant-flag
+fix lives in Stage 3's `validate()`, which Stage 4 never calls, and had to be
+checked by running that function under `-W error::FutureWarning` instead.
 
 spacecost's suite covers that case now, a synthetic propellant row with no
 `propellantless` flag under `-W error::FutureWarning`, and Stage 1's builder is
@@ -894,42 +880,19 @@ subset that needs no catalog runs on every push and pull request, in
 
 | step | why it can run there |
 |---|---|
-| `import master` | imports the four modules and builds the configs, which also holds the installed spacecost to the pinned tag; Stage 1's taxonomy tables are empty without a catalog, which nothing at import reads |
+| `import master` | imports the four modules and builds the configs, which also holds the installed spacecost, spacevalue and spacemission to their pinned tags; Stage 1's taxonomy tables are empty without a catalog, which nothing at import reads |
 | `verify_docs.py` | reads the docs and the dataclasses; builds no stage |
+| `pytest tests` | the Stage 4 adapter, on the installed package; `verify_stage2.py` on a table built from spacevalue's recorded quotes; and `verify_docs.py`'s own checks, each fed a wrong answer |
 | `samebytes hooks check` | the `.githooks/` copies are samebytes' packaged hooks, LF and executable |
 | `platform_check.py` | **report only, never a gate** |
 
-🚨  **`verify.py` is NOT in CI and cannot be.** `asteroid_pipeline/` is
-gitignored in full, so a fresh clone has the code and none of the gigabytes
-Stage 4 reads, and `.verify/` is gitignored too, so there is no baseline to compare
-against either. Bit-identity stays a local pre-commit discipline. **CI going
-green says the docs and the seams are intact; it says nothing whatever about a
-number.**
-
-Rust has its own workflow, `.github/workflows/rust.yml`, because nothing in
-`verify.yml` can see it: `import master` falls back to Python when es_core
-is absent, which on a runner it always was. Since 2026-12-20 it builds
-es_core and `spacevalue_cargo_rs` on Linux x86-64 and arm64 (the campaign
-host's architecture, [SPARK_SETUP.md](SPARK_SETUP.md)) whenever code or a
-requirements file changes, and holds the build to calc's Python **on the
-same host**:
-
-| step | what it compares |
-|---|---|
-| `cargo test --lib` | each generated keyword `match` against the name tables it came from |
-| `bitsame.py`, `verify_helpers.py --grid` | the comparison rule's self-check; the programme helpers against calc's on a grid |
-| `csv_ab.py synth`, `records_ab.py synth` | Stage 4's CSV writer and result frame against pandas on synthetic frames |
-| Stages 1-3, then `shadow_rust.py` (beneficiated and raw, searched) | every evaluator call on a small sample computed in both modes, bit for bit; the Stage 1-3 inputs come from their pins, into a scratch directory |
-| `e2e_rust.py` | Stage 4 run Python, Rust, Python on a raw searched sample: the three CSVs byte-identical |
-| two planted builds | the shadow and the frame check each catch a plant on that host |
-
-So a green `rust` run does say something about a number: Rust and Python
-agree there. It still says nothing about a Windows number (bit-identity
-across hosts is not promised), and the full gate (`rust/es_core/gate/`,
-with its captures and every plant) stays local.
-Its first run (PR #251) passed on both architectures: the beneficiated
-shadow compared 193,799 evaluator calls with none differing, and the planted
-loop build was caught on each.
+🚨  **CI going green says the docs and the seams are intact; it says nothing
+whatever about a number.** `asteroid_pipeline/` is gitignored in full, so a
+fresh clone has the code and none of the gigabytes Stage 4 reads. The model's
+own workflow, in spacemission, builds the Rust on Linux x86-64 and arm64 and
+holds it to the Python on the same host, on tables this repository's Stages 1
+to 3 install there; that runs this pipeline end to end, and still says nothing
+about a Windows number (bit-identity across hosts is not promised).
 
 ⚠️  **platform_check.py is informational on purpose.** A GitHub runner is glibc
 on x86-64 and the reference host is the Windows UCRT, so a differing libm probe
@@ -977,8 +940,9 @@ shipped `taxonomy.json` to those tables.
 
 ### Verifying the docs
 
-`verify.py` proves the model did not change. **`verify_docs.py` proves the docs
-still describe it**, in about a second and with no baseline:
+spacemission's `verify.py` proves the model did not change. **`verify_docs.py`
+proves the docs still describe the pipeline**, in about a second and with no
+baseline:
 
 ```bash
 py verify_docs.py
@@ -988,30 +952,32 @@ py verify_docs.py
 |---|---|---|
 | 1 | defaults | a documented default that no longer matches its dataclass field |
 | 2 | versions | the Stage/Version table or CLAUDE.md's `Current:` line drifting from `pipeline_version`, and versions.md's "moved without moving a number" table drifting from any count of it spelled out in prose |
-| 3 | row counts | "40 propellants" after a row was added |
+| 3 | row counts | "40 propellants" in this file after a row was added to Stage 3's tables |
 | 4 | links | a markdown link to a file that is not there, or an anchor that does not resolve |
 | 5 | structure | unbalanced fences, ragged tables, heading-level jumps, duplicate h1/h2, in every markdown file in the repo |
-| 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the campaign scripts, and comments in `modules/` |
-| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned catalog release and spacecost tag against every document that names them, and the `run.bat` and `run.sh` blocks above against their dispatchers |
+| 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the tests, and comments in `modules/` |
+| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases and package tags against every document and requirements file that names them, the spacevalue the installed spacemission needs against the one pinned here, and the `run.bat` and `run.sh` blocks above against their dispatchers |
 | 8 | help | a config dial the dashboard renders with no help text, because the UI scrapes its help from the field's own comment |
 | 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) drifting from `calc.MEASURED_DEST_SECONDS`; `calc.MEASURED_CELL_SECONDS` against the `campaign/logs/` JSON that measured it; every "N h at &lt;destination&gt;" in `run.bat`, `run.sh` and this file |
 | 10 | transfer | a measurement dropped rather than moved during a reorganisation, `--before OLD.md NEW.md ...` |
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
-| 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README or MODEL.md |
-| 13 | scope | a document disagreeing with `verify.py` about which checks it runs: its docstring list, the check table above, and the sentences that say what `invariants` or `--skip prune parallel` covers |
+| 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README |
 | 15 | guards | a FETCHING stage module that would overwrite its own outputs when run directly: each must gate its build on `_runtime.confirm_overwrite` and exit on a refusal |
-| 17 | dest table | the destination table under [What a kilogram is worth](MODEL.md#what-a-kilogram-is-worth) drifting from `master.DELIVERY_DESTINATIONS`, and the launcher menus and calc's `DELIVERY_ARCHITECTURES` offering a different set of destinations |
+| 17 | dest lists | the launcher menus, the `delivery_destination` row under [Tuning](#tuning) or Stage 4's `DELIVERY_ARCHITECTURES` offering a different set of destinations from `master.DELIVERY_DESTINATIONS` |
 | 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS` or `RUNS_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) and [spaceruns](https://github.com/loggger101/spaceruns) read from here, that has gone |
 
-Checks 14 and 16 moved to [spacesheet](https://github.com/loggger101/spacesheet)
-with the worksheet they read; their numbers are not used again.
+Check 13 moved to spacemission with `verify.py`, and checks 14 and 16 to
+[spacesheet](https://github.com/loggger101/spacesheet) with the worksheet they
+read; the numbers are not used again. The halves of 3, 7 and 17 that read
+MODEL.md and the Rust sources moved with those files, to
+[`check_docs.py`](https://github.com/loggger101/spacemission/blob/main/check_docs.py).
 
 Every check fails if a file it is supposed to read is not on disk; the
 checks samebytes runs (4, 5, 6, 10, 11 and 12) name it among their findings. Checks 6
 and 11 are ratchets: check 6 reads `modules/*.py` through
 `tokenize` and `ast`, so it sees only comments and docstrings (the `notes` and
 `composition` strings are written into the CSVs, so their text is data), and
-reads every other file whole. Check 12 reads README, MODEL.md and CLAUDE.md only, and
+reads every other file whole. Check 12 reads README and CLAUDE.md only, and
 CLAUDE.md quotes no measurement, so a pair it finds is cut from CLAUDE.md;
 `versions.md` and `LESSONS.md` are outside it because every section there
 names the release or date it belongs to. Why each check exists is in its
@@ -1087,8 +1053,8 @@ is sorted by profit while the *search* that produced each row optimises
 and the sort order is the less useful of the two.
 
 Two columns, **`pipeline_version` and `catalog_date`**, are provenance and must
-be stripped before comparing two runs; `verify.py`'s `PROVENANCE` is the
-authoritative list. The column total is deliberately not written here. Ask the
+be stripped before comparing two runs; the `PROVENANCE` of spacemission's
+`verify.py` is the authoritative list. The column total is deliberately not written here. Ask the
 file: `len(pd.read_csv(path, nrows=1).columns)`.
 
 The ones to look at first:
