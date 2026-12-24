@@ -27,7 +27,7 @@ same files on every run, but each still writes over what is on disk.
 run_pipeline.py is the entry point that asks first.
 """
 
-MASTER_VERSION = "1.105.0"
+MASTER_VERSION = "1.106.0"
 
 # Each module imports `modules._runtime` first, which fixes the console
 # encoding and silences spawned workers before anything prints.  Imported in
@@ -198,7 +198,7 @@ print(f"      Architecture     : {'searched per asteroid' if MASTER_CONFIG.calc.
 print(f"      NRE amortise     : over {MASTER_CONFIG.calc.nre_amortization_missions} mission(s)")
 # Both of the next two default ON as of calc v1.17.0 and between them cost
 # MEASURED_CELL_SECONDS[(True, True)] / [(False, False)] times the runtime of
-# the raw single-mission run most of the older tables in versions.md were
+# the raw single-mission run most tables in the older release notes were
 # measured at.  Print them so a long run is never a mystery, and QUOTE THE
 # RATIOS FROM THAT DICT rather than typing them: the numbers here were
 # hand-copied once and printed the superseded 1.16.0 figures for three

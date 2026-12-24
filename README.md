@@ -12,8 +12,8 @@ profitability table.
 
 What the pipeline is, how to run and verify it, and the current numbers. What
 the model does with a kilogram, and what it charges for, declines and cannot
-capture, is in spacemission's [MODEL.md](https://github.com/loggger101/spacemission/blob/main/MODEL.md); the release history is in
-[versions.md](versions.md); the editing traps are in [CLAUDE.md](CLAUDE.md).
+capture, is in spacemission's [MODEL.md](https://github.com/loggger101/spacemission/blob/main/MODEL.md); the releases, and
+where every older note is, are in [versions.md](versions.md); the editing traps are in [CLAUDE.md](CLAUDE.md).
 
 - [Start here](#start-here)
 - [Layout](#layout)
@@ -94,12 +94,11 @@ campaign/              The archives of full runs (cells/, gitignored) and the
                        logs the wall clocks below are held to.  The spaceruns
                        repository starts those runs and keeps their records
 README.md              This file: what it is, how to run it, current numbers
-versions.md            What changed in which release, what numbers used to be,
-                       and the per-module changelogs
+versions.md            Every release in a line, the latest notes in full, and where
+                       the older ones are: the tag notes-v1.105.0
 CITATIONS.md           Every source, dataset and borrowed line, and what each
                        obliges. Two of them require citation as a condition of use
 CLAUDE.md              Working notes: the traps and invariants. Read before editing
-LESSONS.md             The long form behind each CLAUDE.md rule, frozen 2026-10-17
 ```
 
 Each document is the authority for one thing:
@@ -107,10 +106,10 @@ Each document is the authority for one thing:
 | file | holds | is the authority for |
 |---|---|---|
 | `README.md` | what the pipeline is, how to run and verify it, and the **current** numbers | the current answer |
-| [`versions.md`](versions.md) | what changed in which release, what every number used to be, and the per-module changelogs | the measurement history |
+| [`versions.md`](versions.md) | every release in a line, and the full notes since master v1.101.0; the older notes, what every number used to be and the per-module changelogs are at the tag [`notes-v1.105.0`](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md) | the measurement history |
 | [`CITATIONS.md`](CITATIONS.md) | where every source, dataset and borrowed line came from, and what each obliges | references and attribution |
 | [`CLAUDE.md`](CLAUDE.md) | the traps, the invariants, and the decisions that look wrong, one rule at a time | how to edit it safely |
-| [`LESSONS.md`](LESSONS.md) | how each of those rules was learned, word for word as of 2026-10-17, and maintained as current about nothing | why a rule exists |
+| [`LESSONS.md`](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/LESSONS.md), at the same tag | how each of those rules was learned, word for word as of 2026-10-17, and maintained as current about nothing | why a rule exists |
 | the [`spacecost`](https://github.com/loggger101/spacecost) repo | Stage 3's reference tables, their citations, their release history, the recorded fuel quotes, and the delivery chains Stage 2's prices are built on | every launch, propellant, delta-v, operational and storage row, and what a kilogram costs to deliver or return |
 | the [`spacevalue`](https://github.com/loggger101/spacevalue) repo | Stage 2's pricing: the mineral reference table, the destinations, in-space utility and demand, the recorded metal quotes, and the published price releases | what a kilogram of each commodity is worth at each destination, and why |
 | the [`spacemission`](https://github.com/loggger101/spacemission) repo | Stage 4's model: the mission search, the mass and cost cascade, the Rust engine, and [`MODEL.md`](https://github.com/loggger101/spacemission/blob/main/MODEL.md), which says what the model does with a kilogram and what it charges for, declines and cannot capture | what a run means |
@@ -142,7 +141,7 @@ deliberately.** `pipeline_version` is spacecost's data contract, inherited with
 its config, so a repin moves the Stage 3 stamp whether or not a value moved.
 When values move, Stage 3 is re-run at the new pin. What each repin moved is
 in its release note in [versions.md](versions.md); the first to move values
-was [master v1.35.0](versions.md#master-v1350--mineral_value-v1100--transportation-v1160).
+was [master v1.35.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1350--mineral_value-v1100--transportation-v1160).
 
 ⚠️  **The seam is arranged so drift cannot be committed**, because a split is
 what caused this project's worst recorded incident
@@ -283,7 +282,7 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
-each version changed is in [`versions.md`](versions.md)**, newest first. A
+each version changed is in [`versions.md`](versions.md)**, newest first, which links each older note. A
 bump does **not** mean a number moved; the stamps that moved alone are tabled
 under [how the version numbers work](versions.md#how-the-version-numbers-work).
 
@@ -614,19 +613,19 @@ interactive. Each cell's record (wall clock, winner, median, archive sha256)
 is committed in
 [`campaign/logs/run12_alldest_calc-1.49.10.progress.json`](campaign/logs/run12_alldest_calc-1.49.10.progress.json),
 and the campaign is written up in
-[master v1.99.12](versions.md#master-v19912).
+[master v1.99.12](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19912).
 
 The same matrix at calc 1.48.0 (run10, Rust before the native search, written
-up in [master v1.88.0](versions.md#master-v1880)) took 260.3 hours, 8.6-22.0×
+up in [master v1.88.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1880)) took 260.3 hours, 8.6-22.0×
 longer cell by cell; the beneficiated cells and the slow destinations gained
 most. That is what each release cost, not the Rust work alone: master
 v1.89.0's repin moved the inputs in between (1% more bodies). Every cislunar
 archive in run12 is byte-identical, provenance dropped, to run11's at calc
-1.49.8 ([master v1.99.7](versions.md#master-v1997)), so nothing a cell
+1.49.8 ([master v1.99.7](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1997)), so nothing a cell
 produces moved since; those cells ran 1.08-1.32× faster than run11's, in a
 separate session, the raw ones gaining most because the native CSV writer
-([master v1.99.8](versions.md#master-v1998--calc-v1499)) and the catalog
-cache ([master v1.99.9](versions.md#master-v1999--calc-v14910)) shortened
+([master v1.99.8](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1998--calc-v1499)) and the catalog
+cache ([master v1.99.9](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1999--calc-v14910)) shortened
 the serial work in the parent process, which is a fixed cost per cell. With
 the cache set to a local directory (never a synced one: an entry is 1.6 GB
 or more, and it is unpickled), every run after the first loads a pickle of
@@ -639,12 +638,12 @@ Python at the same release and give byte-identical archives; Python took
 **1.95×, 2.01× and 3.31×** as long, in a separate session at below-normal
 priority, so read those as what a Python host should expect rather than as a
 clean speed-up. The 2026-09 matrix (calc v1.21.2, Python) is in
-[the 28-cell campaign](versions.md#the-28-cell-campaign-2026-09).
+[the 28-cell campaign](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#the-28-cell-campaign-2026-09).
 
 ⚠️  **A wall clock is true only of the release and catalog it names.**
 Performance-only releases between v1.16.0 and v1.17.7 were worth **1.78x to
 4.32x**, and v1.21.0's capacity ceilings cost **1.29x to 2.31x** back; the
-per-release figures are in [`versions.md`](versions.md#runtime-history).
+per-release figures are in [the runtime history](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#runtime-history).
 `prune_infeasible_combos` (on by default, the Common tab's **Hopeless
 candidates**) refuses a candidate whose answer is already decided and
 approximates nothing; turning it off restores the pre-v1.14.1 search, and an
@@ -787,7 +786,7 @@ parent by running its `__main__` again; for as long as its pool lives, Stage 4
 points that at the package's own module instead, so neither a Streamlit app nor
 a harness of yours is executed once per worker. `tests/test_stage4_adapter.py`
 starts a pool from a script and looks at what the worker imported. How that was
-learned is in [LESSONS.md](LESSONS.md#entry-points).
+learned is in [LESSONS.md](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/LESSONS.md#entry-points).
 
 ## Verifying a change
 
@@ -965,6 +964,7 @@ py verify_docs.py
 | 15 | guards | a FETCHING stage module that would overwrite its own outputs when run directly: each must gate its build on `_runtime.confirm_overwrite` and exit on a refusal |
 | 17 | dest lists | the launcher menus, the `delivery_destination` row under [Tuning](#tuning) or Stage 4's `DELIVERY_ARCHITECTURES` offering a different set of destinations from `master.DELIVERY_DESTINATIONS` |
 | 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS` or `RUNS_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) and [spaceruns](https://github.com/loggger101/spaceruns) read from here, that has gone |
+| 19 | older notes | a link to an older release note or to LESSONS.md whose file or heading is not at its `notes-` tag, or a clone without the tag |
 
 Check 13 moved to spacemission with `verify.py`, and checks 14 and 16 to
 [spacesheet](https://github.com/loggger101/spacesheet) with the worksheet they
@@ -979,8 +979,8 @@ and 11 are ratchets: check 6 reads `modules/*.py` through
 `composition` strings are written into the CSVs, so their text is data), and
 reads every other file whole. Check 12 reads README and CLAUDE.md only, and
 CLAUDE.md quotes no measurement, so a pair it finds is cut from CLAUDE.md;
-`versions.md` and `LESSONS.md` are outside it because every section there
-names the release or date it belongs to. Why each check exists is in its
+`versions.md` is outside it because every section there names the release or
+date it belongs to. Why each check exists is in its
 docstring.
 
 ⚠️  **It checks that a documented *configuration* matches the code, never that
@@ -1124,7 +1124,7 @@ bodies, median 33.2472x) the best case is unmoved, 10,844 more bodies close, non
 is lost and none is worse. The median rises because the bodies that joined are
 dear ones; the paired median does not move.
 
-**The xenon tank moved before it** ([master v1.100.0](versions.md#master-v11000--transportation-v1320--calc-v14913)):
+**The xenon tank moved before it** ([master v1.100.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11000--transportation-v1320--calc-v14913)):
 Dawn's flown 0.051 of the load replaces 0.0205. Of the 6,841 bodies that stopped
 closing then (calc 1.49.10: 803,331 bodies, median 31.7741x), 3,461 close again
 now: the search had lost those, not the tank.
@@ -1143,7 +1143,7 @@ close**, and the 795,944 that still do are worse by a paired median of
 flies home instead of being left behind uncounted (its sample kept 57 of 106
 rows, at a median 2.05x); calc 1.48.0's cheaper dig moved a median 0.98x. The
 paired comparison at every destination is in
-[master v1.88.0](versions.md#master-v1880).
+[master v1.88.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1880).
 
 #### Every destination at this release: Mars surface is still the best case
 
@@ -1191,7 +1191,7 @@ body is 0.015% worse searched than at N = 1 on concentrate.
 
 The thirty-two cells before these were calc 1.48.0 (run10, 2026-11-23 to
 2026-12-05) on `data-2026-11-13`, `prices-2026-11-20` and spacecost
-`v0.19.0`; [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
+`v0.19.0`; [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
 repinned all three. The default cell of run12, before the xenon tank moved,
 paired by body against run10:
 
@@ -1219,8 +1219,8 @@ paired by body against run10:
   7,701-9,065 evaluable bodies to each default cell and dropped 14-1,158.
 - **Winners move far less than populations**: the paired comparison of
   calc 1.48.0 against the cells before it is in
-  [master v1.88.0](versions.md#master-v1880), and this one in
-  [master v1.99.12](versions.md#master-v19912).
+  [master v1.88.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1880), and this one in
+  [master v1.99.12](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19912).
 
 #### Older full matrices
 
@@ -1230,37 +1230,38 @@ in the history:
 - **The seven default cells of 2026-09-30 to 2026-10-03** (calc 1.26.0, with
   `lunar_surface` re-run at calc 1.27.0), where a configure-nothing run
   answered 4.8379x and `mars_surface` first became the best case:
-  [the v1.40.0 default cell](versions.md#the-full-catalog-default-cell-at-this-release-2026-09-30).
+  [the v1.40.0 default cell](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#the-full-catalog-default-cell-at-this-release-2026-09-30).
 - **The 28-cell matrix** (calc 1.21.2, 2026-09-11/13): every destination the
   model then had, at both ore states and both programme settings, on the full
   catalog, 63.2 h of compute. Reproducing a cell takes the four calc v1.22.0
   flags above, `model_mineral_phases`, `model_refinery` and
   `model_detailed_phases` off, and the inputs frozen under `frozen/stage2/` and
   `frozen/stage3/` in [spacesheet](https://github.com/loggger101/spacesheet). See [its findings](https://github.com/loggger101/spaceruns/blob/main/history/FINDINGS.md)
-  and [the 2026-09 campaign](versions.md#the-2026-09-campaign-population-detail).
+  and [the 2026-09 campaign](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#the-2026-09-campaign-population-detail).
 - **The cislunar 2x2 at the v1.22.0 defaults** (2026-09-16), where a
   configure-nothing run answered 3.1822x:
-  [the full-catalog cislunar 2x2](versions.md#the-full-catalog-cislunar-2x2-at-these-defaults-2026-09-16).
+  [the full-catalog cislunar 2x2](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#the-full-catalog-cislunar-2x2-at-these-defaults-2026-09-16).
 
 None found a viable mission, and neither does this one.
 
 ## Version history
 
-Every release note, every superseded measurement and the
-[per-module changelogs](versions.md#module-changelogs) are in
-**[`versions.md`](versions.md)**, newest first. The changelogs are the *schema*
+**[`versions.md`](versions.md)** has every release in a line, newest first, and
+links each to its note. The notes before master v1.101.0, every superseded
+measurement and the [per-module changelogs](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#module-changelogs)
+are at the tag [`notes-v1.105.0`](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md). The changelogs are the *schema*
 history: which release added which config field and output column, which is
 what says whether an archived CSV can answer the question you are asking of it.
 
 The three that most often get quoted out of date:
 
-- [calc v1.17.0](versions.md#calc-v1170) flipped **two defaults**, so a
+- [calc v1.17.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#calc-v1170) flipped **two defaults**, so a
   configure-nothing run no longer reproduces the N = 1 raw tables almost
   everything here was measured at.
-- [catalog v1.1.0](versions.md#catalog-v110--calc-v1130) took the population
+- [catalog v1.1.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#catalog-v110--calc-v1130) took the population
   from 89,367 asteroids to 1,554,400, which invalidates every figure older than
   it regardless of how sound the model was.
-- [calc v1.14.0](versions.md#calc-v1140--transportation-v1110) made market
+- [calc v1.14.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#calc-v1140--transportation-v1110) made market
   saturation see programme size, which changed the **shape** of the
   programme-scale curve and not just its level.
 
@@ -1302,7 +1303,7 @@ How the albedo tables are built, what 1.4.0 corrected in them, and every
 source's quirks are the catalog's to document: see the AsteroidCatalog README
 and CHANGELOG. How two sources once contributed nothing for releases while
 Stage 1 built the catalog here, and the catalog-size history, are in
-[versions.md > Stage 1 when it built the catalog](versions.md#stage-1-when-it-built-the-catalog).
+[Stage 1 when it built the catalog](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#stage-1-when-it-built-the-catalog).
 
 ## History
 

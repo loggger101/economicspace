@@ -7,6 +7,7 @@ whole, on every push, by CI.
 
 import os
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -123,3 +124,50 @@ def test_a_menu_that_lost_a_destination_is_named(name, old, new, tmp_path,
 def test_the_configs_checked_are_the_ones_that_run():
     """A stage loaded a second time under another name answers with its own copy."""
     assert verify_docs.load_modules()["calc"].CONFIG is master.CALC_CONFIG
+
+
+NOTES = "https://github.com/loggger101/economicspace/blob/notes-v0.0.1/versions.md"
+
+
+@pytest.fixture
+def tagged(tmp_path):
+    """A repository whose old notes are at the tag notes-v0.0.1 and gone from disk."""
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t",
+                        "-c", "user.email=t@example.invalid", *args],
+                       check=True, capture_output=True)
+    git("init", "-q")
+    (tmp_path / "versions.md").write_text("# History\n\n## calc v1.0.0\n", encoding="utf-8")
+    git("add", "versions.md")
+    git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "notes")
+    git("-c", "tag.gpgsign=false", "tag", "-a", "notes-v0.0.1", "-m", "notes")
+    (tmp_path / "versions.md").write_text("# History\n", encoding="utf-8")
+    return tmp_path
+
+
+def notes(root, text):
+    """What the check says of a README holding `text`."""
+    (root / "README.md").write_text(text, encoding="utf-8")
+    return verify_docs.notes_link_findings(str(root), ["README.md"])
+
+
+def test_a_link_to_a_note_at_the_tag_is_read_there(tagged):
+    assert notes(tagged, "[a](%s) and [b](%s#calc-v100)" % (NOTES, NOTES)) == ([], 2)
+
+
+@pytest.mark.parametrize("link, named", [
+    (NOTES + "#calc-v200", "calc-v200"),
+    (NOTES.replace("versions.md", "LESSONS.md"), "LESSONS.md"),
+    (NOTES.replace("v0.0.1", "v0.0.2"), "git fetch origin tag notes-v0.0.2")])
+def test_a_link_to_a_note_that_is_not_there_is_named(tagged, link, named):
+    found, _ = notes(tagged, "[good](%s) [bad](%s)" % (NOTES, link))
+    assert len(found) == 1 and "README.md" in found[0] and named in found[0]
+
+
+def test_no_link_to_the_older_notes_is_a_finding(tagged):
+    found, n = notes(tagged, "nothing here")
+    assert n == 0 and len(found) == 1
+
+
+def test_this_repository_points_at_its_older_notes():
+    assert verify_docs.check_notes_links()

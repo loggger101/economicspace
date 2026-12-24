@@ -54,6 +54,9 @@ counts-in-prose failure this file was written to catch:
                      modules and refuses a name two of them define differently;
                      and so does every name on WORKSHEET_READS and RUNS_READS,
                      which the spacesheet and spaceruns repositories read
+   19. older notes   every link to a finished release note or to LESSONS.md,
+                     which left this branch at master v1.106.0, names a file
+                     and a heading that are at its `notes-` tag
 
     Checks 4, 5, 6, 10, 11 and 12 call samebytes.docs and samebytes.source
     (pinned in requirements-verify.txt); this file names the files they read.
@@ -64,7 +67,8 @@ counts-in-prose failure this file was written to catch:
 WHY THIS FILE EXISTS
 --------------------
 The recurring failure in this repo is not a missing table, it is a stale
-sentence -- LESSONS.md's "When a number changes, grep the prose too" records an
+sentence -- LESSONS.md's "When a number changes, grep the prose too" (read it
+at the tag notes-v1.105.0, like every LESSONS.md named below) records an
 audit that found four releases' worth of rot in committed-clean files.  Every
 one of the checks below was written by hand during one such audit and would
 otherwise have been thrown away, which is the same mistake `verify.py` exists
@@ -117,6 +121,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -159,12 +164,11 @@ def _force_utf8_stdout() -> None:
 _force_utf8_stdout()
 
 REPO = os.path.dirname(os.path.abspath(__file__))
-# LESSONS.md is the frozen long form behind CLAUDE.md (2026-10-17): it is
-# link-, structure- and dash-checked like the other docs, and claims to be
-# current about nothing, so the pairs and pin-prose checks do not read it.
+# LESSONS.md, the frozen long form behind CLAUDE.md, left for the tag
+# notes-v1.105.0 with the older release notes; check 19 reads the links to it.
 # MODEL.md, what the model does, is the spacemission repository's, and
 # `check_docs.py` there reads it.
-DOCS = ["README.md", "versions.md", "CLAUDE.md", "LESSONS.md"]
+DOCS = ["README.md", "versions.md", "CLAUDE.md"]
 
 # Markdown that is not one of the three authorities but is still prose a reader
 # is sent to: a file nothing checks is a file that is clean until it is not.
@@ -1766,6 +1770,61 @@ def check_destination_lists() -> bool:
     return not problems
 
 
+# ------------------------------------------------------------- 19. older notes
+# A link into a notes tag is a full GitHub address, which check 4 skips.
+NOTES_LINK = re.compile(r"https://github\.com/loggger101/economicspace/blob/"
+                        r"(notes-[^/\s)`]+)/([^)#\s`]+)(?:#([^)\s`]+))?")
+
+
+def notes_link_findings(root: str, docs: List[str]) -> Tuple[List[str], int]:
+    """(findings, links read) for the links in `docs` into a `notes-` tag.
+
+    Each is looked up in this clone with `git show`, so a tag that is not here
+    is a finding with the command that brings it, never a pass.  So is no link
+    at all: the older notes are reached through these and nothing else.
+    """
+    def git(*args: str) -> Optional[str]:
+        """What git answers in `root`, or None where it cannot."""
+        try:
+            r = subprocess.run(["git", "-C", root, *args], capture_output=True,
+                               encoding="utf-8")
+        except OSError:
+            return None
+        return r.stdout if r.returncode == 0 else None
+
+    bad, n, tags, heads = [], 0, {}, {}
+    for doc in docs:
+        for m in NOTES_LINK.finditer(read(os.path.join(root, doc))):
+            n += 1
+            tag, name, anchor = m.groups()
+            if tag not in tags:
+                tags[tag] = git("rev-parse", "-q", "--verify",
+                                "refs/tags/%s^{commit}" % tag) is not None
+            if not tags[tag]:
+                bad.append("%s -> the tag %s is not in this clone; "
+                           "git fetch origin tag %s" % (doc, tag, tag))
+                continue
+            if (tag, name) not in heads:
+                text = git("show", "%s:%s" % (tag, name))
+                heads[tag, name] = None if text is None else sb_docs.slugs(text)
+            if heads[tag, name] is None:
+                bad.append("%s -> no %s at %s" % (doc, name, tag))
+            elif anchor and anchor not in heads[tag, name]:
+                bad.append("%s -> %s#%s  (no such heading at %s)"
+                           % (doc, name, anchor, tag))
+    if not n:
+        bad.append("no link to the older notes in %s" % ", ".join(docs))
+    return sorted(set(bad)), n
+
+
+def check_notes_links() -> bool:
+    """Every link to a note that left this branch opens it at its tag."""
+    bad, n = notes_link_findings(REPO, LINKED_DOCS)
+    _report("19. older notes %d links read at their tag, %d broken"
+            % (n, len(bad)), bad)
+    return not bad
+
+
 # --------------------------------------------------------------------- driver
 def main(argv: Optional[List[str]] = None) -> int:
     """Run every check except 10, plus 10 if `--before` names a snapshot.
@@ -1803,7 +1862,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                check_pairs,
                check_overwrite_guards,
                check_destination_lists,
-               check_shim):
+               check_shim,
+               check_notes_links):
         ok = fn() and ok
     if args.before:
         if len(args.before) < 2:
