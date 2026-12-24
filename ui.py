@@ -1906,9 +1906,9 @@ def render_sidebar() -> None:
     default, because calc defaults to `earth_surface` while the catalog is
     almost always `cislunar`, and seeding from the config made a freshly-opened
     page disagree with its own data, mark Stage 2 stale, and turn the first
-    click of "Run pipeline" into a live re-price nobody asked for. And a cached
-    stage defaults to OFF unless it is Stage 4, because Stages 1-3 all FETCH,
-    and each overwrites the only copy of its CSV.
+    click of "Run pipeline" into another destination's prices nobody asked for.
+    And a cached stage defaults to OFF unless it is Stage 4, because Stages 1-3
+    each write over the CSV a baseline may have been built on.
     """
     st.sidebar.title("🪐 Asteroid pipeline")
 
@@ -1999,12 +1999,13 @@ def render_sidebar() -> None:
             note = f"cached · {size_mb:.1f} MB · {when}"
             # Cached means REUSE, and only Stage 4 is exempt.
             #
-            # Stages 1-3 fetch, so defaulting a cached one to "on" made the
-            # first click of Run overwrite good data with today's download --
-            # and this module's own docstring calls re-running Stage 4 against
-            # a cached catalog "the normal working loop". The default now IS
-            # that loop. Stage 4 fetches nothing and is the whole point of
-            # pressing the button, so it stays on.
+            # Stages 1-3 write over the CSV on disk, so defaulting a cached one
+            # to "on" made the first click of Run replace good data (with that
+            # day's download, before master v1.59.0 pinned all three) -- and
+            # this module's own docstring calls re-running Stage 4 against a
+            # cached catalog "the normal working loop". The default now IS that
+            # loop. Stage 4 is the whole point of pressing the button, so it
+            # stays on.
             default = stage.key == "calc"
         else:
             note = "not built, must run"
@@ -2282,8 +2283,8 @@ def render_getting_started() -> None:
                 "run** is the model's own defaults and takes hours.")
             st.markdown(
                 "**3. Press Run pipeline.** Stage 4 is ticked and Stages 1 to "
-                "3 are not, because those three fetch live data and each "
-                "overwrites the only copy of its CSV. Re-running Stage 4 "
+                "3 are not, because each of those three writes over the "
+                "table it left on disk. Re-running Stage 4 "
                 "against the catalogs already on disk is the normal loop.")
             st.markdown(
                 "Results land on the **Results** tab and are read back from "
