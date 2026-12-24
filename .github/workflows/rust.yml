@@ -121,6 +121,25 @@ jobs:
       - name: End to end, raw and searched, 300 rows
         run: python rust/es_core/e2e_rust.py "$W/out" 300 2 --destination cislunar --raw --search
 
+      # One mission worked out again from the equations, by the repository that
+      # does that (CLAUDE.md, "The worksheet"), on the last catalog the step
+      # above wrote.  A branch there with this one's name is used if it exists,
+      # so a changed equation can be checked with the page that knows it.  Exit
+      # 3 is a page whose only complaint is that this calc is newer than the
+      # newest one it was checked against: a reminder, not a failure.
+      - name: The worksheet derives that run's best mission
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          url=https://github.com/loggger101/spacesheet
+          git clone -q --depth 1 --branch "$BRANCH" "$url" "$W/spacesheet" 2>/dev/null || git clone -q --depth 1 "$url" "$W/spacesheet"
+          # Importing the model has already made an empty one here.
+          rm -rf asteroid_pipeline
+          ln -s "$(realpath "$W/out")" asteroid_pipeline
+          code=0
+          ECONOMICSPACE_DIR="$PWD" python "$W/spacesheet/verification_sheet.py" --check || code=$?
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+
       # A clean line is trusted only once the same check, on this host, has
       # caught a planted defect.  Last, because it replaces the good build.
       - name: Plants are caught on this host

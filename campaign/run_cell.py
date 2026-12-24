@@ -9,8 +9,8 @@ Stages 1 and 3 are NEVER run here.  Stage 2 is, and that is safe since master
 v1.59.0: it installs a published spacevalue release (`price_release` in
 modules/mineral_value.py), the same bytes for every destination and every
 cell, so every cell of a campaign is priced from one recorded set of quotes.
-Until then it copied hand-frozen tables from campaign/stage2/, which stay as
-the record of the campaigns that read them.
+Until then it copied hand-frozen tables, which stay in the spacesheet
+repository (frozen/stage2/) as the record of the campaigns that read them.
 
     python campaign/run_cell.py <destination> <raw|benef> <off|on>
 """
@@ -209,7 +209,7 @@ def ledger_header_problem(path=None):
     has, so a ledger started under an older FIELDS takes a newer row shifted
     one column per added field: every value past the first new column lands
     under its neighbour's name, and every reader (`run_queue.py` and
-    `worked_calculation.py` read by name) takes them as given. `surplus_kg`
+    spacesheet read by name) takes them as given. `surplus_kg`
     joined FIELDS the day after the 2026-09 campaign finished, so its ledger
     is one such file. A ledger is a single-release record, so the answer is
     a new one, never a widened one; checked before the run, not after it.

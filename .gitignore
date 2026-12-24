@@ -39,15 +39,3 @@ Thumbs.db
 # ARE committed; the archives themselves are regenerable by re-running the cell.
 /campaign/cells/
 
-# The worked-calculation document is GENERATED from the run's best case, the
-# way the catalogs are: it is an output of `campaign/worked_calculation.py`
-# and is rebuilt whenever the run it describes is rebuilt.  Committing it
-# would put a second copy of every measurement in the tree.
-campaign/worked_calculation.html
-campaign/worked_calculation.pdf
-# Same argument for the worksheet beside it: a second renderer over the
-# same derivation is still generated, and committing it would put a THIRD
-# copy of every measurement in the tree.
-campaign/verification_sheet.html
-campaign/verification_sheet.pdf
-campaign/verification_sheet.print.html

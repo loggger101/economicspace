@@ -18,6 +18,7 @@ is in [LESSONS.md](LESSONS.md) under a heading of the same name (frozen
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
 | [`quietqueue`](https://github.com/loggger101/quietqueue) | the campaign job runner the four `campaign/` shims hand over to (queue, no-console supervisor, memory watcher, pause), and its traps; pinned in `requirements-campaign.txt`, checked by `campaign/quietqueue_pin.py`, never auto-installed |
 | [`samebytes`](https://github.com/loggger101/samebytes) | the tree, host-parity and run-comparison checks the shims `tree_check.py` and `platform_check.py` and `verify.py` hand over to, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
+| [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and nothing here reads it |
 | [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) | builds and publishes the Stage 1 catalog |
 | [`starred-repos`](https://github.com/loggger101/starred-repos) | the audit of 17 external repos and its probes; `orbital.py` was taken from it |
 
@@ -90,7 +91,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.101.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.0`, master `1.102.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -116,7 +117,7 @@ A configure-nothing run today is not what any 2026-09 table measured. Each
 flag below is bit-identical to the release before it when set to the old
 value, and no combination reproduces a 2026-09 cell on today's **inputs**
 (catalog, Stage 2 prices and spacecost tables all moved too; the frozen sets
-are under `campaign/stage2/` and `campaign/stage3/`).
+are under `frozen/` in spacesheet).
 
 | release | field | now | old |
 |---|---|---|---|
@@ -294,7 +295,7 @@ Traps in that table:
 | `verify_stage1.py` | pinned catalog release vs data contract, and the bytes on disk | never writes the catalog |
 | `tree_check.py` | disk content vs git index (shim over `samebytes.tree`) | run first by every harness |
 | `platform_check.py` | libm/numpy/pandas against `platform_reference.json` (shim over `samebytes.parity`) | a library version is not a defect; `--lock requirements-lock.txt` names which packages differ from the lock |
-| `campaign/worked_calculation.py`, `campaign/verification_sheet.py` | derive one mission from the equations and hold it to its row | see below |
+| spacesheet's `verification_sheet.py --check` | derives one mission from the equations and holds it to its row | see [The worksheet](#the-worksheet) |
 
 Comparing two runs (`samebytes.frames` does all of this and `verify.py` calls
 it; use it rather than writing a new harness, and read verify.py's header list
@@ -332,7 +333,7 @@ What counts as evidence:
   failing case; for a register, also plant a value-neutral literal, the one
   case older guards cannot see.
 - **Registers are checked in both directions**: an entry nothing matches is a
-  permission still being granted (`TYPED_OK`, check 14; `BORROWED`, check 16;
+  permission still being granted (spacesheet's `TYPED_OK` and `BORROWED`;
   `NOT_SHOWN`; spacecost's `TYPED`).
 - **A check is only a check on what it reads.** Ask what the largest thing is
   that it could be mistaken for covering, and read whole tables, not one row.
@@ -349,17 +350,16 @@ What counts as evidence:
 - **`campaign/run_cell.py` on a measured cell overwrites its archive**
   (`campaign/cells/<cell>.csv.gz`, gitignored, one copy). Archive a
   re-measurement with a `__calc-<ver>` suffix. Readers build exact names, so a
-  suffixed archive is invisible to them: `worked_calculation.py` lists those it
-  did not compare and reaches one with `--catalog <path>.csv.gz`. Never make it
-  glob `campaign/cells/`.
-- **`campaign/stage2/` and `campaign/stage3/` are history, never inputs to
-  refresh.** They hold the hand-frozen tables the cells before master v1.59.0
-  read; prices now come from pins. A live price is never adopted by re-running:
-  record a snapshot (`spacecost quotes record`, `spacevalue quotes record`),
-  publish, repin.
-  A frozen row's provenance correction goes in `campaign/stage3/PROVENANCE.md`
-  (Stage 3) or `campaign/stage2/PROVENANCE.md` (Stage 2), never into the CSV's
-  bytes.
+  suffixed archive is invisible to them: spacesheet's `worked_calculation.py`
+  lists those it did not compare and reaches one with `--catalog
+  <path>.csv.gz`. Never make it glob `campaign/cells/`.
+- **A live price is never adopted by re-running**: record a snapshot
+  (`spacecost quotes record`, `spacevalue quotes record`), publish, repin. The
+  hand-frozen tables the cells before master v1.59.0 read are history, kept in
+  spacesheet's `frozen/` with their corrections beside them.
+- **Never delete an `asteroid_pipeline/_inputs_backup_<date>*`**: each holds the
+  catalog in force until that date, and spacesheet derives an archived row from
+  the build its run read.
 - **`run_cell.py` installs Stage 2** from the pinned price release for the
   cell's destination (a `run_pipeline.py --stages 2` subprocess) and stops the
   cell before Stage 4 if that fails.
@@ -367,107 +367,21 @@ What counts as evidence:
   `tree_check.py` stays green (content equals the index). Commit early; audit
   landed work against `origin/main`, not the working tree.
 
-## Worked calculation and verification sheet
+## The worksheet
 
-`campaign/worked_calculation.py` re-derives every figure of one archived
-mission from the equations and compares 88+ quantities with its row.
-`campaign/verification_sheet.py` renders the same derivation as a
-pen-and-paper worksheet and `--check` re-evaluates every printed substitution.
+[spacesheet](https://github.com/loggger101/spacesheet) re-derives one mission
+from the equations and holds it to the row this repository wrote. It reads this
+checkout; its own CLAUDE.md has the rules for editing it.
 
-- **The stage that burns on the way home flies home** (calc 1.47.0,
-  derived since master v1.99.10): the shared stage whole or the return unit
-  of two, solved inside the return dry mass and out of the hardware, and
-  every later solve and repair carries it there. It and the entry-speed
-  shield are settled off the row by their compared columns
-  (`ep_return_unit_kg`, `tps_frac`). Write a power as calc does, `m ve ve`,
-  a square `v * v`, and a running `+=` where spacevalue keeps one: each was a
-  last bit the gap hid.
-- **Derive from what the run read, as it read it** (master v1.99.13): the
-  catalog body parsed by Stage 4's plain `read_csv` (`read_exact` is for the
-  archived row), its `estimated_mass_kg` and not the sphere, a raw hold as
-  payload times blend, and a sale no ceiling binds reported whole, as calc's
-  fast path reports it. Each was a last bit, and each a step the page showed.
-  A choice the search makes (the apsis, under `offer_both_apsides`) is read
-  off the row; a rule reproduces it only when the search did not price both.
-- **A repair is one link of a chain** (master v1.99.15): each solve that
-  breaks a ceiling is solved again under it, and that solve can break
-  another, so the page works out every link (`repair_chain`) in the model's
-  order, and shows what a search choice beat (the loads tried under the body
-  budget, both relaxed re-solves). A repair inside a re-solve carries no
-  relax rule, as calc's `_solved_under` passes none.
-- **The row decides the run, never this process.** Destination, ore state,
-  market tier, depletion cap, prices, Stage 2 epoch and Stage 3 tables are read
-  off the row or the file it came from (`run_setting`, `dials_in_force`,
-  `run_could_read`, `transport_tables_for`); the live config is the last
-  resort. Do not add `preflight()`: it would refuse the archives this exists
-  to read. Every path that picks a row goes through `run_winner`, which
-  attaches the file's provenance; a shortcut returning a bare row silently
-  falls back to the live config.
-- A run cannot read a file written after it ended: `run_could_read` compares
-  dates. The catalog build it did read is kept: each
-  `asteroid_pipeline/_inputs_backup_<date>*` holds the build in force until
-  that date (`run_catalog`, `catalog_builds`), so never delete one; a
-  release's parquet there is trusted only at its manifest's sha256. When the model reads a dial on the **config** and the derivation on
-  the **row**, they agree at the top and diverge in the tail.
-- Propellant price is recovered from the row's **outbound** cost / mass, snapped
-  to the table's float where they agree. The Stage 2 pricing model is chosen by
-  the table's stamp and checked against its `used in space` prices.
-- `--audit` checks completeness: every non-zero column and every rate the
-  derivation read (recorded, not listed) must appear on the page, pinned
-  within 1% of the page's printed precision; numbers inside text cells match
-  as printed. The perturbation figure it prints is what that answer is worth.
-- `--sweep` derives one mission per architecture (axes from `row_shape`,
-  including market, plant, capture and optional terms), traces renderer
-  coverage, and reports what is not on disk. `--source` adds a cell built with
-  a term on; `--max-sources 0` sweeps only named sources. State that belongs to
-  one document (`RATE_LOG`) resets per document.
-- A sentence asserting a value or a property of the file is a claim nothing
-  executes: digits in prose go on `TYPED_OK` (check 14), model calls on
-  `BORROWED` (check 16). Sections are numbered from one ordered list; each
-  must emit its anchor exactly once.
-- Reproduce the fixed point's stopping test term for term: the loop keeps its
-  last pass, so the exit condition decides which mission you get.
-- `water_liberated_kg` holds both waters or neither since calc 1.35.0, and the
-  search goes on past purity when no rung below it closes: the derivation
-  must do both, or an ISRU row with a dry hold comes out lighter.
-- The sheet: a token's tolerance is the precision it was printed at; a
-  subtraction that cancels prints operands as `repr(float)`; computed table
-  cells go through `claim()`. Check a page against a row where the clamps
-  **bind** (synodic cap, salvage at N = 1, the payload's four ceilings), never
-  only the best case. Its "dials" part ledgers every `CalcConfig` field, after the calculation. PDFs are
-  measured at the print stylesheet's width (`report_paper`); if the page count
-  does not move with `--font`, the browser is shrinking an overflow. Never edit
-  the file while a sweep runs.
-- A step cites every row and table its numbers come from (`S.block(key=)`
-  tags a table); `report_operands` holds each operand to them. A number Stage
-  2 works out is a step here too, on spacevalue's and spacecost's constants,
-  and falls back to its cell where those do not reproduce it.
-- A sheet input opens with `read_from`: the file the run read, its row and
-  column, or `file:line`; `origins` opens it and finds the value there (a
-  constant evaluated in its module, a literal read off its line), and a
-  constant is cited where calc assigns it. Never cite a
-  package or repository in prose, and put a cell on the page as the cell
-  holds it (a unit change or a sum of rows is a step).
-- A source is the published work, not the file: a cited line's comment is
-  quoted where it names one, and an equation a published work states names
-  it on its own row (`RELATIONS`), the work listed in CITATIONS.md section 4,
-  which the page reads for its References part. Add the entry there first.
-- A named work is not a source for the value until it **gives** the value
-  (master v1.99.17): notes describe a whole row, so iodine's tank mass once
-  read as sourced to the paper on its first flight. `campaign/published.csv`
-  holds one published figure per quantity, keyed on the row, field, constant
-  or column the input opens on, and speaks before any quotation; the page
-  works out the verdict (`set_beside`), so never type one. `states` is the
-  same quantity, `near` another one, and only a value inside a `states`
-  figure counts as sourced. A new input, row or column needs a line there,
-  its work an entry in CITATIONS.md section 4, and its figure read from the
-  work, never remembered.
-- The page is for a reader outside the project (master v1.99.18): the
-  published work leads an input and the file that holds the value follows
-  (`source_first`), and `for_a_reader` drops review ids (`rc-...`),
-  provenance-file asides, paths into the pinned packages and paths on this
-  machine. An unbreakable path
-  shrank every printed page while `report_paper` passed.
+- **Before merging a calc change**, run its `py verification_sheet.py --check`
+  against this branch, on a row the branch wrote. If an equation changed, its
+  change is ready first and merges just after; a clean run that exits 3 means
+  only that its `DERIVES_CALC` is to be raised.
+- **Before a repin of spacecost, spacevalue or the price release**, add the
+  new one's date to its in-force registers, and freeze the outgoing Stage 3
+  tables there when a value moves.
+- **The names it reads are on `WORKSHEET_READS` in `verify_docs.py`** (check
+  18). Rename or drop one there first.
 
 ## Code traps a reader will re-introduce
 
@@ -594,8 +508,7 @@ lists every file it touched.
    row (an omission silently means the base profile), and an
    `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
    package release, a `prices-*` release, and repins of both here.
-4. `campaign/worked_calculation.py`, `verification_sheet.py` and
-   `worked_calculation_doc.py`: the return legs and their labels.
+4. spacesheet, all three scripts: the return legs and their labels.
 5. `run.bat` and `run.sh` menus, and MODEL.md's destination table; check 17
    holds all three. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.

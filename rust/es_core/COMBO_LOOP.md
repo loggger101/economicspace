@@ -176,8 +176,8 @@ One new native entry point, called once per body:
   plant must still hit** (the lesson of M3f).
 - `_PREFILTER_COUNTS`, `_BOUND_COUNTS` and `_FRAME_COUNTS` are printed in the
   run's banner: the native loop returns its counts and calc adds them.
-- `campaign/worked_calculation.py` and `verification_sheet.py` call
-  `evaluate_combo` and `_evaluate_combo_at_ratio` directly; unaffected.
+- The spacesheet repository re-derives a mission without calling
+  `evaluate_combo` or `_evaluate_combo_at_ratio`; unaffected.
 
 ## Milestones
 

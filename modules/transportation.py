@@ -31,8 +31,8 @@ its config straight to `spacecost.build_catalog`.
 
 `pipeline_version` IS NOT A NUMBER THIS MODULE OWNS.  It is spacecost's DATA
 CONTRACT, inherited with the config, so it moves when the package's moves and
-at no other time.  What each repin moved, and which frozen set it left under
-`campaign/stage3/`, is in versions.md's
+at no other time.  What each repin moved, and which frozen set it left (now in
+spacesheet's `frozen/stage3/`), is in versions.md's
 [Stage 3 changelog](../versions.md#stage-3-changelog-modulestransportationpy).
 
 RE-RUNNING STAGE 3 IS SAFE.  Since spacecost v0.14.0 it prices fuel from a
@@ -40,7 +40,7 @@ recorded quote snapshot (`quote_snapshot` below) rather than fetching live, so
 a re-run rebuilds the same tables byte for byte, on any day and offline.  It
 used to re-fetch live fuel prices over the only copy of the tables every
 committed measurement and every `.verify` baseline was taken against, which is
-why `campaign/stage3/` holds hand-frozen copies; those stay as history.
+why hand-frozen copies exist (spacesheet's `frozen/stage3/`), as history.
 
 Active sources:
     - spacecost (the reference tables, cited per row)  launch, propellant,
