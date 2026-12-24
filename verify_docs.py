@@ -56,8 +56,8 @@ counts-in-prose failure this file was written to catch:
    18. shim         every `master.<name>` the repo's own Python reads
                      resolves on master.py, which forwards to the four
                      modules and refuses a name two of them define differently;
-                     and so does every name on WORKSHEET_READS, which the
-                     spacesheet repository reads from master and ui_meta
+                     and so does every name on WORKSHEET_READS and RUNS_READS,
+                     which the spacesheet and spaceruns repositories read
 
     Checks 4, 5, 6, 10, 11 and 12 call samebytes.docs and samebytes.source
     (pinned in requirements-verify.txt); this file names the files they read.
@@ -1943,15 +1943,33 @@ WORKSHEET_READS: Dict[str, tuple] = {
 }
 
 
-def worksheet_gaps(modules: Dict[str, Any]) -> List[str]:
-    """Every name on `WORKSHEET_READS` that its module does not answer to."""
+# WHAT SPACERUNS READS FROM HERE.  Its run tool (loggger101/spaceruns,
+# `runtool/modelcell.py`) runs one Stage 4 cell through this checkout, going
+# through `run_pipeline`.  Held the same way, by its own contract test.
+# "calc" is `modules.calc`, and "CALC_CONFIG" the config fields a cell sets.
+RUNS_READS: Dict[str, tuple] = {
+    "run_pipeline": ("apply_preset", "build_parser", "check_defaults_preset",
+                     "load_master", "preflight", "print_banner", "resolve"),
+    "master": ("DELIVERY_DESTINATIONS", "MASTER_CONFIG",
+               "build_profitability_catalog"),
+    "calc": ("_ES_CORE", "_ES_LADDER", "_ES_LOOP", "_NATIVE_FRAME",
+             "_NATIVE_LOOP", "_RUST_STATUS"),
+    "CALC_CONFIG": ("delivery_destination", "eval_row_cap", "input_dir",
+                    "mineral_catalog_file", "optimise_programme_scale",
+                    "output_dir", "parallel_workers", "use_beneficiation"),
+}
+
+
+def outside_gaps(reader: str, reads: Dict[str, tuple],
+                 modules: Dict[str, Any]) -> List[str]:
+    """Every name `reader`'s list has that its module does not answer to."""
     gaps = []
-    for module in sorted(WORKSHEET_READS):
-        for name in WORKSHEET_READS[module]:
+    for module in sorted(reads):
+        for name in reads[module]:
             try:
                 getattr(modules[module], name)
             except AttributeError as exc:
-                gaps.append("%s.%s (spacesheet): %s" % (module, name, exc))
+                gaps.append("%s.%s (%s): %s" % (module, name, reader, exc))
     return gaps
 
 
@@ -1964,8 +1982,9 @@ def check_shim() -> bool:
     modules define differently (`CONFIG`, `validate`) is refused rather than
     resolved.  This reads every first-party file's master reads off its AST,
     imports master once, and resolves each of them, so both failures show up
-    here first.  It resolves the names the spacesheet repository reads too
-    (`WORKSHEET_READS`), a list because its files are not here to scan.
+    here first.  It resolves the names the spacesheet and spaceruns
+    repositories read too (`WORKSHEET_READS`, `RUNS_READS`), lists because
+    their files are not here to scan.
 
     Importing master needs the third-party packages but no catalog.  A
     SyntaxError in this repo's own source is a failure; any other import
@@ -1984,6 +2003,8 @@ def check_shim() -> bool:
         sys.path.insert(0, REPO)
         with contextlib.redirect_stdout(io.StringIO()):
             import master as _m
+            import modules.calc as _c
+            import run_pipeline as _r
             import ui_meta as _u
     except SyntaxError as exc:
         print("18. shim       FAILED (%s in this repo's own source: %s)"
@@ -2000,11 +2021,15 @@ def check_shim() -> bool:
         except AttributeError as exc:
             where = ", ".join("%s:%d" % w for w in reads[name][:3])
             bad.append("master.%s (%s): %s" % (name, where, exc))
-    bad += worksheet_gaps({"master": _m, "ui_meta": _u})
+    answers = {"master": _m, "ui_meta": _u, "run_pipeline": _r, "calc": _c,
+               "CALC_CONFIG": _m.CALC_CONFIG}
+    bad += outside_gaps("spacesheet", WORKSHEET_READS, answers)
+    bad += outside_gaps("spaceruns", RUNS_READS, answers)
     print("18. shim       %d master reads of %d names, %d names spacesheet "
-          "reads, %d unresolved"
+          "reads, %d spaceruns reads, %d unresolved"
           % (sum(map(len, reads.values())), len(reads),
-             sum(map(len, WORKSHEET_READS.values())), len(bad)))
+             sum(map(len, WORKSHEET_READS.values())),
+             sum(map(len, RUNS_READS.values())), len(bad)))
     for b in bad:
         print("     ! " + b)
     return not bad

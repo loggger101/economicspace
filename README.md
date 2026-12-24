@@ -1004,7 +1004,7 @@ py verify_docs.py
 | 13 | scope | a document disagreeing with `verify.py` about which checks it runs: its docstring list, the check table above, and the sentences that say what `invariants` or `--skip prune parallel` covers |
 | 15 | guards | a FETCHING stage module that would overwrite its own outputs when run directly: each must gate its build on `_runtime.confirm_overwrite` and exit on a refusal |
 | 17 | dest table | the destination table under [What a kilogram is worth](MODEL.md#what-a-kilogram-is-worth) drifting from `master.DELIVERY_DESTINATIONS`, and the launcher menus and calc's `DELIVERY_ARCHITECTURES` offering a different set of destinations |
-| 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) reads from here, that has gone |
+| 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS` or `RUNS_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) and [spaceruns](https://github.com/loggger101/spaceruns) read from here, that has gone |
 
 Checks 14 and 16 moved to [spacesheet](https://github.com/loggger101/spacesheet)
 with the worksheet they read; their numbers are not used again.
