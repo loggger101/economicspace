@@ -345,8 +345,8 @@ and is the part that is easy to miss:
 | `campaign/cells/`, one gzipped archive per cell | 20 GB for the 28 cells of 2026-09; 8.1 GB for the twenty of 2026-08 |
 
 `campaign/cells/` is gitignored and regenerable, so it is the thing to delete
-if the disk gets tight; the measurements taken from those archives live in
-`campaign/results.csv` and `campaign/FINDINGS.md`, which are committed. Running
+if the disk gets tight; the measurements taken from those archives are
+in the [spaceruns](https://github.com/loggger101/spaceruns) repository. Running
 out part way through is survivable rather than costly, because the queue skips
 every cell already recorded `rc == 0` and loses at most the in-flight one.
 

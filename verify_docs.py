@@ -178,17 +178,12 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 DOCS = ["README.md", "MODEL.md", "versions.md", "CLAUDE.md", "LESSONS.md"]
 
 # Markdown that is not one of the three authorities but is still prose a reader
-# is sent to.  The campaign pair spent a whole measurement campaign outside
-# every check here, which is exactly how the docs drifted before any of these
-# existed: a file nothing checks is a file that is clean until it is not.
-CAMPAIGN_DOCS = ["campaign/FINDINGS.md", "campaign/README.md",
-                 # The 2026-08 campaign's record.  It links into the main docs,
-                 # and two of those links broke unseen when CLAUDE.md was cut.
-                 "campaign/archive-2026-08_calc-1.17.7/FINDINGS.md",
-                 # Not a campaign doc, but the same argument: it is prose a
-                 # reader is sent to, it quotes measured figures (the GPU
-                 # result, the memory peaks, the CRLF hashes), and a file
-                 # nothing checks is a file that is clean until it is not.
+# is sent to: a file nothing checks is a file that is clean until it is not.
+# The campaigns' own documents were the first here, and moved to the spaceruns
+# repository with the records they describe (master v1.103.0).
+CAMPAIGN_DOCS = [
+                 # It quotes measured figures (the GPU result, the memory
+                 # peaks, the CRLF hashes).
                  "SPARK_SETUP.md",
                  # The citation authority.  It carries two attribution
                  # obligations that are conditions of use rather than
@@ -201,10 +196,7 @@ CAMPAIGN_DOCS = ["campaign/FINDINGS.md", "campaign/README.md",
 # The campaign scripts.  Prose a reader sees, checked whole like the root
 # scripts rather than comments-only like modules/: they hold no reference table,
 # so nothing in them is written into a CSV and none of their text is data.
-CAMPAIGN_PY = ["campaign/analyse.py", "campaign/extra_checks.py",
-               "campaign/memwatch.py", "campaign/population.py",
-               "campaign/rig_bounds.py",
-               "campaign/run_cell.py", "campaign/run_queue.py",
+CAMPAIGN_PY = ["campaign/memwatch.py", "campaign/run_cell.py", "campaign/run_queue.py",
                # The two shims that joined when the runner became quietqueue
                # (2026-10-20): the supervisor sat outside this list from its
                # first commit, and the pin check prints what a detached
