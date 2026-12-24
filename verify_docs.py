@@ -61,7 +61,9 @@ counts-in-prose failure this file was written to catch:
                      DELIVERY_ARCHITECTURES, against the same keys
    18. shim         every `master.<name>` the repo's own Python reads
                      resolves on master.py, which forwards to the four
-                     modules and refuses a name two of them define differently
+                     modules and refuses a name two of them define differently;
+                     and so does every name on WORKSHEET_READS, which the
+                     spacesheet repository reads from master and ui_meta
 
     Checks 4, 5, 6, 10, 11 and 12 call samebytes.docs and samebytes.source
     (pinned in requirements-verify.txt); this file names the files they read.
@@ -132,7 +134,7 @@ import json
 import os
 import re
 import sys
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # Local: the working-tree guard every harness here runs first.  It is a
 # sibling file rather than a copied function because four harnesses need
@@ -2077,6 +2079,39 @@ def master_reads(path: str) -> List[Tuple[int, str]]:
             return sorted(set(found))
 
 
+# WHAT SPACESHEET READS FROM HERE.  The verification worksheet is its own
+# repository (loggger101/spacesheet) and derives a mission from this checkout's
+# `master` and `ui_meta`, so a rename here breaks it with nothing in this repo
+# going red.  Check 18 resolves every name below; spacesheet's contract test
+# reads this literal and holds it to what its scripts read, both ways.  To
+# remove or rename one, change spacesheet first.
+WORKSHEET_READS: Dict[str, tuple] = {
+    "master": (
+        "CALC_CONFIG", "DEFAULT_FAIRING_VOLUME_M3", "DELIVERY_ARCHITECTURES",
+        "FRACTION_TO_MINERAL", "MINERAL_CONFIG", "RARE_METAL_ELEMENTS",
+        "TAXONOMY_COMPOSITION", "_DAMP_EXTRA_PASSES", "_DAMP_MIN_STEP",
+        "_DELIVERY_LEGS", "_EXACT_REPAIRS", "_G_SI", "_INSEPARABLE",
+        "_LAST_AIM", "_LEO_USD_PER_KG", "_LOAD_RESIZE_TRIES",
+        "_PHASE_MARKET_ALIAS", "_RESIDUAL_PHASE", "_fleet_refinement_cached",
+        "_load_csv", "_market_mode", "_ops_value", "_programme_ladder_cached",
+        "delivered_cost_usd_per_kg", "window_phasing_au",
+    ),
+    "ui_meta": ("CONFIG_SOURCES", "PATH_FIELDS", "scrape_field_docs"),
+}
+
+
+def worksheet_gaps(modules: Dict[str, Any]) -> List[str]:
+    """Every name on `WORKSHEET_READS` that its module does not answer to."""
+    gaps = []
+    for module in sorted(WORKSHEET_READS):
+        for name in WORKSHEET_READS[module]:
+            try:
+                getattr(modules[module], name)
+            except AttributeError as exc:
+                gaps.append("%s.%s (spacesheet): %s" % (module, name, exc))
+    return gaps
+
+
 def check_shim() -> bool:
     """Every `master.<name>` the repo reads resolves, and resolves to one thing.
 
@@ -2086,7 +2121,8 @@ def check_shim() -> bool:
     modules define differently (`CONFIG`, `validate`) is refused rather than
     resolved.  This reads every first-party file's master reads off its AST,
     imports master once, and resolves each of them, so both failures show up
-    here first.
+    here first.  It resolves the names the spacesheet repository reads too
+    (`WORKSHEET_READS`), a list because its files are not here to scan.
 
     Importing master needs the third-party packages but no catalog.  A
     SyntaxError in this repo's own source is a failure; any other import
@@ -2105,6 +2141,7 @@ def check_shim() -> bool:
         sys.path.insert(0, REPO)
         with contextlib.redirect_stdout(io.StringIO()):
             import master as _m
+            import ui_meta as _u
     except SyntaxError as exc:
         print("18. shim       FAILED (%s in this repo's own source: %s)"
               % (type(exc).__name__, exc))
@@ -2120,8 +2157,11 @@ def check_shim() -> bool:
         except AttributeError as exc:
             where = ", ".join("%s:%d" % w for w in reads[name][:3])
             bad.append("master.%s (%s): %s" % (name, where, exc))
-    print("18. shim       %d master reads of %d names, %d unresolved"
-          % (sum(map(len, reads.values())), len(reads), len(bad)))
+    bad += worksheet_gaps({"master": _m, "ui_meta": _u})
+    print("18. shim       %d master reads of %d names, %d names spacesheet "
+          "reads, %d unresolved"
+          % (sum(map(len, reads.values())), len(reads),
+             sum(map(len, WORKSHEET_READS.values())), len(bad)))
     for b in bad:
         print("     ! " + b)
     return not bad
