@@ -38,6 +38,4 @@ Thumbs.db
 # taken from them are committed in the spaceruns repository; the archives
 # themselves are regenerable by re-running the cell.
 /campaign/cells/
-# The memory watcher's samples; the campaigns' own are in spaceruns.
-/campaign/memory.csv
 

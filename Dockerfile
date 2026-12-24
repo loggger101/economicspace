@@ -35,10 +35,8 @@
 # that copy rotted): the image exists to reproduce the measurement host.
 FROM python:3.14.6-slim-bookworm
 
-# tini so Ctrl-C reaches the worker pool rather than orphaning it: a campaign
-# cell is hours long and killing it is a normal thing to do.  The queue is
-# resumable and loses at most the in-flight cell, but only if the children
-# actually die.
+# tini so Ctrl-C reaches the worker pool rather than orphaning it: a full run is
+# long and killing one is a normal thing to do.
 RUN apt-get update \
  && apt-get install --no-install-recommends -y tini ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -63,35 +61,22 @@ WORKDIR /work
 # ⚠️  This needs no edit per package, which is the point of naming them in one
 # manifest: a third split joins by appearing in requirements.txt.
 #
-# The one exception is the campaign's job runner, quietqueue: no pipeline run
-# needs it, so it is pinned in requirements-campaign.txt rather than
-# requirements.txt, and this image runs campaigns (CAMPAIGN_WORKERS below).
-# The campaign shims refuse any other quietqueue and never install one, so a
-# missing copy here would stop `./run.sh campaign` at its first line.
 # samebytes (requirements-verify.txt) is the toolkit the harnesses and
 # platform_check.py run on; installed here so `./run.sh platform` fetches
 # nothing inside the image.
-COPY requirements-lock.txt requirements.txt requirements-campaign.txt \
-     requirements-verify.txt ./
+COPY requirements-lock.txt requirements.txt requirements-verify.txt ./
 RUN python -m pip install --no-cache-dir --upgrade pip \
  && python -m pip install --no-cache-dir -r requirements-lock.txt \
                                          -r requirements.txt \
-                                         -r requirements-campaign.txt \
                                          -r requirements-verify.txt
 
 COPY . .
 
-# The campaign runner writes here and gitignores campaign/cells, so a fresh
-# clone has no directory to write into.  run_cell.py creates them too; this is
-# belt and braces for the case where the volume is mounted empty.
-RUN mkdir -p campaign/logs campaign/cells asteroid_pipeline
+# Both are gitignored, so a fresh clone has neither: the inputs Stage 4 reads,
+# and the archives of full runs, which spaceruns writes and spacesheet reads.
+RUN mkdir -p campaign/cells asteroid_pipeline
 
-# 20 cores on GB10 (10 Cortex-X925 + 10 Cortex-A725).  Worker count cannot move
-# a result -- verify.py check 3 holds serial and parallel to the same hash -- so
-# this is a wall-clock dial only, and a ledger row measured at a width other
-# than the campaign's 12 is a valid cell with a time that is not comparable.
-ENV CAMPAIGN_WORKERS=20 \
-    PYTHONUNBUFFERED=1 \
+ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1
 
 ENTRYPOINT ["/usr/bin/tini", "--"]

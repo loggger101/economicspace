@@ -37,14 +37,11 @@ touching:
 | the Python floor | only the walrus operator is newer than 3.8, so nothing here needs a recent interpreter |
 | dependencies | pandas, numpy, pyarrow, tqdm and streamlit all ship manylinux aarch64 wheels; spacecost and spacevalue are pure Python |
 | `launch_ui.py` | hands over to quietlaunch, which branches on `os.name`, kills the server's process group on POSIX, and degrades when tkinter is absent, which is what a headless box has |
-| the campaign runner | `campaign/run_queue.py` and `memwatch.py` hand over to quietqueue, whose queue and memory watcher are tested on Linux in its CI; `./run.sh setup` installs it from `requirements-campaign.txt`, and the shims refuse any other version. `_supervisor.py` and `_pause.ps1` are for Windows' Task Scheduler and console |
 
 ## What was broken, and is now fixed
 
 | what | where | what would have happened |
 |---|---|---|
-| the interpreter was hardcoded as `py` | `campaign/run_cell.py`, `campaign/run_queue.py` | the campaign runner would not start at all; `py` is the Windows launcher |
-| output directories assumed to exist | `campaign/run_cell.py` | `campaign/cells/` is gitignored, so a fresh clone dies on the archive step AFTER paying for the whole cell |
 | the CSV line terminator followed the platform | every CSV writer, and `verify.py` | see below; the dangerous one |
 | no POSIX entry point | repo root | `run.bat` and `_START HERE.vbs` are the only launchers |
 | printed instructions said `py` | `run_pipeline.py`, `verify.py`, `modules/catalog.py` | the message telling you which stage to run next named the Windows launcher, on the host that most needs the advice |
@@ -277,34 +274,18 @@ a new one. `run_pipeline.py` refuses a Stage 4 run whose inputs are missing
 rather than dying inside the loader an hour later, so the failure is cheap; it
 is only expensive if you answer it by re-running Stage 1.
 
-## Running the campaign
+## Running full cells
 
-The queue is resumable. It skips every cell already recorded with `rc == 0`, so
-killing it costs at most the in-flight cell.
+Full measured runs start from the [spaceruns](https://github.com/loggger101/spaceruns)
+repository, with this checkout beside it. **Its run tool has not been tried on a
+Spark**, or on any Linux host beyond its tests. Read its README, then try
+`check` and `smoke`, which write nothing among the archives, before starting
+anything long.
 
-```bash
-./run.sh campaign --list          # show what is outstanding, run nothing
-./run.sh campaign                 # run everything outstanding
-./run.sh campaign --only cislunar leo
-```
+A cell on this host is a new measurement, not a continuation: the 2026-09
+matrix is finished, and its timings are the reference host's.
 
-The queue is the **28** cells of the 2026-09 campaign: seven destinations
-times raw/beneficiated times search off/on (`DESTS` in `campaign/run_queue.py`).
-`gto` is in the model and not in the queue: the 2026-09 campaign predates it.
-The pinned price release prices it, so adding it to a new campaign is one
-line in `DESTS`.
-
-⚠️ **That campaign is finished, so the queue has nothing to run today.**
-`campaign/results.csv` records every cell at `rc == 0`, and `run_cell.py`
-refuses to append to a ledger started under different columns. A cell on this
-host is therefore a new campaign: start a new ledger, and expect numbers
-comparable with nothing committed.
-
-Stage 2's prices travel as a pin: `run_cell.py` installs the destination's
-table from the pinned price release before each cell, the same bytes on every
-host, and stops the cell if that fails. The frozen tables in
-spacesheet's `frozen/stage2/` are the record of the campaigns before master v1.59.0. The
-rest of what a cell reads does not travel with the repo at all; see
+What a cell reads does not travel with the repo; see
 [the inputs git does not carry](#the-inputs-git-does-not-carry). Re-running a
 stage to "check something" still overwrites its CSV, and Stage 2 installs one
 destination's table over the one a baseline was measured on. Before the pins,
@@ -313,19 +294,14 @@ times from a throwaway command.
 
 ### Worker count
 
-The campaign was measured at 12 workers, which is the reference host's core
-count, so 12 is what the wall clocks in `campaign/results.csv` mean and it
-stays the default. GB10 has 20 cores, 10 Cortex-X925 plus 10 Cortex-A725:
-
-```bash
-CAMPAIGN_WORKERS=20 ./run.sh campaign
-```
+Every committed wall clock is at 12 workers, the reference host's core count.
+GB10 has 20 cores, 10 Cortex-X925 plus 10 Cortex-A725; `workers = 20` in a run's
+`run.toml` uses them.
 
 **Worker count cannot move a result.** `verify.py` check 3 holds serial and
 parallel to the same hash, and chunks are consumed with `imap`, which yields in
-submission order. What it moves is the wall clock, so a ledger row measured at
-a different width is a valid cell with a time that is not comparable to the
-committed ones.
+submission order. What it moves is the wall clock, so a time measured at a
+different width is not comparable to the committed ones.
 
 Do not read across from the reference host's timings either way. The cores are
 a different microarchitecture at a different clock, and this project's own
@@ -347,8 +323,8 @@ and is the part that is easy to miss:
 `campaign/cells/` is gitignored and regenerable, so it is the thing to delete
 if the disk gets tight; the measurements taken from those archives are
 in the [spaceruns](https://github.com/loggger101/spaceruns) repository. Running
-out part way through is survivable rather than costly, because the queue skips
-every cell already recorded `rc == 0` and loses at most the in-flight one.
+out part way through costs at most the cell in flight: a finished one is skipped
+when the run is started again.
 
 ### Memory
 
@@ -358,8 +334,8 @@ peaks of 11.54 and 10.74 GB in the record are measurement contamination from an
 analysis process that overlapped the run, not the pipeline.
 
 If the Spark is running the campaign inside a container with a memory limit,
-set it well above 16 GB. `campaign/memwatch.py` samples RSS if you want the
-curve.
+set it well above 16 GB. spaceruns samples memory while a run goes, into the
+run's work folder.
 
 ## The dashboard, over ssh
 
@@ -404,23 +380,20 @@ ssh -L 8501:localhost:8501 <user>@<spark>
 
 ### Surviving the ssh session
 
-Both the dashboard and a campaign run in the foreground, and closing the ssh
-session sends them a hangup. That is the one convenience the Windows launcher
+The dashboard runs in the foreground, and closing the ssh session sends it a
+hangup. That is the one convenience the Windows launcher
 has that a terminal does not: `_START HERE.vbs` starts a detached process with
 its own control window, and there is nothing to detach from here. Use `tmux`,
-which is the same answer for both and is the reason not to build a second
-launcher:
+which is the reason not to build a second launcher. A spaceruns run needs none
+of this: `start` leaves it going on its own.
 
 ```bash
 tmux new -s spark          # start, or: tmux attach -t spark
-./run.sh campaign          # or ./run.sh ui
+./run.sh ui
 ```
 
 Ctrl-B then D detaches and leaves it running; `tmux attach -t spark` picks it
-back up from anywhere, including after a reboot of the laptop. A full campaign
-runs for days and the queue is resumable, so a dropped connection
-costs at most the in-flight cell either way, but watching it is easier than
-re-reading a log.
+back up from anywhere, including after a reboot of the laptop.
 
 **The dashboard defaults every cached stage to off except Stage 4**, which
 fetches nothing. That is deliberate and it matters more here than at home: a

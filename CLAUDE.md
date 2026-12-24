@@ -16,10 +16,9 @@ is in [LESSONS.md](LESSONS.md) under a heading of the same name (frozen
 | [`spacecost`](https://github.com/loggger101/spacecost) | Stage 3's reference tables, the delivery-price chains, and the recorded quote snapshots (`spacecost.quotes`) |
 | [`spacevalue`](https://github.com/loggger101/spacevalue) | Stage 2's pricing (reference table, destinations, utility, demand, metal quotes) and the `prices-*` releases Stage 2 installs |
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
-| [`quietqueue`](https://github.com/loggger101/quietqueue) | the campaign job runner the four `campaign/` shims hand over to (queue, no-console supervisor, memory watcher, pause), and its traps; pinned in `requirements-campaign.txt`, checked by `campaign/quietqueue_pin.py`, never auto-installed |
 | [`samebytes`](https://github.com/loggger101/samebytes) | the tree, host-parity and run-comparison checks the shims `tree_check.py` and `platform_check.py` and `verify.py` hand over to, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
 | [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and `rust.yml` runs its `--check` |
-| [`spaceruns`](https://github.com/loggger101/spaceruns) | the record of every full Stage 4 run: findings, logs, ledgers, population tables, and the scripts each was started with; the archives themselves stay in `campaign/cells/` |
+| [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; the archives themselves stay in `campaign/cells/` |
 | [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) | builds and publishes the Stage 1 catalog |
 | [`starred-repos`](https://github.com/loggger101/starred-repos) | the audit of 17 external repos and its probes; `orbital.py` was taken from it |
 
@@ -92,7 +91,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.103.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.0`, master `1.104.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -348,9 +347,9 @@ What counts as evidence:
   overwriting; the three fetching modules guard their own standalone runs
   (`_runtime.confirm_overwrite`, held by check 15). Typing a stage list to
   test the parser still runs the stages.
-- **`campaign/run_cell.py` on a measured cell overwrites its archive**
-  (`campaign/cells/<cell>.csv.gz`, gitignored, one copy). Archive a
-  re-measurement with a `__calc-<ver>` suffix. Readers build exact names, so a
+- **`campaign/cells/` holds the only copy of every archive** (gitignored).
+  spaceruns names each by calc version and never replaces one; write there no
+  other way. Readers build exact names, so a
   suffixed archive is invisible to them: spacesheet's `worked_calculation.py`
   lists those it did not compare and reaches one with `--catalog
   <path>.csv.gz`. Never make it glob `campaign/cells/`.
@@ -361,11 +360,9 @@ What counts as evidence:
 - **Never delete an `asteroid_pipeline/_inputs_backup_<date>*`**: each holds the
   catalog in force until that date, and spacesheet derives an archived row from
   the build its run read.
-- **`run_cell.py` installs Stage 2** from the pinned price release for the
-  cell's destination (a `run_pipeline.py --stages 2` subprocess) and stops the
-  cell before Stage 4 if that fails.
-- **`campaign/results.csv` stays while `run_queue.py` does**: without it the
-  queue has 28 cells to run, over their only archives.
+- **Changing model code under a spaceruns run** stops its next cell, which is
+  held to one commit: run from a second clone. The names the tool reads here
+  are on `RUNS_READS` in `verify_docs.py` (check 18).
 - **A synced-folder revert** silently undoes uncommitted edits and
   `tree_check.py` stays green (content equals the index). Commit early; audit
   landed work against `origin/main`, not the working tree.
@@ -515,7 +512,8 @@ lists every file it touched.
 5. `run.bat` and `run.sh` menus, and MODEL.md's destination table; check 17
    holds all three. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.
-6. Not until a cell is measured: `MEASURED_DEST_SECONDS`, campaign `DESTS`.
+6. Not until a cell is measured: `MEASURED_DEST_SECONDS`. A timing run's
+   `record.json` is copied from spaceruns into `campaign/logs/` for check 9.
 
 ## Stages 1, 2 and 3 live in other repositories
 
@@ -628,7 +626,6 @@ repo on `sys.path`, which the worker pool needs):
 | `run.bat`, `run.sh` | no | launcher menus over the above; nothing may prompt once an argument is given (`set /p` hangs a scheduled job) |
 | `_START HERE.vbs` | no | double-click entry; starts the dashboard with no console |
 | `launch_ui.py` | no | installs the pinned quietlaunch and hands it `ui.py`; imports nothing from this project, keep it that way |
-| `campaign/run_cell.py` | via subprocess | one campaign cell through `run_pipeline.py` |
 
 Launcher and dashboard traps:
 - `_START HERE.vbs`: the `_` sorts it first and is safe; `!` breaks `run.bat`

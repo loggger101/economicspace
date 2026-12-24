@@ -68,7 +68,7 @@ usage() {
     ./run.sh full       [dest]     THE PIPELINE DEFAULTS, hours per cell
 
     ./run.sh verify                the release checks, ~5 min form
-    ./run.sh campaign   [args]     the resumable measurement queue
+    ./run.sh campaign              where full measured runs start (spaceruns)
     ./run.sh ui         [port]     the Streamlit dashboard, foreground
     ./run.sh help                  run_pipeline.py --help
 
@@ -133,15 +133,6 @@ YES=""
 #  worth more than a broken pinned one; what matters is that the difference is
 #  said out loud rather than found later in a hash mismatch, and
 #  "./run.sh platform" is what turns it into a measurement.
-#
-#  The campaign runner, quietqueue, is pinned in requirements-campaign.txt and
-#  its one dependency, psutil, in the lock file; neither is in
-#  requirements.txt, which asserts in its own first line that it mirrors the
-#  modules' _REQUIRED_PKGS and is checked against them by verify_docs.py
-#  check 7.  Only
-#  the campaign uses them, and the pipeline must not grow a dependency for a
-#  tool it does not use.  The campaign's shims refuse to run on any other
-#  quietqueue than the pinned one and never install it, so setup does.
 # ---------------------------------------------------------------------------
 cmd_setup() {
   echo "  Creating .venv with $PY"
@@ -153,8 +144,7 @@ cmd_setup() {
 
   if [ "${1:-}" = "--loose" ]; then
     echo "  Installing the LOOSE set (--loose): the latest of everything."
-    "$vpy" -m pip install -r requirements.txt -r requirements-ui.txt \
-        -r requirements-campaign.txt || {
+    "$vpy" -m pip install -r requirements.txt -r requirements-ui.txt || {
       echo "  install failed." >&2; exit 1; }
   else
     echo "  Installing the PINNED set: what every committed number was"
@@ -171,8 +161,7 @@ cmd_setup() {
     # seen is that the modules auto-install whatever is missing at import --
     # a git fetch, at run time, inside the environment whose whole purpose is
     # to be the one the numbers were measured on. They are installed here
-    # instead, from the lines requirements.txt and requirements-campaign.txt
-    # already carry, so each tag is still pinned in exactly one place.
+    # instead, from the lines requirements.txt already carries.
     #
     # ⚠️  EVERY DIRECT REFERENCE IS TAKEN, NOT A NAMED ONE. requirements.txt
     # carries two today (spacecost and spacevalue); there were two before,
@@ -181,7 +170,7 @@ cmd_setup() {
     # `name @ url`, so the form is the test.
     if "$vpy" -m pip install --only-binary=:all: -r requirements-lock.txt; then
       specs=$(grep -hE '^[A-Za-z0-9._-]+[[:space:]]*@[[:space:]]*[a-z+]+:' \
-              requirements.txt requirements-campaign.txt || true)
+              requirements.txt || true)
       if [ -n "$specs" ]; then
         # One pip call per line: the names carry no version specifiers, so
         # there is nothing to resolve between them, and a failure then names
@@ -202,8 +191,7 @@ cmd_setup() {
       echo "  exist for this architecture and could not be built.  Falling" >&2
       echo "  back to the loose set." >&2
       echo
-      "$vpy" -m pip install -r requirements.txt -r requirements-ui.txt \
-          -r requirements-campaign.txt || {
+      "$vpy" -m pip install -r requirements.txt -r requirements-ui.txt || {
         echo "  the loose install failed too." >&2; exit 1; }
       echo
       echo "  NOTE: this environment is NOT the one the numbers were measured"
@@ -226,10 +214,9 @@ cmd_inputs() {
 }
 
 cmd_campaign() {
-  # The queue is resumable and skips every cell already recorded rc == 0, so
-  # re-running it after a kill costs at most the in-flight cell.
-  echo "  Workers: ${CAMPAIGN_WORKERS:-12} (set CAMPAIGN_WORKERS to change)"
-  exec "$PY" campaign/run_queue.py "$@"
+  echo "  Full measured runs start from the spaceruns repository, which finds" >&2
+  echo "  this checkout beside it:  https://github.com/loggger101/spaceruns" >&2
+  exit 1
 }
 
 cmd_verify() {
@@ -268,7 +255,7 @@ case "$ACTION" in
   platform)  exec "$PY" platform_check.py "$@" ;;
   inputs)    cmd_inputs ;;
   verify)    cmd_verify ;;
-  campaign)  cmd_campaign "$@" ;;
+  campaign)  cmd_campaign ;;
   help|--help|-h)
              exec "$PY" run_pipeline.py --help ;;
   ui)
