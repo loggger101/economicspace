@@ -81,7 +81,7 @@ if not defined PY (
   echo.
   echo   Python was not found.
   echo.
-  echo   Install Python 3.11 or newer from https://www.python.org/downloads/
+  echo   Install Python 3.12 or newer from https://www.python.org/downloads/
   echo   and tick "Add python.exe to PATH" in the installer.
   echo.
   if not defined ARG1 pause
@@ -101,7 +101,7 @@ REM  pause.
 if errorlevel 1 (
   echo.
   echo   Some required packages are missing:
-  echo     requests  pandas  numpy  tqdm  spacecost  spacevalue
+  echo     requests  pandas  numpy  tqdm  spacecost  spacevalue  spacemission
   echo.
   if not defined ARG1 (
     set "INSTALL="
@@ -153,7 +153,7 @@ echo         2-4 override those defaults so a run finishes in reasonable
 echo         time. Every run prints each setting marked [default], or
 echo         [default: ...] naming the default it replaced.
 echo.
-echo    [6]  Verify                 check this build against the baseline
+echo    [6]  Verify                 check the Stage 1 and 2 tables against their pins
 echo    [7]  Command-line help
 echo.
 echo    [Q]  Quit
@@ -289,7 +289,9 @@ if errorlevel 1 set "BAD=1"
 echo.
 echo   Whether a change moved a number is checked where the model is:
 echo   verify.py in https://github.com/loggger101/spacemission
-if not "!BAD!"=="0" exit /b 1
+REM  The code is set and not exited with: :done pauses for a menu and hands
+REM  the code on for an argument.
+if not "!BAD!"=="0" cmd /c exit 1
 goto done
 
 :clihelp
