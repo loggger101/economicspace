@@ -466,6 +466,11 @@ imported it, and it was 43% of the Python and 42% of the bytes tracked here.
 - **The proof.** @@PROOF@@
 - **Tracked here**: 301 files and 9.3 MB to 209 files and 5.3 MB; Python 55,069
   lines to 31,336.
+- **Its first automatic check.** `rust.yml` now runs its `--check` on the best
+  mission of the 300-row run that job makes, on both Linux architectures: on
+  x86-64, 96 of 96 quantities bit-exact, and with 0.01 years added to
+  `ops_cost`'s duration in calc the step fails and names the seven columns it
+  moved.
 - **Before merging a calc change**, run its `--check` against the branch
   (CLAUDE.md, "The worksheet"). It exits 3 when the only complaint is that the
   row is newer than the newest calc it was checked against.
