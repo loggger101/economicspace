@@ -465,8 +465,8 @@ imported it, and it was 43% of the Python and 42% of the bytes tracked here.
   read, both ways.
 - **The proof.** Both documents for 171 missions, built before and after the move
   from the same inputs: the best row of each of the 157 Stage 4 outputs on
-  disk, and 14 more covering every architecture in them. All 342 pages are the
-  same but for paths, and so is what its checks print. The full account is in
+  disk, and 14 more, so that every choice found among their architectures is on at
+  least one page. All 342 pages are the same but for paths, and so is what its checks print. The full account is in
   [spacesheet's changelog](https://github.com/loggger101/spacesheet/blob/main/CHANGELOG.md).
 - **Tracked here**: 301 files and 9.3 MB to 209 files and 5.3 MB; Python 55,069
   lines to 31,336.
