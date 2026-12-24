@@ -36,9 +36,10 @@
 FROM python:3.14.6-slim-bookworm
 
 # tini so Ctrl-C reaches the worker pool rather than orphaning it: a full run is
-# long and killing one is a normal thing to do.
+# long and killing one is a normal thing to do.  git because pip clones the
+# packages requirements.txt pins to a tag, and the slim image has none.
 RUN apt-get update \
- && apt-get install --no-install-recommends -y tini ca-certificates \
+ && apt-get install --no-install-recommends -y tini ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /work
