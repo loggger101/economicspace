@@ -260,14 +260,15 @@ lists every file it touched.
 
 1. spacecost: `DELIVERY_CHAINS`, `DOWNLEG_DEPARTURE_DV_M_S`, the `TYPED`
    register for any typed burn, tests; release and repin.
-2. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
+2. spacevalue: `_DESTINATION_NOTES`, a decided `IN_SPACE_UTILITY_BY_DESTINATION`
+   row (an omission silently means the base profile), and an
+   `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
+   package release and a `prices-*` release, first because spacemission pins
+   the package too, and repins of both here.
+3. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
    check 17 holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a
    name they lack), its return legs in the per-asteroid Delta-v table, capture
    Delta-v, and MODEL.md's destination table; then a release and a repin.
-3. spacevalue: `_DESTINATION_NOTES`, a decided `IN_SPACE_UTILITY_BY_DESTINATION`
-   row (an omission silently means the base profile), and an
-   `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
-   package release, a `prices-*` release, and repins of both here.
 4. spacesheet, all three scripts: the return legs and their labels.
 5. `run.bat` and `run.sh` menus and README's `delivery_destination` row; check
    17 holds all three. The entry points and dashboard derive from
