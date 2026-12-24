@@ -15,7 +15,7 @@ env/
 /asteroid_pipeline/
 *.parquet
 
-# verify.py baselines — local reference runs, regenerated per release
+# verify.py baselines from before it moved to spacemission, which keeps its own
 /.verify/
 
 # Dashboard launcher logs - the server's stdout, kept so a failed

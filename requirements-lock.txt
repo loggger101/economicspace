@@ -40,8 +40,8 @@
 # A LINE HERE MOVES ONLY IF A MEASUREMENT SAYS NO NUMBER MOVED.  numpy, pandas
 # and pyarrow can all reach a float.  pandas 3.0 flips
 # platform_reference.json's `pandas.str_dtype` from `object` to `str`, the
-# Arrow-backed dtype behind the harness bug in verify.py's header; it moves no
-# float (measured), and samebytes' comparison handles both.
+# Arrow-backed dtype behind the harness bug in the header of spacemission's
+# verify.py; it moves no float (measured), and samebytes' comparison handles both.
 numpy==2.5.2
 pandas==3.0.5
 pyarrow==25.0.1

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Documentation verification for the asteroid profitability pipeline.
 
-`verify.py` proves the MODEL did not change.  This proves the DOCS still
-describe it.  The checks below are all mechanical and all fast (about a
+spacemission's `verify.py` proves the MODEL did not change.  This proves this
+repository's DOCS still describe the pipeline around it.  The checks below are all mechanical and all fast (about a
 second).  Their number is deliberately not written out here -- it read "Ten"
 against eleven of them for as long as check 11 had existed, which is the
 counts-in-prose failure this file was written to catch:
@@ -13,19 +13,20 @@ counts-in-prose failure this file was written to catch:
                      against each module's `pipeline_version`; and every count
                      spelled out in prose about versions.md's "moved without
                      moving a number" table, against the rows of the table
-    3. row counts    documented reference-table sizes, against the tables
+    3. row counts    the reference-table sizes README states, against the tables
     4. links         every markdown link and anchor resolves, in DOCS and
                      CAMPAIGN_DOCS
     5. structure     balanced fences, no ragged tables, no heading-level jumps,
                      no duplicate h1/h2, in every markdown file in the repo
     6. dashes        no em- or en-dash in prose a reader sees, and no line left
                      opening with a bare comma by the pass that removed them;
-                     the docs, the root scripts and the campaign scripts
+                     the docs, the root scripts and the tests
     7. manifests     a list documented in one place, against the list actually
                      defined in another: requirements.txt vs the modules'
                      _REQUIRED_PKGS,
                      README's `run.bat` block vs run.bat's own dispatcher, and
-                     CLAUDE.md's alias table vs the aliases master.py binds
+                     CLAUDE.md's alias table vs the aliases master.py binds;
+                     and every copy of each package's pinned tag
     8. help          every config dial the dashboard renders carries the
                      comment it shows as help text
     9. runtime       README's wall-clock tables and the launchers' hours,
@@ -34,25 +35,20 @@ counts-in-prose failure this file was written to catch:
                      appears somewhere in the docs afterwards
    11. docstrings    every module, class and function in the repo's own Python
                      carries one
-   12. pairs         no measurement is quoted in CLAUDE.md and in README or MODEL.md
+   12. pairs         no measurement is quoted in CLAUDE.md and in README
                      (CLAUDE.md quotes none; README is the current answer)
-   13. scope         which checks `verify.py` runs, against every sentence in
-                     either file that says -- its own docstring list, README's
-                     table, and the four claims about what a subcommand covers
+   13.               moved to the spacemission repository with `verify.py`; the
+                     number is not used again
    14. and 16.       moved to the spacesheet repository with the worksheet they
-                     read; the numbers are not used again
+                     read; nor are these
    15. guards        every FETCHING stage module refuses to overwrite its own
                      outputs when it is run directly: each gates its build
                      on `_runtime.confirm_overwrite` and exits on a refusal
-   17. dest table    MODEL.md's destination table -- the price, its stage-
-                     hardware share, the kg-in-LEO ratio and every delta-v its
-                     chain column quotes -- against
-                     `master.DELIVERY_DESTINATIONS`.  Check 9 on a different
-                     table: a row of typed markdown per destination restating a
-                     derivation, which is the third copy of the in-space
-                     prices and the one nothing read; and the destination
-                     menus in run.bat and run.sh and calc's
-                     DELIVERY_ARCHITECTURES, against the same keys
+   17. dest lists    the destination menus in run.bat and run.sh, README's
+                     delivery_destination row and Stage 4's
+                     DELIVERY_ARCHITECTURES, against
+                     `master.DELIVERY_DESTINATIONS`.  MODEL.md's table of the
+                     same destinations is spacemission's, and so is its check
    18. shim         every `master.<name>` the repo's own Python reads
                      resolves on master.py, which forwards to the four
                      modules and refuses a name two of them define differently;
@@ -109,10 +105,7 @@ SCOPE.  This reads the docs and the module dataclasses.  It does NOT run the
 pipeline, fetch anything, or check that a documented NUMBER is a correct
 measurement -- only that a documented CONFIGURATION matches the code.  A
 measurement can be stale and still pass everything here; that is what the
-release notes and `verify.py` are for.
-
-WHICH FILES.  Checks 4, 5 and 6 cover `campaign/` as well as the three
-authorities, since 2026-09: a file nothing checks is clean until it is not.
+release notes and spacemission's `verify.py` are for.
 """
 from __future__ import annotations
 
@@ -169,10 +162,9 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 # LESSONS.md is the frozen long form behind CLAUDE.md (2026-10-17): it is
 # link-, structure- and dash-checked like the other docs, and claims to be
 # current about nothing, so the pairs and pin-prose checks do not read it.
-# MODEL.md is README's model half, split out on 2026-10-17: what the model does,
-# with the propulsion counts check 3 reads and the destination table check 17
-# reads.  It is current, so check 12 reads it beside README.
-DOCS = ["README.md", "MODEL.md", "versions.md", "CLAUDE.md", "LESSONS.md"]
+# MODEL.md, what the model does, is the spacemission repository's, and
+# `check_docs.py` there reads it.
+DOCS = ["README.md", "versions.md", "CLAUDE.md", "LESSONS.md"]
 
 # Markdown that is not one of the three authorities but is still prose a reader
 # is sent to: a file nothing checks is a file that is clean until it is not.
@@ -190,12 +182,10 @@ CAMPAIGN_DOCS = [
 # 2026-10-20, when it became the starred-repos repository: a frozen audit,
 # and nothing here reads it any more.
 
-# The campaign scripts.  Prose a reader sees, checked whole like the root
-# scripts rather than comments-only like modules/: they hold no reference table,
-# so nothing in them is written into a CSV and none of their text is data.
-# What ran the campaigns is the spaceruns repository since master v1.104.0.
-CAMPAIGN_PY = ["campaign/bound_destinations.py", "campaign/cargo_golden.py",
-               "campaign/catalog_cache_check.py", "campaign/composition_range.py"]
+# The tests.  Prose a reader sees like the root scripts', and each reads
+# `master` by name, so checks 6 and 18 read them.
+TEST_PY = ["tests/test_stage4_adapter.py", "tests/test_verify_docs.py",
+           "tests/test_verify_stage2.py"]
 
 MODULES = {
     "catalog":   "modules/catalog.py",
@@ -248,7 +238,9 @@ def absent(names) -> List[str]:
 def load_modules() -> Dict[str, object]:
     """Import each stage for its CONFIG.  Their import banners go to /dev/null;
     they print on import by design and this is not a run.  Each is named inside
-    the `modules` package so that its `from . import _runtime` resolves."""
+    the `modules` package so that its `from . import _runtime` resolves, and
+    read back out of sys.modules, where modules/calc.py leaves the engine's
+    module in place of itself."""
     out = {}
     for alias, rel in MODULES.items():
         name = "modules._vd_" + alias
@@ -259,7 +251,7 @@ def load_modules() -> Dict[str, object]:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             spec.loader.exec_module(mod)
-        out[alias] = mod
+        out[alias] = sys.modules[name]
     return out
 
 
@@ -524,143 +516,31 @@ def check_versions(mods) -> bool:
 
 # --------------------------------------------------------------- 3. row counts
 def check_row_counts(mods) -> bool:
-    """Documented sizes of the Stage 3 reference tables.
+    """The sizes of Stage 3's reference tables, where README states them.
 
-    Two kinds.  The TABLE sizes are quoted in prose and in headings all over the
-    docs and move whenever a row is added; v1.12.0 split argon and left
-    "40 propellants" standing in two places.  The DERIVED counts are what
-    survives the maturity and mission-profile filters, they are quoted in
-    `modules/calc.py`'s comments as well as in README, and they move whenever a
-    row's `status` changes, which is a one-word edit nobody thinks of as a
-    measurement."""
+    They move whenever spacecost adds a row and this repository repins: one
+    argon row split in two left "40 propellants" standing in two places.  The
+    counts MODEL.md and Stage 4's comments quote, and the search grid derived
+    from them, are held by `check_docs.py` in the spacemission repository.
+    """
     t = mods["transport"]
-    sizes = {
-        "propellants": len(t.PROPELLANTS_REFERENCE),
-        "vehicles":    len(t.LAUNCH_VEHICLES_REFERENCE),
-        "storage":     len(t.STORAGE_REFERENCE),
-    }
-    # (regex, which size it claims) -- each must match the table it describes
-    CLAIMS: List[Tuple[str, str]] = [
-        (r"###\s*Propellants\s*[-:—–]\s*(\d+)\s*rows", "propellants"),
-        (r"###\s*Launch vehicles\s*[-:—–]\s*(\d+)\s*rows", "vehicles"),
-        (r"###\s*Storage systems\s*[-:—–]\s*(\d+)\s*rows", "storage"),
-        (r"(\d+)\s+launch vehicles\b", "vehicles"),
-        (r"(\d+)\s+propellants with (?:their\s+)?storage", "propellants"),
-    ]
-    # README carries the two prose claims, MODEL.md the section headings.
-    readme = "\n".join(read(os.path.join(REPO, d))
-                       for d in ("README.md", "MODEL.md")
-                       if os.path.exists(os.path.join(REPO, d)))
+    sizes = {"propellants": len(t.PROPELLANTS_REFERENCE),
+             "vehicles": len(t.LAUNCH_VEHICLES_REFERENCE)}
+    readme = read(os.path.join(REPO, "README.md"))
     bad, n = [], 0
-    for pat, key in CLAIMS:
-        hits = list(re.finditer(pat, readme))
-        # A pattern nothing matches is a check on nothing.  The two prose
-        # patterns here matched README's Stage table until its wording moved,
-        # and then went on reporting "0 wrong" while README's one surviving
-        # count (in "Stage 3's tables live in another repository") went
-        # unread.  Reword a claim, reword its pattern.
+    for pat, key in ((r"(\d+)\s+launch vehicles\b", "vehicles"),
+                     (r"(\d+)\s+propellants with (?:their\s+)?storage", "propellants")):
+        hits = re.findall(pat, readme)
+        # A pattern nothing matches is a check on nothing: reword a claim,
+        # reword its pattern.
         if not hits:
-            bad.append("no README/MODEL sentence matches %r any more" % pat)
-        for m in hits:
+            bad.append("no README sentence matches %r any more" % pat)
+        for got in hits:
             n += 1
-            if int(m.group(1)) != sizes[key]:
-                bad.append("README/MODEL claims %s %s, module has %d"
-                           % (m.group(1), key, sizes[key]))
-
-    # status breakdowns:  | operational | 23 | ... |
-    counts: Dict[str, int] = {}
-    for row in t.PROPELLANTS_REFERENCE:
-        s = str(row.get("status", "?"))
-        counts[s] = counts.get(s, 0) + 1
-    for status, want in counts.items():
-        m = re.search(r"^\|\s*%s\s*\|\s*(\d+)\s*\|" % re.escape(status),
-                      readme, re.M)
-        if m:
-            n += 1
-            if int(m.group(1)) != want:
-                bad.append("MODEL propellant status '%s' says %s, module has %d"
-                           % (status, m.group(1), want))
-
-    # ---- DERIVED counts: the size of the SEARCH GRID, not of a table -------
-    # The row counts above are lengths.  These are what survives the filters,
-    # and they are quoted in `modules/calc.py`'s own comments as well as in
-    # README, which is the copy CLAUDE.md warns check 1 cannot reach: "it
-    # cannot see the copies that live in code."  They move whenever a row's
-    # `status` changes, which is a one-word edit nobody thinks of as a
-    # measurement.
-    #
-    # Matched as a digit OR as the English word, because three of the calc
-    # comments used to spell it "seventeen" -- and a count spelled out in prose
-    # is exactly what this repo keeps finding stale.  Those three stopped
-    # stating it at the spacecost v0.4.0 repin, which took the grid to 48;
-    # README's two sentences about the grid are the copies left, and they are
-    # the ones a reader budgets a run from.
-    def _truthy(row, key, default):
-        """A reference-table flag as a bool, with an explicit default if absent.
-
-        Says what a MISSING value means instead of letting truthiness decide,
-        which is the trap `.astype(bool)` springs on a nullable column: it reads
-        NaN as True, so a propellant row omitting `restartable` would count as
-        usable and one omitting `propellantless` would be classed as a sail.
-        """
-        v = row.get(key, None)
-        if v is None or (isinstance(v, float) and v != v):
-            return default
-        return bool(v)
-
-    ops_props = [r for r in t.PROPELLANTS_REFERENCE
-                 if str(r.get("status")) == "operational"]
-    derived = {
-        "operational propellants": len(ops_props),
-        # what can actually fly the profile: a solid cannot be relit for a
-        # return burn years later, and a sail reports an unbounded payload
-        "usable propellants": len([r for r in ops_props
-                                   if _truthy(r, "restartable", True)
-                                   and not _truthy(r, "propellantless", False)]),
-        "operational vehicles": len([r for r in t.LAUNCH_VEHICLES_REFERENCE
-                                     if str(r.get("status")) == "operational"]),
-    }
-    WORDS = {n: w for n, w in enumerate(
-        "zero one two three four five six seven eight nine ten eleven twelve "
-        "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
-        .split())}
-    NUM = r"(\d+|[a-z]+)"
-    DERIVED_CLAIMS = [
-        ("MODEL.md", r"Only the %s operational rows are in the default search"
-                      % NUM, "operational propellants"),
-        ("MODEL.md", r"default search, and only %s of those" % NUM,
-         "usable propellants"),
-        ("modules/calc.py", r"%s propellants' worth of answers" % NUM,
-         "usable propellants"),
-        ("MODEL.md", r"%s operational and Earth-based \(the default search\)"
-                      % NUM, "operational vehicles"),
-        ("MODEL.md", r"took that from \d+ to %s" % NUM,
-         "operational vehicles"),
-    ]
-    for gone in absent([r for r, _, _ in DERIVED_CLAIMS]):
-        bad.append("%s carries a derived count and is not on disk" % gone)
-    for rel, pat, key in DERIVED_CLAIMS:
-        path = os.path.join(REPO, rel)
-        if not os.path.exists(path):
-            continue
-        want = derived[key]
-        found = re.findall(pat, read(path))
-        if not found:
-            bad.append("%s: no claim matching %r (expected %s = %d)"
-                       % (rel, pat, key, want))
-            continue
-        for got in found:
-            n += 1
-            if got != str(want) and got != WORDS.get(want):
-                bad.append("%s claims %r %s, the tables give %d"
-                           % (rel, got, key, want))
-
-    print("3. row counts  %d claims checked, %d wrong  (propellants %d, "
-          "vehicles %d, storage %d; %d usable propellants, %d operational "
-          "vehicles)"
-          % (n, len(bad), sizes["propellants"], sizes["vehicles"],
-             sizes["storage"], derived["usable propellants"],
-             derived["operational vehicles"]))
+            if int(got) != sizes[key]:
+                bad.append("README claims %s %s, the module has %d" % (got, key, sizes[key]))
+    print("3. row counts  %d claims checked, %d wrong  (propellants %d, vehicles %d)"
+          % (n, len(bad), sizes["propellants"], sizes["vehicles"]))
     for b in bad:
         print("     ! " + b)
     return not bad
@@ -701,9 +581,8 @@ def check_links() -> bool:
 def check_structure() -> bool:
     """Balanced fences, no ragged tables, no heading jumps, no duplicate h1/h2.
 
-    `samebytes.docs.structure`, over every markdown file in the repo, not only
-    the three authorities: a ragged table renders as literal pipes wherever it
-    lives, and `campaign/` was outside this until 2026-09.  A repeated h3 is
+    `samebytes.docs.structure`, over every markdown file in the repo: a ragged
+    table renders as literal pipes wherever it lives.  A repeated h3 is
     normal here and is not flagged (nineteen release sections each carry their
     own "### Verification (date)").  `one_h1=False` because versions.md divides
     itself into parts with h1s.
@@ -714,24 +593,24 @@ def check_structure() -> bool:
 
 
 # -------------------------------------------------------------------- 6. dashes
-ROOT_PY = ["ui.py", "ui_meta.py", "orbital.py", "run_pipeline.py", "verify.py",
+ROOT_PY = ["ui.py", "ui_meta.py", "orbital.py", "run_pipeline.py",
            "master.py", "modules/__init__.py", "modules/_runtime.py",
            "launch_ui.py", "platform_check.py",
-           "verify_stage1.py", "tree_check.py",
+           "verify_stage1.py", "verify_stage2.py", "tree_check.py",
            # Not Python, but prose a reader sees, and it was outside the
            # ratchet long enough to collect two em-dashes.  The hook's header
            # is the only account of the Drive stat-cache bug there is.
            # run.sh is here for the same reason and one more: it is the only
            # account of which run.bat traps do and do not carry to POSIX.
            ".githooks/drive-restat.sh", "_START HERE.vbs",
-           "run.sh"] + CAMPAIGN_PY
+           "run.sh"] + TEST_PY
 
 
 def check_dashes() -> bool:
     """No em- or en-dash in prose a person reads, and no orphaned comma.
 
-    `samebytes.docs.dashes`.  The docs, the root scripts and the campaign
-    scripts must be clean outright.  In modules/*.py only COMMENTS and
+    `samebytes.docs.dashes`.  The docs, the root scripts and the tests
+    must be clean outright.  In modules/*.py only COMMENTS and
     DOCSTRINGS are checked (`prose_only`): the `notes` and `composition`
     strings are written into propellants.csv, launch_vehicles.csv and the
     asteroid catalog, so their text is DATA and keeps whatever it has.
@@ -751,63 +630,78 @@ def check_dashes() -> bool:
 
 
 # ---------------------------------------------------------------- 7. manifests
-_SV_REQ = re.compile(r"^spacevalue\s*@\s*git\+https://github\.com/loggger101/"
-                     r"spacevalue@(\S+)\s*$", re.M)
-_SV_RS_REQ = re.compile(r"^spacevalue_cargo_rs\s*@\s*git\+https://github\.com/"
-                        r"loggger101/spacevalue@([^#\s]+)#subdirectory=rust/cargo_py\s*$",
-                        re.M)
-_CARGO_DEP = re.compile(r"^spacevalue_cargo_core\s*=\s*\{([^}\n]*)\}", re.M)
+_REQ = r"^%s\s*@\s*git\+https://github\.com/loggger101/%s@([^#\s]+)%s\s*$"
+
+
+def _tags(text: str, name: str, repo: str, folder: str = "") -> List[str]:
+    """The tags a requirements file installs `name` at, from `repo`'s git URL."""
+    where = re.escape("#subdirectory=" + folder) if folder else ""
+    return re.findall(_REQ % (re.escape(name), re.escape(repo), where), text, re.M)
+
+
+PIN_COUNT = re.compile(r"pin\s+is\s+typed\s+in\s+(\w+)\s+places|in\s+all\s+(\w+)\s+places",
+                       re.I)
+
+
+def spelled_pin_counts(text: str, package: str, packages: List[str]) -> List[str]:
+    """How many places `text` says type `package`'s pin, as the words it uses.
+
+    A count belongs to the package named nearest before it.
+    """
+    words = []
+    for m in PIN_COUNT.finditer(text):
+        before = text[:m.start()]
+        if max(packages, key=before.rfind) == package and package in before:
+            words.append(m.group(1) or m.group(2))
+    return words
 
 
 def rust_pin_findings(root: str) -> List[str]:
-    """The Rust prototype's two spacevalue pins against requirements.txt's.
+    """requirements-rust.txt's two builds, against requirements.txt's tags.
 
-    `rust/es_core/Cargo.toml` must link `spacevalue_cargo_core` by
-    `git = "https://github.com/loggger101/spacevalue"` at `tag = <the ref>`
-    (a `path =` into a sibling checkout links whatever that checkout holds),
-    and `requirements-rust.txt` must install `spacevalue_cargo_rs` from the
-    same ref.  Either file missing is a finding: the prototype ships both.
+    `spacevalue_cargo_rs` is a folder of spacevalue and `es_core` a folder of
+    spacemission, so each must be built from the tag its repository is pinned
+    at: another one is a knapsack or a solver other than the Python beside it,
+    and nothing on the Python side would say so.  `docs.pins` cannot read
+    either line, because it takes the `#subdirectory=` for part of the tag.
     """
-    bad = []
-    texts = {}
-    for rel in ("requirements.txt", "requirements-rust.txt",
-                os.path.join("rust", "es_core", "Cargo.toml")):
+    texts, bad = {}, []
+    for rel in ("requirements.txt", "requirements-rust.txt"):
         path = os.path.join(root, rel)
-        if not os.path.exists(path):
-            bad.append("%s is missing" % rel.replace(os.sep, "/"))
-            continue
-        texts[rel] = read(path)
+        if os.path.exists(path):
+            texts[rel] = read(path)
+        else:
+            bad.append("%s is missing" % rel)
     if bad:
         return bad
-    want = _SV_REQ.findall(texts["requirements.txt"])
-    if len(want) != 1:
-        return ["requirements.txt pins spacevalue %d times; the Rust pins are "
-                "held to exactly one" % len(want)]
-    ref = want[0]
-    got = _SV_RS_REQ.findall(texts["requirements-rust.txt"])
-    if len(got) != 1:
-        bad.append("requirements-rust.txt must install spacevalue_cargo_rs once, "
-                   "from spacevalue's git URL at the pinned tag with "
-                   "#subdirectory=rust/cargo_py; found %d" % len(got))
-    elif got[0] != ref:
-        bad.append("requirements-rust.txt installs spacevalue_cargo_rs at %s; "
-                   "requirements.txt pins spacevalue at %s" % (got[0], ref))
-    deps = _CARGO_DEP.findall(texts[os.path.join("rust", "es_core", "Cargo.toml")])
-    if len(deps) != 1:
-        bad.append("rust/es_core/Cargo.toml declares spacevalue_cargo_core %d "
-                   "times (one inline table expected)" % len(deps))
-    else:
-        fields = dict(re.findall(r'(\w+)\s*=\s*"([^"]*)"', deps[0]))
-        if fields.get("git") != "https://github.com/loggger101/spacevalue":
-            bad.append("rust/es_core/Cargo.toml links spacevalue_cargo_core by %s, "
-                       "not git = \"https://github.com/loggger101/spacevalue\""
-                       % (", ".join("%s=%s" % kv for kv in sorted(fields.items()))
-                          or "nothing this check can read"))
-        elif set(fields) != {"git", "tag"} or fields["tag"] != ref:
-            bad.append("rust/es_core/Cargo.toml links spacevalue_cargo_core at %s; "
-                       "requirements.txt pins spacevalue at tag %s"
-                       % (", ".join("%s=%s" % kv for kv in sorted(fields.items())), ref))
+    for name, repo, folder in (("spacevalue_cargo_rs", "spacevalue", "rust/cargo_py"),
+                               ("es_core", "spacemission", "rust/es_core")):
+        want = _tags(texts["requirements.txt"], repo, repo)
+        got = _tags(texts["requirements-rust.txt"], name, repo, folder)
+        if len(want) != 1 or len(got) != 1:
+            bad.append("%s: requirements.txt must pin %s once and requirements-rust.txt "
+                       "install this once, from that repository's git URL with "
+                       "#subdirectory=%s; found %d and %d"
+                       % (name, repo, folder, len(want), len(got)))
+        elif got != want:
+            bad.append("requirements-rust.txt builds %s at %s; requirements.txt pins "
+                       "%s at %s" % (name, got[0], repo, want[0]))
     return bad
+
+
+def engine_pin_findings(root: str) -> List[str]:
+    """The spacevalue Stage 4 was measured with, against the one pinned here.
+
+    spacemission refuses to import beside any other, so a repin of spacevalue
+    alone would stop every run at its first line.  Here it is a line in a
+    checker instead: spacemission moves first, and this repository repins both.
+    """
+    from spacemission import _runtime as engine
+    pinned = _tags(read(os.path.join(root, "requirements.txt")), "spacevalue", "spacevalue")
+    if pinned == [engine.SPACEVALUE_TAG]:
+        return []
+    return ["requirements.txt pins spacevalue at %s and the installed spacemission "
+            "needs %s" % (", ".join(pinned) or "no tag", engine.SPACEVALUE_TAG)]
 
 
 def check_manifests() -> bool:
@@ -925,8 +819,8 @@ def check_manifests() -> bool:
                        % extra)
 
     # The PINNED REF, which the name comparison above deliberately throws
-    # away. spacecost and spacevalue are not on PyPI, so each installs from a
-    # tagged git URL.
+    # away. spacecost, spacevalue and spacemission are not on PyPI, so each
+    # installs from a tagged git URL.
     #
     # 🚨  A ONE-LINE REPIN OF ONE COPY ALONE IS THE PARALLEL-REPO DIVERGENCE.
     # Two paths would install different revisions of the reference tables, both
@@ -955,7 +849,7 @@ def check_manifests() -> bool:
     #
     # Files that are not on disk are left out of the list: `absent()` already
     # reports a missing first-party file, and `docs.pins` would report it again.
-    pin_pkgs = ["spacecost", "spacevalue"]
+    pin_pkgs = ["spacecost", "spacevalue", "spacemission"]
     pin_claims = [(re.compile(r"pinned to (?:tag|a tagged release\*\*,) `(v[0-9][^`]*)`"),
                    ["README.md", "CLAUDE.md", "CITATIONS.md"])]
     pin_files = [rel for rel in sorted(set(FIRST_PARTY_PY + DOCS + ["requirements.txt"]))
@@ -963,16 +857,10 @@ def check_manifests() -> bool:
     bad += sb_docs.pins(REPO, pin_files, "loggger101", pin_pkgs, pin_claims)[0]
     copies = sb_docs.pin_copies(REPO, pin_files, "loggger101", pin_pkgs, pin_claims)
     for _pkg in pin_pkgs:
-        _repo = _pkg
         pins = copies.get(_pkg, {})
         # One count per claim file and one for the comparison, as this check
         # counted them before the rule moved, so its printed total holds.
         n += len(pin_claims[0][1]) + 1
-
-        def _mine(_text, _at, _pkg=_pkg, _repo=_repo):
-            """Is the claim at `_at` about THIS package?"""
-            _window = _text[max(0, _at - 200):_at]
-            return _pkg in _window or _repo in _window
 
         # THE SPELLED COUNT, held to the copies actually found.
         #
@@ -987,16 +875,11 @@ def check_manifests() -> bool:
         total = sum(len(v) for v in pins.values())
         words = {"three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
                  "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
-        spelled = re.compile(r"pin is typed in (\w+) places|in all (\w+) places",
-                             re.I)
         for rel in ("README.md", "CLAUDE.md"):
             path = os.path.join(REPO, rel)
             if not os.path.exists(path):
                 continue
-            _text = read(path)
-            hits = [(_m.group(1) or _m.group(2))
-                    for _m in spelled.finditer(_text)
-                    if _mine(_text, _m.start())]
+            hits = spelled_pin_counts(read(path), _pkg, pin_pkgs)
             n += 1
             if not hits:
                 bad.append("%s no longer spells how many places type the "
@@ -1014,8 +897,8 @@ def check_manifests() -> bool:
 
     # THE samebytes PIN, the opposite arrangement on purpose.  spacecost's tag
     # is typed in several places and the loop above holds them together;
-    # samebytes (tree_check.py, platform_check.py and verify.py's comparison)
-    # is typed ONCE, as the one line in requirements-verify.txt, and
+    # samebytes (tree_check.py, platform_check.py and verify_stage2.py's
+    # reader) is typed ONCE, as the one line in requirements-verify.txt, and
     # modules/_runtime.py READS it.  So the check is that there is exactly one
     # copy, in that file: a second typed copy is where a repin starts missing
     # places.
@@ -1035,15 +918,10 @@ def check_manifests() -> bool:
                    "found: %s" % (", ".join("%s in %s" % (ref, rel)
                                            for rel, ref in sb_hits) or "none"))
 
-    # THE RUST PINS (prototype, ECONOMICSPACE_RUST=1): es_core links
-    # spacevalue's `cargo_core` by a Cargo git tag, and requirements-rust.txt
-    # installs the `spacevalue_cargo_rs` binding from a tag.  Both are copies
-    # of the spacevalue pin that `docs.pins` above cannot read (a Cargo table;
-    # a `#subdirectory=` fragment it would take for part of the ref), and a
-    # repin that misses one links a knapsack other than the one Stage 4's
-    # Python imports.  See `rust_pin_findings`.
-    n += 1
-    bad += rust_pin_findings(REPO)
+    # THE PINS BETWEEN PACKAGES: the Rust builds against the Python beside
+    # them, and Stage 4's own spacevalue against ours.
+    n += 2
+    bad += rust_pin_findings(REPO) + engine_pin_findings(REPO)
 
     # THE CATALOG RELEASE PIN, `CatalogConfig.catalog_release`.  Typed once in
     # code, and stated in prose wherever a reader is told which catalog the
@@ -1175,8 +1053,8 @@ def check_help() -> bool:
     """Every config field the dashboard shows as a dial must carry help text.
 
     The UI scrapes its help straight out of the config sources (`ui_meta.
-    CONFIG_SOURCES`: the modules, and spacecost's `config.py` under Stage 3's
-    two overrides), so a field's comment IS its documentation, and this check
+    CONFIG_SOURCES`: the modules, spacecost's `config.py` under Stage 3's two
+    overrides, and spacemission's `calc.py` for Stage 4), so a field's comment IS its documentation, and this check
     reads it through `build_field_specs`, exactly as the dashboard does (the
     scrape itself is samebytes' `source.field_docs`, whose `missing_help` the
     packages behind those sources call on their own configs).  The attachment rule is positional: a block
@@ -1201,7 +1079,7 @@ def check_help() -> bool:
         # Found the hard way on 2026-09-08: a malformed string literal in
         # ui_meta.py made this check report SKIPPED and return PASS, and the
         # run only went red because an unrelated version stamp was also wrong.
-        # That is the defect CLAUDE.md already records verify.py having had --
+        # That is the defect CLAUDE.md already records the model's harness having had --
         # "a check that cannot run must never say it passed" -- in the other
         # harness.
         print("%s FAILED (%s in this repo's own source: %s)"
@@ -1451,11 +1329,11 @@ def check_runtime() -> bool:
 FIRST_PARTY_PY = (["master.py", "modules/__init__.py", "modules/_runtime.py",
                    "run_pipeline.py", "ui.py", "ui_meta.py",
                    "orbital.py",
-                   "verify.py", "verify_stage1.py",
+                   "verify_stage1.py", "verify_stage2.py",
                    "tree_check.py",
                    "launch_ui.py", "platform_check.py",
                    os.path.basename(__file__)]
-                  + list(MODULES.values()) + CAMPAIGN_PY)
+                  + list(MODULES.values()))
 
 
 def check_docstrings() -> bool:
@@ -1488,7 +1366,7 @@ def check_docstrings() -> bool:
 # on purpose and is not an oversight: every section there names the release and
 # the catalog it belongs to, so a superseded figure in it is correct rather than
 # stale.  What makes a copy hazardous is two files that both assert TODAY.
-CURRENT_DOCS = ("README.md", "MODEL.md", "CLAUDE.md")
+CURRENT_DOCS = ("README.md", "CLAUDE.md")
 
 # The register's own table header, verbatim.  Its rows are the allowlist, so
 # they must not also be counted as one side of a pair; a register entry quotes
@@ -1516,9 +1394,6 @@ def check_pairs() -> bool:
     either to cut one copy or to add the row.
 
     `samebytes.docs.pairs` (since v0.4.0), with CLAUDE.md as the rules file.
-    README and MODEL.md are one current answer split in two, so they are not
-    paired with each other: a result quoting the model's own figure is not a
-    copy.
     """
     bad, n = sb_docs.pairs(REPO, CURRENT_DOCS[:-1], CURRENT_DOCS[-1],
                            register_header=REGISTER_HEADER)
@@ -1545,183 +1420,6 @@ def check_transfer(before: str, after: List[str]) -> bool:
     gone = len(sb_docs.missing(REPO, [before] + after))
     _report("10. transfer   %d distinctive numbers in %s, %d lost"
             % (n, os.path.basename(before), len(bad) - gone), bad)
-    return not bad
-
-
-# --------------------------------------------------------------------- driver
-# --------------------------------------------------------- 13. harness scope
-# Every section `verify.py` PRINTS, as `print("\n<N>. <NAME>")`.  That is the
-# ground truth for "which checks are there", because it is what a run emits and
-# what every document tells a reader to count.
-VERIFY_SECTION = re.compile(r'print\(\s*"\\n(\d+)\.\s')
-
-# A numbered line of the module docstring's own list of checks.
-VERIFY_LIST_ITEM = re.compile(r"^ {4}(\d+)\.\s+\S", re.M)
-
-# README's table of what each check catches: "| 4 | mass ledger | ... |".
-#
-# ⚠️  ANCHORED ON ITS SECTION, BECAUSE README CARRIES TWO SUCH TABLES.  The
-# other one is `verify_docs.py`'s own checks, under the same "| # | check |"
-# heading a few hundred lines away, and a pattern loose enough to read one
-# reads both -- which on the first run of this check reported that verify.py
-# ran twelve checks.  Two tables of the same shape in one document is exactly
-# what this repo's register discipline is about.
-README_VERIFY_SECTION = "## Verifying a change"
-README_CHECK_HEADER = "| # | check | catches |"
-README_CHECK_ROW = re.compile(r"^\| (\d+) \|", re.M)
-
-# Every sentence that claims WHICH checks a subcommand runs.  All four forms
-# this repo has actually used, in both files: a comment on the usage line, the
-# BUDGET paragraph, and README's prose.  A claim written in a fifth form is not
-# checked, which is why the message says to write it like one of these.
-SCOPE_CLAIM = (
-    re.compile(r"verify\.py invariants\s+# ([\d, to]+?) only; needs no baseline"),
-    re.compile(r"`py verify\.py invariants` runs ([\d, to and]+?) and needs no"),
-    re.compile(r"--skip prune parallel  # ~5 min: ([\d, to and]+)$", re.M),
-    re.compile(r"turns off 2 and 3 and leaves ([\d, to and]+?) running"),
-)
-
-
-def _numbers(text):
-    """The check numbers a phrase like "1 and 4 to 7" names, expanded."""
-    out, parts = set(), re.split(r",| and ", text)
-    for part in parts:
-        part = part.strip()
-        if not part:
-            continue
-        span = re.match(r"^(\d+)\s*(?:to|-)\s*(\d+)$", part)
-        if span:
-            out.update(range(int(span.group(1)), int(span.group(2)) + 1))
-        elif part.isdigit():
-            out.add(int(part))
-    return out
-
-
-def _function_body(src, name):
-    """One top-level function's source, by slicing between `def` lines."""
-    start = src.index("def %s(" % name)
-    rest = src.find("\ndef ", start)
-    return src[start:rest if rest != -1 else len(src)]
-
-
-def check_harness_scope() -> bool:
-    """Which checks `verify.py` runs, against every document that says.
-
-    🚨  THIS EXISTS BECAUSE THE COUNT ROTTED IN THE FILE NAMED AS ITS OWN
-    AUTHORITY.  CLAUDE.md and README both tell a reader to count the checks in
-    `verify.py`'s header rather than quote a number; on 2026-09-16 that header
-    was wrong in three places at once and README in a fourth, all of them
-    omitting check 7, which had landed a release earlier.  `cmd_check`'s own
-    docstring records the same rot being found and fixed ONCE before -- in the
-    docstring, not in the header ten lines above it, which is this repo's
-    standing failure of fixing one half of a defect class.
-
-    ⚠️  A count nothing checks is a number waiting to rot, and CLAUDE.md's rule
-    is that the fix is a checker or a deletion, never a correction.  Deleting
-    was not available here: a reader has to be told which subcommand runs what
-    before choosing one, and "count them" is the advice that failed.  So this
-    derives the answer from the code and holds all four claims to it.
-
-    Ground truth is what a run PRINTS, not what any list says, because the
-    numbering a reader sees on screen is the thing the documents are describing.
-    """
-    bad: List[str] = []
-    vp = os.path.join(REPO, "verify.py")
-    if absent(("verify.py",)):
-        print("13. scope      1 NOT ON DISK (verify.py)")
-        return False
-    src = read(vp)
-
-    runs = {}
-    for fn in ("cmd_check", "cmd_invariants"):
-        try:
-            runs[fn] = {int(n) for n in VERIFY_SECTION.findall(_function_body(src, fn))}
-        except ValueError:
-            bad.append("verify.py has no %s to read its sections from" % fn)
-            runs[fn] = set()
-    # Check 1 is printed as part of the baseline comparison rather than as a
-    # numbered banner, so it is added from the command that owns it instead of
-    # being inferred.  Asserting it is present keeps that from going stale too.
-    if runs.get("cmd_check") and 1 not in runs["cmd_check"]:
-        runs["cmd_check"].add(1)
-    every = runs.get("cmd_check", set())
-    n = 0
-
-    # -- the module docstring's own numbered list --------------------------
-    listed = {int(x) for x in VERIFY_LIST_ITEM.findall(src.split('"""')[1])}
-    n += 1
-    if listed != every:
-        bad.append("verify.py's docstring lists checks %s and it runs %s"
-                   % (sorted(listed), sorted(every)))
-
-    # -- README's table of what each check catches -------------------------
-    readme = read(os.path.join(REPO, "README.md"))
-    start = readme.find(README_VERIFY_SECTION)
-    if start == -1:
-        bad.append("README has no %r section to find the check table in"
-                   % README_VERIFY_SECTION)
-        section = ""
-    else:
-        # To the next heading of ANY level, not the next `##`: "Verifying a
-        # change" has five `###` subsections under it and the last of them
-        # carries verify_docs.py's own check table, in the same shape.
-        nxt = re.search(r"^#{2,6} ", readme[start + 1:], re.M)
-        section = (readme[start:start + 1 + nxt.start()] if nxt
-                   else readme[start:])
-    # From the table's own header to the first line that is not a row, rather
-    # than by matching row TEXT: check 6 is "Stage 2 tables" and a pattern
-    # keyed on a lower-case name silently dropped it, so the check quietly
-    # measured six of seven -- which is the defect this check exists for,
-    # committed inside the check itself on its first run.
-    head = section.find(README_CHECK_HEADER)
-    rows = ""
-    if head == -1:
-        bad.append("README's %r section has no %r table"
-                   % (README_VERIFY_SECTION, README_CHECK_HEADER))
-    else:
-        for line in section[head:].split("\n")[2:]:
-            if not line.startswith("|"):
-                break
-            rows += line + "\n"
-    tabled = {int(x) for x in README_CHECK_ROW.findall(rows)}
-    n += 1
-    if tabled != every:
-        bad.append("README's check table under %r covers %s and verify.py "
-                   "runs %s" % (README_VERIFY_SECTION, sorted(tabled),
-                                sorted(every)))
-
-    # -- every claim about what a subcommand runs --------------------------
-    # `invariants` is whatever cmd_invariants prints; the `--skip` loop is
-    # everything cmd_check prints minus the two checks the flag turns off.
-    want = {"invariants": runs.get("cmd_invariants", set()),
-            "skip": every - {2, 3}}
-    found = 0
-    for text, where in ((src, "verify.py"), (readme, "README.md")):
-        for pattern in SCOPE_CLAIM:
-            for claim in pattern.findall(text):
-                found += 1
-                n += 1
-                got = _numbers(claim)
-                # Which claim this is: the two `--skip` forms name 2 and 3, the
-                # two `invariants` forms do not.
-                key = "skip" if "skip" in pattern.pattern or "turns off" in pattern.pattern \
-                    else "invariants"
-                if got != want[key]:
-                    bad.append("%s says %r runs %s, the code runs %s"
-                               % (where, claim.strip(), sorted(got),
-                                  sorted(want[key])))
-    if found < 4:
-        # Not a skip.  These sentences are the thing this check exists for, and
-        # a reworded one that no pattern matches is silently unchecked -- which
-        # is how the rot got in.
-        bad.append("only %d of the 4 known scope sentences matched; one has "
-                   "been reworded, so rewrite it in the existing form or add "
-                   "the form to SCOPE_CLAIM" % found)
-
-    print("13. scope      %d claims checked against verify.py's %d checks, "
-          "%d wrong" % (n, len(every), len(bad)))
-    for b in bad:
-        print("     ! " + b)
     return not bad
 
 
@@ -1800,7 +1498,7 @@ def check_overwrite_guards() -> bool:
 
 # ---------------------------------------------------------------- 18. shim
 # How a file gets hold of the master module without spelling `import master`:
-# run_pipeline.py and verify.py call a loader, ui.py a cached one, and the
+# run_pipeline.py and verify_stage2.py call a loader, ui.py a cached one, and the
 # banner code reads it back out of sys.modules.
 _MASTER_LOADERS = {"load_master", "load_pipeline", "_loaded_master"}
 
@@ -1832,7 +1530,7 @@ def master_reads(path: str) -> List[Tuple[int, str]]:
     An alias is a name bound to the module in this scope or an enclosing one:
     `import master [as x]`, `x = load_master()`, `x = sys.modules["master"]`,
     a parameter called `master`, or the parameter of a function in the same
-    file that some call passes an alias to (verify.py hands it around as `m`).
+    file that some call passes an alias to (verify_stage2.py hands it on as `m`).
     Scope-aware because `m` is also every regex match in this repo, and a
     file-wide alias would read `m.group` as a borrowing.  It does not follow
     the module across files, through a container, or into a method; that is
@@ -1976,9 +1674,9 @@ def check_shim() -> bool:
     failure is a skip, as in checks 8 and 9, and CI's `import master` step is
     what stops that skip from being the only answer CI ever gives.
     """
-    gone = absent(FIRST_PARTY_PY)
+    gone = absent(FIRST_PARTY_PY + TEST_PY)
     reads: Dict[str, List[Tuple[str, int]]] = {}
-    for rel in FIRST_PARTY_PY:
+    for rel in FIRST_PARTY_PY + TEST_PY:
         p = os.path.join(REPO, rel)
         if rel == "master.py" or not os.path.exists(p):
             continue
@@ -2020,170 +1718,55 @@ def check_shim() -> bool:
     return not bad
 
 
-def check_destination_table() -> bool:
-    """MODEL.md's destination table, against `master.DELIVERY_DESTINATIONS`.
+# -------------------------------------------------------------- 17. dest lists
+def check_destination_lists() -> bool:
+    """Every list of the destinations, against `master.DELIVERY_DESTINATIONS`.
 
-    The same argument as check 9, on a different table, and found the same way.
-    Every in-space price in the model comes out of one derivation; README then
-    tabulates all of it -- the price, the kg-in-LEO ratio and each chain's
-    delta-v -- as seven rows of typed markdown that nothing read.  That is a
-    third copy of numbers this repo has now twice caught rotting: once in the
-    wall clocks, and once in the "cheapest destination" claim that five files
-    carried while the ledger disproving it sat in the repo.
-
-    ⚠️  IT READS EVERY ROW AND EVERY COLUMN, deliberately.  The lesson from
-    check 9 is that a check reading one row is a check on that row, so this
-    one fails if any of the three numeric columns disagrees for any
-    destination, and also if the table gains or loses a destination the model
-    does not have.
-
-    The chain column is prose, so what is pinned there is every delta-v it
-    quotes: each `N,NNN m/s` in a row must be a burn in that destination's own
-    chain.  A number in that column belonging to a different destination, or
-    to no chain at all, is the failure this catches.
+    A destination added to the model and not to a launcher's menu cannot be
+    chosen from it, and README's Tuning row left `gto` off for as long as `gto`
+    existed.  Stage 4's own table is on the list for a harder reason: Stage 2
+    prices a destination off DELIVERY_DESTINATIONS and Stage 4 flies it off
+    DELIVERY_ARCHITECTURES, in two packages now, so a row in one alone is a
+    destination the pipeline offers and cannot run.
     """
-    n = bad = 0
-    problems: List[str] = []
     try:
         sys.path.insert(0, REPO)
         with contextlib.redirect_stdout(io.StringIO()):
             import master as _m
     except SyntaxError as exc:
-        print("17. dest table SyntaxError in this repo's own source: %s" % exc)
+        print("17. dest lists SyntaxError in this repo's own source: %s" % exc)
         return False
-    except Exception as exc:                       # no inputs, no pandas, ...
-        print("17. dest table SKIPPED (%s: %s)" % (type(exc).__name__, exc))
+    except Exception as exc:                       # no pandas, no packages, ...
+        print("17. dest lists SKIPPED (%s: %s)" % (type(exc).__name__, exc))
         return True
 
-    readme_p = os.path.join(REPO, "MODEL.md")
-    if not os.path.exists(readme_p):
-        print("17. dest table MODEL.md is not on disk")
-        return False
-    text = read(readme_p)
-    header = "| Destination | Launch cost avoided | kg in LEO per kg | Chain |"
-    if header not in text:
-        # Not a skip: the table is supposed to be there, and its heading
-        # being reworded is exactly how a check quietly stops checking.
-        print("17. dest table the destination table's header has moved; "
-              "check 17 cannot find it")
-        return False
-
-    rows = {}
-    for line in text.split(header, 1)[1].splitlines():
-        if not line.startswith("|"):
-            if rows:
-                break
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != 4 or set(cells[0]) <= set("-: "):
-            continue
-        key = re.sub(r"[^a-z_]", "", cells[0].split("`")[1] if "`" in cells[0] else "")
-        if key:
-            rows[key] = cells
-
-    model = _m.DELIVERY_DESTINATIONS
-    missing = sorted(set(model) - set(rows))
-    extra = sorted(set(rows) - set(model))
-    n += 1
-    for k in missing:
-        problems.append("MODEL.md's destination table has no row for %r" % k)
-    for k in extra:
-        problems.append("MODEL.md tabulates %r and the model has no such "
-                        "destination" % k)
-
-    # The launchers' destination menus, which type the same list again.  A
-    # destination added to the model and not to a menu cannot be chosen from
-    # it, and nothing said so: "Adding a destination" in CLAUDE.md lists the
-    # menus as a manual step, which is a request for this check.
-    menus = {}
-    sh_p = os.path.join(REPO, "run.sh")
-    if os.path.exists(sh_p):
-        m_sh = re.search(r'^DESTINATIONS="([^"]*)"', read(sh_p), re.M)
-        menus["run.sh's DESTINATIONS"] = set(m_sh.group(1).split()) if m_sh else set()
-    bat_p = os.path.join(REPO, "run.bat")
-    if os.path.exists(bat_p):
-        menus["run.bat's menu"] = set(re.findall(r'set "DEST=([a-z_]+)"',
-                                                 read(bat_p)))
-    # README's Tuning row for the dial itself spells out what it accepts, and
-    # left `gto` off for as long as `gto` existed.
-    rd_p = os.path.join(REPO, "README.md")
-    if os.path.exists(rd_p):
+    problems = ["%s is not on disk" % g for g in absent(["run.sh", "run.bat", "README.md"])]
+    lists = {"Stage 4's DELIVERY_ARCHITECTURES": set(_m.DELIVERY_ARCHITECTURES)}
+    if not problems:
+        m_sh = re.search(r'^DESTINATIONS="([^"]*)"', read(os.path.join(REPO, "run.sh")), re.M)
+        lists["run.sh's DESTINATIONS"] = set(m_sh.group(1).split()) if m_sh else set()
+        lists["run.bat's menu"] = set(re.findall(
+            r'set "DEST=([a-z_]+)"', read(os.path.join(REPO, "run.bat"))))
         m_rd = re.search(r"^\|\s*`MASTER_CONFIG\.delivery_destination`.*?"
-                         r"One of ([^.]*)\.", read(rd_p), re.M)
-        menus["README's delivery_destination row"] = (
+                         r"One of ([^.]*)\.", read(os.path.join(REPO, "README.md")), re.M)
+        lists["README's delivery_destination row"] = (
             set(re.findall(r"`([a-z_]+)`", m_rd.group(1))) if m_rd else set())
-    # Stage 4's own table, keyed by the same names.  Stage 2 prices a
-    # destination off DELIVERY_DESTINATIONS and Stage 4 flies it off this, and
-    # each refuses a name it lacks, so a row added to one alone is a
-    # destination the pipeline offers and cannot run.
-    menus["calc's DELIVERY_ARCHITECTURES"] = set(_m.DELIVERY_ARCHITECTURES)
-    for where, offered in sorted(menus.items()):
-        n += 1
+    model = set(_m.DELIVERY_DESTINATIONS)
+    for where, offered in sorted(lists.items()):
         if not offered:
             problems.append("%s: no destination list this check can read" % where)
             continue
-        for k in sorted(set(model) - offered):
-            problems.append("%s does not offer %r" % (where, k))
-        for k in sorted(offered - set(model)):
-            problems.append("%s offers %r and the model has no such "
-                            "destination" % (where, k))
-
-    for key, cells in sorted(rows.items()):
-        if key not in model:
-            continue
-        usd = model[key]["usd_per_kg"]
-        # earth_surface is the one row that is legitimately a dash: it avoids
-        # no launch, so a price and a ratio would both be lies.
-        if usd == 0.0:
-            n += 1
-            if cells[1].strip("* ") != "-" or cells[2].strip("* ") != "-":
-                problems.append("%s avoids no launch, so MODEL.md should show "
-                                "'-' for both numbers, not %r / %r"
-                                % (key, cells[1], cells[2]))
-            continue
-        n += 1
-        want_usd = "$%s/kg" % format(round(usd), ",d")
-        if want_usd not in cells[1]:
-            problems.append("%s: MODEL.md says %s, the model derives %s"
-                            % (key, cells[1], want_usd))
-        # spacecost v0.4.0 charges what the expended stages cost to BUILD on
-        # top of launching their mass, so the price is no longer the LEO $/kg
-        # times the ratio and the ratio has to be asked for directly.  The
-        # hardware share is typed in the price cell, so it is pinned too.
-        import spacecost as _sc
-        hardware = _sc.delivery_hardware_usd_per_kg(key)
-        if hardware > 0.0:
-            n += 1
-            want_hw = "$%s of it" % format(round(hardware), ",d")
-            if want_hw not in cells[1]:
-                problems.append("%s: MODEL.md's price cell should say %s stage "
-                                "hardware, and says %r"
-                                % (key, want_hw, cells[1]))
-        n += 1
-        want_ratio = "%.2f" % _sc.delivery_mass_ratio(key)
-        if want_ratio not in cells[2]:
-            problems.append("%s: MODEL.md says %s kg in LEO per kg, the model "
-                            "derives %s" % (key, cells[2], want_ratio))
-        # Every delta-v quoted in the chain prose must be in THIS chain.
-        chain = {float(l[1]) for l in (_m._DELIVERY_LEGS.get(key) or [])
-                 if l[0] == "burn"}
-        for quoted in re.findall(r"([\d,]+)\s*m/s", cells[3]):
-            n += 1
-            val = float(quoted.replace(",", ""))
-            if val not in chain:
-                problems.append("%s: MODEL.md's chain quotes %s m/s, which is "
-                                "not a burn in that chain (%s)"
-                                % (key, quoted,
-                                   ", ".join("%.0f" % d for d in sorted(chain))))
-
-    bad = len(problems)
-    print("17. dest table %d claims checked against the model, %d wrong"
-          % (n, bad))
+        problems += ["%s does not offer %r" % (where, k) for k in sorted(model - offered)]
+        problems += ["%s offers %r and the model has no such destination" % (where, k)
+                     for k in sorted(offered - model)]
+    print("17. dest lists %d lists checked against the model's %d destinations, %d wrong"
+          % (len(lists), len(model), len(problems)))
     for pr in problems:
         print("     ! " + pr)
-    return bad == 0
+    return not problems
 
 
+# --------------------------------------------------------------------- driver
 def main(argv: Optional[List[str]] = None) -> int:
     """Run every check except 10, plus 10 if `--before` names a snapshot.
 
@@ -2218,9 +1801,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                check_runtime,
                check_docstrings,
                check_pairs,
-               check_harness_scope,
                check_overwrite_guards,
-               check_destination_table,
+               check_destination_lists,
                check_shim):
         ok = fn() and ok
     if args.before:

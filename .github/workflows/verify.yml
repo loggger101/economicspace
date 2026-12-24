@@ -1,15 +1,13 @@
 # The checks this repo can run WITHOUT the pipeline's inputs.
 #
 # WHAT IS HERE AND WHAT IS NOT.  `asteroid_pipeline/` is gitignored in full, so
-# a fresh clone has the code and none of the gigabytes Stage 4 reads.  That rules
-# out `verify.py`, whose checks 1-5 all build cells; it stays a local
-# pre-commit harness run against a `.verify` baseline.  What CI can prove is
+# a fresh clone has the code and none of the gigabytes Stage 4 reads.  So no
+# number is checked here: whether one moved is the question of verify.py, in the
+# spacemission repository, against a local baseline.  What CI can prove is
 # everything that needs no catalog: that `master.py` still imports the modules
-# it re-exports, that the docs still describe the code, that the
-# pinned catalog release exists at our data contract, and that the Stage 3
-# split has not drifted.  All but the Stage 1 check (added with the pinned
-# release, 2026-09-23) were hand-run until 2026-09-15, and therefore ran only
-# when somebody remembered.
+# it re-exports, that the docs still describe the code, that the Stage 4 adapter
+# hands over the installed engine, that the pinned catalog release exists at our
+# data contract, and that no stage's package has drifted from its pin.
 #
 # platform_check.py is deliberately NOT a gate.  A GitHub runner is glibc on
 # x86-64 and the reference host is the Windows UCRT, so a libm probe DIFFERING
@@ -48,19 +46,19 @@ jobs:
           python-version: '3.14'
 
       # The lock pins the versions every committed number was measured on; it
-      # does NOT carry the tagged git URLs for spacecost (Stage 3's tables) and
-      # spacevalue (Stage 2's pricing), which live in the loose list.  Installing both files in ONE resolve
-      # means the `==` pins win and the package arrives at its pinned tag, with
-      # no version typed here.  A second split needs no edit to this step.
-      # Stage 1 installs no package: it downloads a pinned catalog release.
+      # does NOT carry the tagged git URLs for spacecost (Stage 3's tables),
+      # spacevalue (Stage 2's pricing) and spacemission (Stage 4), which live in
+      # the loose list.  Installing both files in ONE resolve means the `==` pins
+      # win and each package arrives at its pinned tag, with no version typed
+      # here.  Stage 1 installs no package: it downloads a pinned catalog release.
       # requirements-verify.txt is samebytes, the toolkit tree_check.py,
-      # platform_check.py and verify.py hand over to.  Installed here in the
-      # same resolve, so the guard in modules/_runtime.py finds the pinned tag
-      # and installs nothing at run time.
+      # platform_check.py and verify_stage2.py hand over to.  Installed here in
+      # the same resolve, so the guard in modules/_runtime.py finds the pinned tag
+      # and installs nothing at run time.  pytest is only for the step below.
       - name: Install dependencies
         run: python -m pip install --upgrade pip
           && python -m pip install -r requirements-lock.txt -r requirements.txt
-             -r requirements-verify.txt
+             -r requirements-verify.txt pytest
 
       # The control case for tree_check.py. On a plain clone this can only
       # pass, which is the point: it proves the check itself still works and
@@ -80,13 +78,20 @@ jobs:
       # A hard step on purpose: verify_docs.py check 18 resolves every
       # `master.<name>` the repo reads, but it SKIPS when the import fails,
       # and a skip on every CI run is a check that does not exist.  The import
-      # is also the Stage 2 and Stage 3 seam: modules/_runtime.py refuses a
-      # spacecost or spacevalue that pip did not install from its pinned tag.
+      # is also the seam of Stages 2 to 4: modules/_runtime.py refuses a
+      # spacecost, spacevalue or spacemission that pip did not install from its
+      # pinned tag.
       - name: master.py imports
         run: python -c "import master"
 
       - name: Documentation checks
         run: python verify_docs.py
+
+      # The Stage 4 adapter on the installed engine, verify_stage2.py on a table
+      # built from spacevalue's recorded quotes, and verify_docs.py's checks of
+      # the pins and destinations, each fed a wrong answer.
+      - name: Tests
+        run: python -m pytest -q tests
 
       # Check 1 is the seam: the pinned catalog release exists and is this
       # pipeline's data contract.  It reads only the release's manifest, so it

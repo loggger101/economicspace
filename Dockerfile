@@ -48,9 +48,9 @@ WORKDIR /work
 # missing has to be built rather than downloaded.
 # requirements.txt comes along because the git-pinned packages are NOT in the
 # lock file and cannot be: each is a tagged git URL rather than a wheel pin.
-# There are two -- `spacecost`, for Stage 3's tables, and `spacevalue`, whose
-# names Stage 2 re-exports -- so installing only the lock leaves an image
-# without either stage, and the failure is
+# There are three -- `spacecost`, for Stage 3's tables, `spacevalue`, whose
+# names Stage 2 re-exports, and `spacemission`, which is Stage 4 -- so
+# installing only the lock leaves an image without those stages, and the failure is
 # invisible on a networked host because the modules pip-install what is missing
 # at import -- which means a git fetch at run time, inside the image that
 # exists to BE the reproducible environment. Both files are resolved together
@@ -59,7 +59,7 @@ WORKDIR /work
 # catalog release, which the `asteroid_pipeline` volume below keeps.)
 #
 # ⚠️  This needs no edit per package, which is the point of naming them in one
-# manifest: a third split joins by appearing in requirements.txt.
+# manifest: a split joins by appearing in requirements.txt, as the third did.
 #
 # samebytes (requirements-verify.txt) is the toolkit the harnesses and
 # platform_check.py run on; installed here so `./run.sh platform` fetches

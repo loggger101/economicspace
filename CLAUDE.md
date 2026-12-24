@@ -8,23 +8,23 @@ is in [LESSONS.md](LESSONS.md) under a heading of the same name (frozen
 | file | is the authority for |
 |---|---|
 | [`README.md`](README.md) | what the pipeline is, how to run and verify it, and the **current** numbers |
-| [`MODEL.md`](MODEL.md) | what the model does, charges for, declines and cannot capture |
-| [`versions.md`](versions.md) | every release, every superseded number, the per-module changelogs |
-| [`CITATIONS.md`](CITATIONS.md) | where each source came from and what it obliges (references, never values: a value's source is cited on the row that carries it in `modules/*.py`) |
+| [`versions.md`](versions.md) | every release, every superseded number, the per-module changelogs (Stage 4's after calc 1.50.0 are spacemission's `CHANGELOG.md`) |
+| [`CITATIONS.md`](CITATIONS.md) | where each source came from and what it obliges (references, never values: a value's source is cited on the row that carries it) |
 | **this file** | how to edit safely |
 | [`LESSONS.md`](LESSONS.md) | the long form behind each rule here, as of 2026-10-17 |
 | [`spacecost`](https://github.com/loggger101/spacecost) | Stage 3's reference tables, the delivery-price chains, and the recorded quote snapshots (`spacecost.quotes`) |
 | [`spacevalue`](https://github.com/loggger101/spacevalue) | Stage 2's pricing (reference table, destinations, utility, demand, metal quotes) and the `prices-*` releases Stage 2 installs |
+| [`spacemission`](https://github.com/loggger101/spacemission) | Stage 4: the model, its Rust engine, `verify.py`, `MODEL.md` (what the model does, charges for, declines and cannot capture), and [the rules for editing it](https://github.com/loggger101/spacemission/blob/main/CLAUDE.md) |
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
-| [`samebytes`](https://github.com/loggger101/samebytes) | the tree, host-parity and run-comparison checks the shims `tree_check.py` and `platform_check.py` and `verify.py` hand over to, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
-| [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and `rust.yml` runs its `--check` |
+| [`samebytes`](https://github.com/loggger101/samebytes) | the tree and host-parity checks the shims `tree_check.py` and `platform_check.py` hand over to, `verify_stage2.py`'s exact reader, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
+| [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and spacemission's CI runs its `--check` |
 | [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; the archives themselves stay in `campaign/cells/` |
 | [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) | builds and publishes the Stage 1 catalog |
 | [`starred-repos`](https://github.com/loggger101/starred-repos) | the audit of 17 external repos and its probes; `orbital.py` was taken from it |
 
 **Keeping this file small is a rule, not a preference.** It quotes no
-measurement README or MODEL.md carries (`verify_docs.py` check 12 fails on a
-line sharing three distinctive figures with one of them; a lone number gets past it),
+measurement README carries (`verify_docs.py` check 12 fails on a
+line sharing three distinctive figures with it; a lone number gets past it),
 types no count it cannot check, and carries no release history. A release
 adds its notes to `versions.md` and, if it teaches something, one line here.
 
@@ -35,10 +35,11 @@ adds its notes to `versions.md` and, if it teaches something, one line here.
   give the same bytes back, but each overwrites its CSVs, and Stage 2 installs
   ONE destination's table over whatever a baseline was measured on. Use
   `--stages 4`. If you must run one, copy `asteroid_pipeline/*.csv` first.
-- **Take a baseline on a clean tree before editing model code:**
-  `py verify.py baseline --tag <current>`, then edit,
-  `py verify.py check --tag <current>`. Never edit `master.py` or `modules/`
-  while a `verify.py` run is going: its workers import them as they start.
+- **The model is not here.** `modules/calc.py` is an adapter; a change to what
+  Stage 4 computes is made, argued and released in spacemission, then repinned
+  here (see [The stages](#the-stages-live-in-other-repositories)).
+- **Never edit `modules/` or `master.py` while a run is going**, from here or
+  from spaceruns, which holds its queue to one commit.
 - **The tree lives in a synced folder** (OneDrive). Every harness runs
   `tree_check.py` first; read `git show --stat` after every commit, and treat a
   `*-DESKTOP-*` file as the newer side of a sync conflict until diffed. See
@@ -54,13 +55,10 @@ adds its notes to `versions.md` and, if it teaches something, one line here.
 Nothing is built. `modules/` is a package and `master.py` a hand-written
 shim: it imports the four modules, binds the aliases below, holds
 `MasterConfig` and `run_full_pipeline`, and forwards every other
-`master.<name>` to the module that defines it. The one exception: Stage 4's
-solver, sizing loop, ladder and knapsack run from Rust (`rust/es_core/`,
-`requirements-rust.txt`) **by default wherever it is installed**, and must stay
-bit-identical (`ECONOMICSPACE_RUST=0` forces Python, `=1` requires Rust). A
-calc change to any of them is ported to Rust in the same release, never routed
-around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
-`=0`, since unset now means Rust.
+`master.<name>` to the module that defines it. The one exception is optional:
+Stage 4 runs from Rust **by default wherever it is installed**
+(`requirements-rust.txt`; `ECONOMICSPACE_RUST=0` forces Python, `=1` requires
+Rust), bit-identical, so a harness that means Python sets `=0`.
 
 | module | master's name for it |
 |---|---|
@@ -74,14 +72,20 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
   `verify_docs.py` check 18 resolves every `master.<name>` the repo reads.
 - The forwarding serves reads from outside. Code inside `master.py` sees only
   what it imports by name.
-- `modules/__init__.py` imports no module, because a Stage 4 worker imports
-  `modules.calc` alone (and with it `spacevalue.cargo`, which imports nothing
-  else from spacevalue and no spacecost).
+- **`modules.calc` IS `spacemission.calc`**: the adapter ends by putting the
+  package's module in its own place in `sys.modules`, so a switch or a config
+  field set through either name is the one the model reads. Never turn that
+  into `from spacemission.calc import *`, which is a second set nothing reads.
+  Code that loads the file under another name reads it back out of
+  `sys.modules`, as `verify_docs.load_modules()` does.
+- `modules/__init__.py` imports no module, so running one stage loads that one
+  alone. A Stage 4 worker imports `spacemission.calc` and nothing from here
+  (`tests/test_stage4_adapter.py`).
 - `modules/_runtime.py` holds what every module does first: console encoding,
   the spawned-worker silence, the output directory, `install()` and
   `confirm_overwrite()`. The pin guard inside `install()` is called, never run
-  at import, and holds only the packages a module lists, so calc and its
-  workers check spacevalue's pin and never touch spacecost.
+  at import, and holds only the packages a module lists, so calc checks
+  spacevalue's pin and spacemission's and never touches spacecost.
 - `modules/_release.py` is the download-and-checksum path Stages 1 and 2 share;
   each keeps its own assets, contract check and messages.
 - Each module runs on its own (`python modules/calc.py`) and passes its own
@@ -91,7 +95,7 @@ around it, and re-runs `rust/es_core/gate/`; a harness that means Python sets
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.104.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.0`, master `1.105.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -105,52 +109,24 @@ version is `MASTER_VERSION` in `master.py`).
   changelog in module comments: `ui_meta` scrapes a field's comment block as
   its dashboard help.
 - transportation's stamp **is** spacecost's data contract (`DATA_VERSION`),
-  inherited with `SpacecostConfig`, so a repin can move it.
+  inherited with `SpacecostConfig`, and calc's is spacemission's, so a repin
+  can move either. A spacemission release that moves no number moves its own
+  version and the pin here, not the stamp. Its schema half (config fields,
+  output columns) is written in its `CHANGELOG.md`; the note here names that
+  release and says what a run here measured.
 - Comments, docstrings and console text are not output: no stamp.
 - CSVs stamped `1.0.6` / `1.1.4` / `1.3.6` are untrustworthy (two parallel
   repos shipped different code under each). Before building or measuring,
   confirm the branch is up to date with the remote.
 
-## Defaults that moved: reproducing an older number
+## The model's own rules
 
-A configure-nothing run today is not what any 2026-09 table measured. Each
-flag below is bit-identical to the release before it when set to the old
-value, and no combination reproduces a 2026-09 cell on today's **inputs**
-(catalog, Stage 2 prices and spacecost tables all moved too; the frozen sets
-are under `frozen/` in spacesheet).
-
-| release | field | now | old |
-|---|---|---|---|
-| calc 1.17.0 | `use_beneficiation`, `optimise_programme_scale` | True | False |
-| calc 1.20.0 | `charge_insurance` | False | True |
-| calc 1.21.0 | `market_model` | `capacity_cap` | `elasticity` |
-| calc 1.22.0 | `sell_surplus_at_discount` | True | False |
-| calc 1.22.0 | `model_reliability`, `model_learning_curve`, `apply_wacc_compounding` | False | True |
-| calc 1.23.0 | `max_mining_fraction` | 1.0 | 0.05 |
-| calc 1.24.0 / 1.25.0 / 1.26.0 | `model_mineral_phases`, `model_refinery`, `model_detailed_phases` | True | False |
-| calc 1.27.0 / 1.28.0 | `repair_settled_overshoot`, `damp_sizing_loop` | True | False |
-| calc 1.29.0 | `launch_capacity_rtol` | 1e-9 | 0.0 |
-| calc 1.32.0 | `model_isru_processing` / `isru_processing_usd_per_kg` | True / 0.0 | False / 50.0 |
-| calc 1.45.0 | sixteen General_Research method flags (versions.md master v1.73.0 lists them; `verify.RESET_FIELDS` holds them) | True | False |
-| calc 1.50.0 | `search_ep_layout`, `finish_settle_repairs` | True | False |
-
-Traps in that table:
-- `apply_wacc_compounding` off makes `model_programme_calendar` (still True)
-  charge nothing; it is left True deliberately and the run banner says which
-  state it is in.
-- Turning `model_learning_curve` off makes a programme **worse** (it is a
-  discount), and it is exactly inert at N = 1, so a single-mission headline
-  cannot check it. The same is true of the duty-cycle and calendar terms.
-- `model_reliability_growth` is True and inert; it only shapes reliability.
-- `max_mining_fraction` is invisible on beneficiated cislunar cells; a
-  reproduction that checks only those passes without it.
-- Insurance is off for **scope** (correct and not asked), the tanker charge
-  (`charge_tanker_flights` with `escape_direct_launch`) is gated off because it
-  is **wrong** here. Never add either to MODEL.md's corrections list.
-- An upfront cost line is worth about twice its face (contingency and the
-  upfront WACC multiplier); an end-of-mission line its face.
-
-## The model: load-bearing assumptions (do not "fix")
+[spacemission's CLAUDE.md](https://github.com/loggger101/spacemission/blob/main/CLAUDE.md)
+holds them: the defaults that moved and how to reproduce an older number, the
+load-bearing assumptions not to "fix", how to read a result without fooling
+yourself, comparing two runs, the code traps, and what was measured and
+declined. Read it before changing Stage 4 and before explaining a number it
+wrote. The rules that span the stages are these.
 
 - **`delivery_destination` must agree in Stage 2 and Stage 4**
   (`MINERAL_CONFIG` installs the cargo's prices, `CALC_CONFIG` flies it; in `master.py`
@@ -172,161 +148,39 @@ Traps in that table:
   `annual_market_kg` is routed the same way: world production for a commodity
   flown home, the depot's import budget for one sold there. Utility factors
   are the softest input in the model; treat them as a dial.
-- **Cislunar is cheaper to reach than LEO** (an NRHO capture only binds the
-  orbit, at low perigee: `_cislunar_capture_dv_km_s`). **Mars is its own
-  heliocentric transfer**, not a scaled Earth return. Airless destinations
-  ignore `use_aerocapture_return`; elsewhere aerocapture and propulsive capture
-  are both priced per asteroid.
-- **Surface delivery is chained per stage** (`_DELIVERY_LEGS`, from spacecost);
-  never lump it into one burn. Surface prices are marginal-transport lower
-  bounds that include building the expended stages; surfaces rising while
-  orbits fell under spacecost v0.4.0 is correct.
 - **spacecost's `TUG_ISP_S` is 465 s while the hydrolox row says 452**, and the
   GEO deorbit burn is 1,490 m/s against a row of 1,488: both are asserted at
   import rather than derived, because deriving them moves published prices.
   That is a release with a re-measurement, never a tidy-up.
-- **The cargo valuation lives in `spacevalue.cargo`** since calc 1.33.0
-  (phases, refinery, market ceilings, the payload knapsack), moved verbatim;
-  its CLAUDE.md lists the rules not to "fix" (the knapsack, `_phase_value`,
-  `_INSEPARABLE`). A change there that moves a float is a spacevalue release,
-  a repin and a calc bump; its `test_cargo_golden.py` fails first. A
-  refinement moves a number only where a **source** moves it.
-- **The mission architecture is searched per asteroid** (vehicle, propellant,
-  return mode, ISRU, rendezvous apsis, concentration ratio, power source).
-  Add a new choice to the search, never as a catalog-wide `CalcConfig` global,
-  then check never-worse. The apsis is searched (a rule cost 18.5 km/s where
-  perihelion needs 12.1); the concentration ratio is searched and the search
-  always includes **not concentrating** (`beneficiate=False`, which is not
-  ratio 1.0).
-- **Never-worse**: beneficiated <= raw and searched <= N = 1, row by row, max
-  exactly 1.0 where it declines. A widened search making the reported answer
-  worse means it optimises something other than what it reports
-  (`verify.py` check 5). `selection_key` is lexicographic: profit if any
-  candidate is profitable, else cost/revenue.
-- **The plant feeds back into the rocket equation** (payload -> feed -> power
-  -> mass -> payload), solved by fixed-point iteration in `evaluate_combo`.
-  Solar falls 1/r^2; past 3.46 AU an RTG can win, capped by Pu-238 supply
-  (`rtg_max_power_w`). Never price the EP array off the RTG row.
-- **Tank mass scales with volume** (`tank_kg_per_L` per storage class);
-  `t(R - 1) >= 1` means the tank cannot close and the candidate is infeasible.
-- **Delta-v is per asteroid.** If `max_payload_kg`, `vehicle` or `propellant`
-  collapse to one value across a catalog, `use_per_asteroid_dv` is off or the
-  elements are not reaching Stage 4. EP needs `dv_penalty_factor`.
-- **Extraction is rate-limited** by `max_mining_duration_yr`; the haul is
-  derived from whichever cap binds and is **not searched**, so a binding cap
-  sizes the mission (sweep it and look for the plateau).
-- **`trips` is a property of the mission, not the body** (it depends on the
-  stay, which depends on the ratio): never cache it per body.
-- **M-types are not bare metal cores** (Psyche ~3.8-3.9 g/cm^3); do not
-  restore 0.80/5.30.
-- **Composition fractions sum to strictly under 1** in every real class; the
-  residual is valued at a bulk-silicate floor. Check the property, never type
-  the interval (it has been wrong at birth and stale since).
-- **A raw refinery is dearer per kg than Stage 2's deduction** (its plant works
-  a 0.25-year stay, not a fifteen-year life), so the refinery helps
-  concentrating missions and hurts raw ones. Not a defect.
-- **ISRU water is the water phase**, not the ice fraction
-  (`_row_water_fraction`); CO2 and ammonia are not hydrolox. calc sizes an ISRU
-  mission's electric stage on a placeholder load; the derivation mirrors it, and
-  changing that is a model release.
 - **A default run produces zero viable missions.** That is the answer, not a
-  regression.
-
-## Reading a result without fooling yourself
-
-| quantity | it is | it is NOT |
-|---|---|---|
-| the objective | `total_cost_usd / gross_value_usd` | a column (there is no `cost_revenue_ratio`) |
-| a cell's winner | the row minimising it | `df.iloc[0]` (the frame is sorted by `profit_usd`) |
-| `r` in never-worse | lower setting over higher, e.g. benef / raw | the reciprocal |
-| "median improvement" | `median(1 - r)` | `median(1/r - 1)` (1.7x larger) |
-
-- **Quote a population median before claiming the model changed.** Winners
-  move far more than populations, and an unchanged winner is not an unchanged
-  cell (one release moved 1.14% of rows with the winner the same float).
-- **Ask what a sample could have detected.** A clean 65-row sample cannot see a
-  1% population shift; a hash says `MATCH` without saying how many rows backed
-  it.
+  regression. Quote a population median before claiming the model changed:
+  winners move far more than populations.
 - **THE SAMPLING RULE: a sample predicts full-catalog runtime, a ratio between
   two settings, or memory to no better than a factor of ~5, in either
-  direction.** Budget from a measured full run of the same cell. Never compound
-  per-release ratios; a contiguous slice is worse than a stride sample; timing
-  two builds in separate sessions measures the session (interleave them in one
-  process). A wall clock, ratio or count is true only of the release and
-  catalog it names. Runtime constants live in `MEASURED_CELL_SECONDS` (the
-  cislunar cells at the current release: levels for banners) and
-  `MEASURED_DEST_SECONDS` (every destination at one release,
-  `MEASURED_DEST_CALC`: the only source for a cross-destination ratio). Their
-  cislunar rows are two authorities that agree only while one campaign measured
-  both; never derive one from the other. Every printed ratio derives from them.
-- **A diagnostic inherits the shape of the term it watched.** When a term
-  changes, check the diagnostics still **vary**: `saturation_multiplier` is
-  identically 1.0 under `capacity_cap`, `unsold_payload_kg` reads 0 since calc
-  1.22.0 (the mass is in `surplus_payload_kg`). A column built by subtraction
-  needs a floor (milligram), not `> 0`.
-- **Survivor-property columns undercount a constraint**: a ceiling can change
-  the winner while no winning row is bound.
-- **Tightening a constraint can improve a searched row** because the fleet
-  ladder is coarse-then-refine, not exhaustive. Settle it with a
-  fixed-programme comparison (revenue is monotone there) before calling a
-  defect; do not make the ladder exhaustive on a few rows' evidence.
-- **`earth_surface` searched cells sit at `max_fleet_ships` on every row**: they
-  are the ladder's top rung, not optima.
-- **A count is not a test of a gate.** "Zero survive" is a population fact;
-  test whether one wins. An unreachable branch is not a verified branch.
-- **A share measured under a defect is the defect's share.** Re-measure the
-  population at the current release before sizing a change by it.
-- **When every mass in a cascade is off by the same fraction**, look for what
-  set the payload, not the biggest term downstream. Masses agreeing to 1e-5
-  under fifty differing columns means the search landed elsewhere (usually a
-  dial read from the live config), not broken arithmetic.
-- **When a candidate disappears, name the guard that refused it** (trace which
-  `return None` fired under `sys.settrace`) before naming the term that moved
-  it. Adding mass or Delta-v never makes a mission fit.
+  direction.** Budget from a measured full run of the same cell; a wall clock is
+  true only of the release and catalog it names. The runtime constants every
+  banner derives from are spacemission's (`MEASURED_CELL_SECONDS`,
+  `MEASURED_DEST_SECONDS`), and check 9 holds README and the launchers to them,
+  and them to `campaign/logs/`.
 
 ## Verification
 
 | tool | what | notes |
 |---|---|---|
-| `verify.py baseline / check / invariants` | the release checks; list in its own header | full `check` ~30 min; `--skip prune parallel` ~5 min |
-| `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md MODEL.md CLAUDE.md versions.md LESSONS.md` audits a reorganisation for dropped numbers |
-| `.github/workflows/rust.yml` | es_core built on Linux x86-64 and arm64 and held to calc's Python there (catalog-free checks, shadow, e2e, two plants) | same-host agreement only; the full gate stays local |
-| `campaign/bound_destinations.py` | check 8 at every destination, from the cached price release | run after any change to a bound |
+| `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md CLAUDE.md versions.md LESSONS.md` audits a reorganisation for dropped numbers |
+| `py -m pytest tests` | the Stage 4 adapter, `verify_stage2.py` and the split checks of `verify_docs.py` | no tables; seconds |
+| spacemission's `verify.py` | whether a number moved: bit-identity, pruning, parallelism, the mass ledger, never-worse, the bounds | reads this checkout's tables, writes nothing here; full `check` ~30 min |
+| `verify_stage2.py` | the installed price table, recomputed, and every phase resolves to a market | run after a `price_release` or spacevalue repin |
 | `verify_stage1.py` | pinned catalog release vs data contract, and the bytes on disk | never writes the catalog |
 | `tree_check.py` | disk content vs git index (shim over `samebytes.tree`) | run first by every harness |
 | `platform_check.py` | libm/numpy/pandas against `platform_reference.json` (shim over `samebytes.parity`) | a library version is not a defect; `--lock requirements-lock.txt` names which packages differ from the lock |
 | spacesheet's `verification_sheet.py --check` | derives one mission from the equations and holds it to its row | see [The worksheet](#the-worksheet) |
 
-Comparing two runs (`samebytes.frames` does all of this and `verify.py` calls
-it; use it rather than writing a new harness, and read verify.py's header list
-of past harness bugs first):
-- Print a hash **and** a column diff. When they disagree the hash is right and
-  the comparator is broken; "every cell differs at once" is the tell.
-- Strip **both** provenance columns, `pipeline_version` and `catalog_date`
-  (midnight falls mid-run on long cells).
-- In comparisons only, `read_csv(float_precision="round_trip")`. **Never** in
-  Stage 4's loader, where it would move every number.
-- Compare by position (frames come back sorted by the objective), treat `""`
-  and NaN as equal, test text columns with `dtype.kind in "OU"` (pandas 3 reads
-  them as `str`, not `object`).
-- When a release adds a column, hash the **shared** column set and name it
-  (`samebytes.frames.shared_hash`; check 1 prints it when the columns differ).
-- Set `delivery_destination` explicitly; `mining_hardware_kg` is a config
-  constant, not a column; join never-worse pairs at a **matched** row cap.
-- A config field that cells can differ on joins `run_cell`'s explicit resets,
-  or every later cell inherits the previous one's value.
-- `verify.py` builds cells into `.verify/scratch/` (`output_dir`);
-  `input_dir` is untouched. `build_profitability_catalog` writes its CSV as a
-  side effect, so any harness that calls it must redirect `output_dir` or it
-  replaces the live catalog.
-
 What counts as evidence:
-- **Releases are argued from bit-identity.** A refactor that reorders float
-  operations changes the proof even when it changes nothing visible; these
-  were measured and refused for that reason: sorting the phase table at
-  source, rearranging `bracket > 0`, `pd.read_csv(engine="pyarrow")`, a faster
-  CSV writer. A change that only **evicts** (bounding a pure-function memo) is
-  free. `y * 365.25 * 24.0` is not `y * 8766.0`; keep the model's association.
+- **A release that claims no number moved is argued from bit-identity**: a hash
+  **and** a column diff, both provenance columns (`pipeline_version`,
+  `catalog_date`) stripped, read with `float_precision="round_trip"`.
+  `samebytes.frames` does all of it; the rest of the rules are spacemission's.
 - **A check that cannot run never says it passed**, and a skip that fires on
   every run is a check that does not exist. Ask how often it fires.
 - **Feed a new check a wrong answer before trusting its clean line.** Plant the
@@ -360,8 +214,8 @@ What counts as evidence:
 - **Never delete an `asteroid_pipeline/_inputs_backup_<date>*`**: each holds the
   catalog in force until that date, and spacesheet derives an archived row from
   the build its run read.
-- **Changing model code under a spaceruns run** stops its next cell, which is
-  held to one commit: run from a second clone. The names the tool reads here
+- **Changing the pins or `modules/` under a spaceruns run** stops its next
+  cell, which is held to one commit: run from a second clone. The names the tool reads here
   are on `RUNS_READS` in `verify_docs.py` (check 18).
 - **A synced-folder revert** silently undoes uncommitted edits and
   `tree_check.py` stays green (content equals the index). Commit early; audit
@@ -373,9 +227,9 @@ What counts as evidence:
 from the equations and holds it to the row this repository wrote. It reads this
 checkout; its own CLAUDE.md has the rules for editing it.
 
-- **Before merging a calc change**, run its `py verification_sheet.py --check`
-  against this branch, on a row the branch wrote. If an equation changed, its
-  change is ready first and merges just after; a clean run that exits 3 means
+- **Before repinning spacemission to a release that changed the model**, its
+  `py verification_sheet.py --check` must pass on a row the new release wrote.
+  An equation's change is ready there first. A clean run that exits 3 means
   only that its `DERIVES_CALC` is to be raised.
 - **Before a repin of spacecost, spacevalue or the price release**, add the
   new one's date to its in-force registers, and freeze the outgoing Stage 3
@@ -385,113 +239,19 @@ checkout; its own CLAUDE.md has the rules for editing it.
 
 ## Code traps a reader will re-introduce
 
-- `_combo_can_close` and `max_return_payload_kg` are one algebra in two
-  places; change one, re-run the pruned-vs-unpruned diff (`verify.py` check 2).
-  The pre-filter's second stage runs at pass 1's `structure_frac`; with
-  `damp_sizing_loop` on it sizes the EP stage off the **floor** (full-vehicle
-  outbound load plus the empty return vehicle, less 1%), except under ISRU.
-  Pass 1 and that stage are `_pass1_cascade` and `_ep_stage_floor`, which the
-  combo bound reads too; a change there is a change to both pruners.
-- A pre-filter proven against the loop is not proven against the problem: the
-  prune and the loop can be wrong together and check 2 cannot see it.
-- A damped loop must converge; an undamped one may fly its last pass. At step
-  1.0 it assigns, never blends. A strict `>` on a quantity solved to sit on the
-  constraint needs `launch_capacity_rtol`.
-- Adding candidates to a coarse-then-refine search can make rows worse: refine
-  around the best unrepaired rung too.
-- `want_phase` is a short circuit inside the one walk; `totals_only` is an
-  early return with `total_cost` final before it; the prologue tuple's order is
-  load-bearing; `hardware_cost`, `spacecraft_book_value` and `upfront_lines`
-  stay summed term by term.
-- A cached `None` needs a sentinel; NaN and None normalise to one key; use
-  `factorize`, not `unique` plus a dict; give each expanded row its own list;
-  memo on config **values**, never `id(config)`; never memoise a warning path.
-- `maxsize=None` is safe only when you can name the key space's ceiling;
-  otherwise bound it.
-- **The search compares candidate KEYS** (`_cand_key`, calc 1.49.1) and evaluates
-  only the winner in full. A chooser that reads another field of a candidate
-  must add it to `_CAND_KEY_FIELDS` and the key, or it reads a default off
-  every key; `_check_winner` sees winners only.
-- **`sum()` over floats is compensated** (CPython 3.12+, Neumaier); a Rust
-  port of a Python `sum` uses `evaluator::py_sum`, never a plain loop.
-- **The ladder's fleet refinement reads the UNFILTERED fleet ladder**
-  (`_programme_ladder_cached`'s, built before the body-resource budget
-  drops rungs); calc passes it to Rust (`fleet_ladder`, calc 1.49.3) rather
-  than letting Rust derive it from the rungs it was given.
-- **A search candidate Rust evaluates whole runs none of calc's Python**
-  (calc 1.49.4, `es_core.M3fHandle`): a harness wrapping
-  `_evaluate_combo_at_ratio` or anything under it sees only hand-backs.
-  check 8 reads `_ES_FRAME_HOOK`; `calc._NATIVE_FRAME = False` or
-  `ECONOMICSPACE_RUST=0` restores the Python path.
-- **es_core parses each combo once a run** (calc 1.49.15, `_m3f_combo_static`):
-  an entry of `_m3f_combo_dicts` that a body can change goes in the per-body
-  half, or every body after the first reads the first one's.
-- **A native winner is evaluated from its last repair** (calc 1.49.16, `_link`):
-  a new argument a repair passes itself, or a field a frame writes on a repaired
-  answer, joins `_link` in the evaluator and in calc, or the row loses it.
-- **A body's handle is derived from the run's** (calc 1.49.17, `_native_body`):
-  an entry of `_m3f_body_dicts` read off the body joins `with_body` too, and a
-  Delta-v leg or constant joins `src/dv.rs`. `body_ab.py` and `dv_ab.py` see a
-  wrong field that no winner feels; `loop_ab.py` does not.
-- **Stage 4's CSV is written by `es_core.write_csv`** (calc 1.49.9), byte-identical
-  to `to_csv(index=False, lineterminator="\r\n")`. A dtype or an object cell
-  `_native_csv_columns` cannot name hands the whole frame to pandas; teaching
-  it a new one needs `rust/es_core/csv_ab.py` on frames that carry it, under
-  both pandas 2 and 3 (pandas 3 builds text columns as `str`).
-- **Stage 4's result frame is built by `es_core.records_columns`** (calc 1.49.11):
-  exact-float, bool and int64 columns natively, every other column through
-  pandas' own `convert_object_array`, assembled by `arrays_to_mgr`, so the
-  frame is `pd.DataFrame(results)`'s. Rows whose keys differ fall back to
-  pandas; a change to `_records_frame` or a pandas upgrade re-runs
-  `rust/es_core/records_ab.py` under both pandas versions.
-- **`ECONOMICSPACE_CATALOG_CACHE`** (calc 1.49.10, off unless set) hands Stage 4
-  a pickle of the parsed catalog, trusted only while the CSV's and the
-  pickle's sha256 match under the same pandas, numpy and Python. Never a
-  synced or shared folder (it is unpickled); a change to `_read_catalog_csv`
-  re-runs `campaign/catalog_cache_check.py` under both pandas versions. It is
-  keyed by the catalog's path, so each new input folder writes another copy.
-- **A last repair stands in only for a refusal** (calc 1.50.0): an optional
-  repair is solved without it from the top (`_may_finish`), and a refinement
-  centre skips a rescued rung (`_exact`). Discarding a rescued answer on the
-  way out is too late: it has already beaten the ordinary one inside. A held layout is not a bound on the pass-by-pass one, so all
-  three solves stay.
-- **A capped rung the Rust ladder sells never enters `cap_by_programme`**
-  (calc 1.49.2): calc seeds the winner's entry from the ladder's answer, so
-  a change to how `_price_programme` builds that entry changes both.
-- `AsteroidContext` holds only what does not vary with the candidate.
-  Non-electric candidates skip the stage-2 solver.
-- **Market ceilings never reach the sizing path**: `_cargo_water_kg` calls
-  `optimal_payload_mix` inside the power solve with `caps=None`, which must stay
-  bit-identical to the unbounded walk. `caps` is keyed by **market**
-  (`phase_market_key`) and consumed as spent; pass a dict you own. The tiered
-  walk assumes the full-price tier comes first, so `surplus_price_fraction` is
-  clamped twice and refused above 1.0 by `market_config_check`; the tier ledger
-  is written before the `take <= 0` skip.
-- `DELIVERY_ARCHITECTURES` answers per-destination questions
-  (`window_phasing_au`, asserted total). Never write a conditional that names
-  one destination; ask the table.
-- `destination_check`, `stamp_check` and `schema_check` are diagnostics: they
-  name the stale file and the behaviour it reverts. Do not weaken them into
-  generic warnings. Read Stage 4's loader row counts after a Stage 3 change.
-
-## Correctness invariants
-
-- Never build a merge key by stringifying a float column (`"3.0"` joins
-  nothing); go through `Int64`. Read `designation` with `dtype={"designation":
-  str}`; `.astype(str)` afterwards gives `"69260.0"`. Bugs whose dtype is
-  inferred from the data pass on small slices and fail at scale.
-- `str.contains(..., regex=False)` in every lookup.
+- Read `designation` with `dtype={"designation": str}`; `.astype(str)`
+  afterwards gives `"69260.0"`. Never build a merge key by stringifying a float
+  column, and use `str.contains(..., regex=False)` in every lookup.
 - Never `.astype(bool)` on a column a row could leave blank (it reads `"False"`
   and NaN as True); use `_truthy(series, default=...)` or `.ne(True)`.
-- TPS mass is inside the rocket-equation cascade; the return-capsule volume cap
-  binds; propellant made on site is never billed at the propellant table's
-  price (it pays processing energy and a plant on the rig since calc 1.32.0).
-- `hardware_total_kg == mining_hardware_kg (config) + power_system_kg +
-  ep_system_kg + refinery_kg + isru_plant_kg` (`verify.py` check 4). A mass
-  with no price, or a price with no mass, is defect class 1: look there first.
-- A reference row must describe one physical article (argon once had a
-  liquid's density and a gas's zero boil-off).
-- A floor applied before an add-back is not a floor on the sum.
+- Never write a conditional that names one destination; ask
+  `DELIVERY_ARCHITECTURES`, which is asserted total.
+- **`ECONOMICSPACE_CATALOG_CACHE`** names a folder Stage 4 keeps a pickle of
+  the parsed catalog in. Never a synced or shared one: it is unpickled.
+- `destination_check`, `stamp_check` and `schema_check` are Stage 4's, and
+  diagnostics: they name the stale file and the behaviour it reverts. Read
+  Stage 4's loader row counts after a Stage 3 change. `stamp_check` compares
+  with the modules `modules/calc.py` registers.
 
 ## Adding a destination
 
@@ -500,22 +260,22 @@ lists every file it touched.
 
 1. spacecost: `DELIVERY_CHAINS`, `DOWNLEG_DEPARTURE_DV_M_S`, the `TYPED`
    register for any typed burn, tests; release and repin.
-2. calc: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`; check 17
-   holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a name
-   they lack), its return legs in the per-asteroid Delta-v table, capture
-   Delta-v.
+2. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
+   check 17 holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a
+   name they lack), its return legs in the per-asteroid Delta-v table, capture
+   Delta-v, and MODEL.md's destination table; then a release and a repin.
 3. spacevalue: `_DESTINATION_NOTES`, a decided `IN_SPACE_UTILITY_BY_DESTINATION`
    row (an omission silently means the base profile), and an
    `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
    package release, a `prices-*` release, and repins of both here.
 4. spacesheet, all three scripts: the return legs and their labels.
-5. `run.bat` and `run.sh` menus, and MODEL.md's destination table; check 17
-   holds all three. The entry points and dashboard derive from
+5. `run.bat` and `run.sh` menus and README's `delivery_destination` row; check
+   17 holds all three. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.
 6. Not until a cell is measured: `MEASURED_DEST_SECONDS`. A timing run's
    `record.json` is copied from spaceruns into `campaign/logs/` for check 9.
 
-## Stages 1, 2 and 3 live in other repositories
+## The stages live in other repositories
 
 - **Stage 1 downloads a published catalog**; AsteroidCatalog builds and gates
   it. The pinned catalog release is `data-2026-12-03`
@@ -533,15 +293,24 @@ lists every file it touched.
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2 also
   imports spacevalue itself, pinned to tag `v0.9.2`, for the names it re-exports
-  (check 6 recomputes the installed table through them), and Stage 4 imports
-  its `cargo` module, so a repin can move calc's numbers. The pin is typed in
+  (`verify_stage2.py` recomputes the installed table through them), and Stage 4
+  imports its `cargo` module, so a repin can move calc's numbers. The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence.
 - **Stage 3 is an adapter over spacecost, pinned to tag `v0.24.0`**, and
   spacevalue imports `spacecost.delivery` too, so a dropped name fails Stage 2
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
-  Check 7 holds both packages' copies together.
+  Check 7 holds every package's copies together.
+- **Stage 4 is an adapter over spacemission, pinned to tag `v0.1.0`.** The pin is typed in
+  five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
+  prose in README, CITATIONS.md and this sentence; `requirements-rust.txt`
+  builds its Rust from the same tag, and check 7 holds that too.
+- **A model change is four steps**: change, verify and release spacemission; run
+  spacesheet's `--check` on a row the release wrote; repin here with a master
+  release; re-measure if a number moved. **spacemission refuses any spacevalue
+  but its own**, so a spacevalue repin starts with a spacemission release that
+  carries it.
 - **spacevalue names an exact spacecost tag**, so a spacecost-only repin needs a
   pin-only spacevalue patch beside it (cut from the pinned tag, not its main).
 - **A spacecost table change is four steps**: edit there, bump its version if
@@ -560,7 +329,8 @@ lists every file it touched.
 - When a seam changes shape, sweep **both** repos for guards of the old shape;
   a private name consumed across repos needs a tested contract in the repo
   that could delete it (each package's `tests/test_consumer_contract.py` names
-  what this repo reaches; spacecost's names spacevalue's reach too).
+  what this repo reaches; spacecost's names spacevalue's reach too, and
+  spacemission's what spacesheet and spaceruns read through this one).
 
 ## Config and docs discipline
 
@@ -581,7 +351,7 @@ lists every file it touched.
 - **A comment saying two copies must agree is a request for a checker.**
   Derive what agrees, type what does not, and assert the gap.
 - **When a quantity is divided, grep every reader of the whole** and ask which
-  part it meant (the ice fraction stopped being all water at calc 1.24.0).
+  part it meant.
 - **A mechanical pass over every instance assumes they are one kind of thing.**
   Find the member that is not, and diff the **output** (console text included),
   not only the values.
@@ -610,19 +380,18 @@ lists every file it touched.
   and CI's `samebytes hooks check` fails on drift. Never `git stash`. An
   unmappable `.git/index` during a sync clears on its own; do not delete it.
 - Another host (Linux): `lineterminator="\r\n"` is pinned in every CSV writer
-  and in `verify.py` because every committed hash is a hash of CRLF; never
-  "clean it up". `asteroid_pipeline/` is gitignored, so copy it rather than
+  because every committed hash is a hash of CRLF; never "clean it up". `asteroid_pipeline/` is gitignored, so copy it rather than
   regenerate (`run_pipeline.py --check-inputs`). Bit-identity across hosts is
   not promised; `platform_check.py` says whether hashes are comparable.
 
-Entry points (the three that run the model import `master` by name with the
-repo on `sys.path`, which the worker pool needs):
+Entry points (the two that run the model import `master` by name with the
+repo on `sys.path`):
 
 | file | runs the model | what |
 |---|---|---|
 | `run_pipeline.py` | yes | headless CLI; `preflight()`, `check_defaults_preset()`, overwrite prompts |
 | `ui.py` | yes | Streamlit dashboard |
-| `verify.py` | yes | release checks |
+| `verify_stage1.py`, `verify_stage2.py` | no | the two installed releases |
 | `run.bat`, `run.sh` | no | launcher menus over the above; nothing may prompt once an argument is given (`set /p` hangs a scheduled job) |
 | `_START HERE.vbs` | no | double-click entry; starts the dashboard with no console |
 | `launch_ui.py` | no | installs the pinned quietlaunch and hands it `ui.py`; imports nothing from this project, keep it that way |
@@ -643,48 +412,3 @@ Launcher and dashboard traps:
 - The dashboard may run on a different interpreter from `py`
   (`.claude/launch.json` spells one out and rots); check `sys.executable`
   before concluding a package is missing.
-
-## Measured and declined
-
-Count the calls before optimising the callee, price the per-call cost rather
-than the redundancy factor, and re-measure the remainder after taking the
-cheap items; the ranking changes. Each of these looks like a win and is closed:
-
-| item | verdict |
-|---|---|
-| inlining `builtins.max`, `integrity_check`'s second factorize, a `viability_only` path in `max_return_payload_kg`, the prologue hoist | each under ~2% of a run |
-| Parquet instead of CSV | real (19.7 s to 2.1 s) and not taken: it changes Module 1's output contract |
-| quarter ceilings (`Qm/4`) | declined: calibrating a cost model to a desired output. A capacity and a curve's scale parameter are different meanings of one float |
-| `nickel-iron`'s missing market ceiling | declined until `earth_surface` is re-run |
-| ISRU methalox (Sabatier, carbon route) | declined: bound by the rig cap; carbon gasification has no source |
-| a GPU port | the RTX 2080 Ti is 7.6x slower than the CPU at fp64 `exp`; fp32 breaks bit-identity |
-| an exhaustive fleet ladder | declined; the combo bound below prunes instead |
-| memoising `_hold_refining` | bit-identical, and no wall-clock gain: its repeated calls are the cheap early returns |
-| sorting combos by their bound | makes ties depend on the order; the highest bound alone goes first instead (calc 1.49.12) and gets most of what an order could |
-| remembering candidates already evaluated | 47 of 1.8 million repeat one |
-| remembering `programme_options` and the fleet ladder per (trips, dials) in es_core | bit-identical, and no wall-clock gain on a 4,000-row searched sample; a native profile charged them about 5%, which identical-code folding misattributes |
-| refusing a search that finds nothing before its candidates run | its candidates are refused for not converging near a fixed point a few kilograms above zero, not for being infeasible, so no certificate predicts the refusal |
-| pre-sizing es_core's and spacevalue's per-candidate Vecs, and the phase view on the stack (M13) | bit-identical, and no wall-clock gain on a 4,000-row searched sample in ABBA order; AB order credited the second build with the session's warm-up |
-
-**Branch-and-bound over combos is in** (calc 1.41.0, `_combo_key_bound`,
-`prune_dominated_combos`). It is exact only while the bound is admissible, and
-that is a proof, term by term, in its docstring; never approximate a term. An
-output hash cannot certify it (a floor 1.6x too high left a sample's hash
-unchanged), so `verify.py` check 8 asserts it on every solve and every rung and
-must catch a planted floor. A change to a cost line, pass 1's inputs or the
-knapsack re-proves the term it touches; the proof covers WACC off only. The
-highest-bound combo is searched first (the seed, calc 1.49.12): before its
-place a slot is skipped only on `seed_key > bound`, strict, or a tie's winner
-moves. `_payload_bound` (calc 1.49.14) prices the cost at the payload flown and
-rests on the settled launch check, never on the loop converging. **A bound right
-at cislunar can be wrong elsewhere**: after any change to one, run
-`campaign/bound_destinations.py`, since `verify.py` sees one destination.
-
-**So is branch-and-bound over programme rungs** (calc 1.42.0,
-`_rung_gross_ceiling`, `prune_dominated_rungs`): the rung's cost exact, its
-capped sale at a ceiling, the ladder's best rung as the incumbent. The ceiling
-is the uncapped load's POSITIVE-price value, not `gross_base`: the knapsack
-fills through negative prices and a raw hold's `gross_base` prices the residual
-differently, and either can put a capped sale above it. Check 8 audits every
-capped sale; a change to the knapsack, `_capped_sale_value` or the capacity
-branch re-proves it.
