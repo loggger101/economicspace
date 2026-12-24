@@ -1616,6 +1616,24 @@ def repair_chain(rep):
 
 
 def doc_repair_link(out, rep, n, last):
+    """One link of the repair chain (`doc_repair_closed_form`), with the 1%
+    calc 1.50.0's last repair aims under its ceiling."""
+    title, text, lines, cap_row = doc_repair_closed_form(out, rep, n, last)
+    if rep["aim"] != 1.0:
+        exact = rep["refit"]["m_pay"] if "refit" in rep else rep["ceiling"]
+        cap = "m_cap" if last else "m_cap,%d" % n
+        text += (" Three repairs settled a hair over a ceiling, so this one, "
+                 "the last the model tries, aims 1% under it (calc 1.50.0 "
+                 "<em>finish_settle_repairs</em>).")
+        lines.append((cap, "= %s * %s = %s kg"
+                      % (prec(rep["aim"], 6), prec(exact, 15),
+                         prec(exact * rep["aim"], 15)),
+                      "that ceiling, with the last repair's margin"))
+        cap_row[2] = fmt(exact * rep["aim"], 0)
+    return title, text, lines, cap_row
+
+
+def doc_repair_closed_form(out, rep, n, last):
     """(title, paragraph, derivation lines, ceiling row) for one link of the
     repair chain: what solve `n` broke and the ceiling the next solve ran
     under, at that solve's own numbers.  A kind this does not know is a
@@ -2351,6 +2369,23 @@ def tps_block(C):
         ]))
 
 
+def layout_choice(M, pair):
+    """Which engine layout flew and what each mission came to (calc 1.50.0
+    `search_ep_layout`)."""
+    names = {"free": "the lighter of the two on every pass",
+             "one": "one stage throughout", "two": "two units throughout"}
+    return ("the mission was solved to the end three ways, at a cost over "
+            "revenue of %s, and the best flies, the first on a tie: %s, "
+            "which ends on %s"
+            % (", ".join("%s for %s" % (prec(obj, 12) if math.isfinite(obj)
+                                        else "none (it does not close)", name)
+                         for name, obj in zip(names.values(),
+                                              M["layout_pair"])),
+               names[M["layout"]],
+               "the pair of units, whose sum the stage above is" if pair
+               else "the one stage, all of it coming home"))
+
+
 def ep_units_block(C, M):
     """calc 1.47.0 `separate_ep_units` (General_Research rc-246): one stage
     flown home, or one unit per leg, and what flies home.  Empty for a
@@ -2398,13 +2433,16 @@ def ep_units_block(C, M):
     return (para(
         "A stage that burns on the way home has to fly home "
         "(General_Research rc-246). "
-        "The model prices two ways of doing that and flies the one lighter "
-        "at launch: the stage above flown home whole, or an outbound unit "
+        "There are two ways of doing that, and the model flies the %s: "
+        "the stage above flown home whole, or an outbound unit "
         "left at the body with the rig and a smaller return unit that flies "
         "home, the two splitting the thrust time to minimise their launch "
         "mass. A kilogram flown home costs w_ret at launch, one left at the "
         "body costs one. Here %s."
-        % ("the two units are lighter, so they fly, and the stage above is "
+        % ("better mission" if M.get("layout_pair") else
+           "one lighter at launch",
+           layout_choice(M, pair) if M.get("layout_pair") else
+           "the two units are lighter, so they fly, and the stage above is "
            "their sum" if pair else
            "the one stage is lighter, so it flies, and all of it comes home"))
         + deriv(rows))
@@ -3397,7 +3435,8 @@ def s_searches(out):
                         "the full load" if rep is None
                         else "cut for N = %d" % rep["n_over"],
                         "-" if rep is None else prec(rep["budget"], 12),
-                        "-" if rep is None else prec(rep["ceiling"], 12),
+                        "-" if rep is None else prec(
+                            rep["ceiling"] * rep["aim"], 12),
                         prec(ld["m_pay"], 12), "%d" % ld["n"],
                         prec(ld["obj"], 12)
                         + (" &nbsp;<strong>flown</strong>" if ld["won"]

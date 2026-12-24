@@ -918,6 +918,13 @@ def dials_in_force(C):
                               "<i>ep_return_unit_kg</i> (calc 1.47.0 and "
                               "later) and the config allows it; that column "
                               "is compared"),
+        "search_ep_layout": (C["ep_search"], "the row's calc stamp, %s: the "
+                             "flag dates from calc 1.50.0, and from it this "
+                             "process's config is read" % terms["stamp"]),
+        "finish_settle_repairs": (C["finish_repairs"], "the row's calc stamp, "
+                                  "%s: the flag dates from calc 1.50.0, and "
+                                  "from it this process's config is read"
+                                  % terms["stamp"]),
         "scale_tps_with_entry_speed": (C["tps_scaled"], "on only where the "
                                        "row carries <i>tps_frac</i> (calc "
                                        "1.47.0 and later) and the config "
@@ -2885,13 +2892,29 @@ def context(body, archived, tables):
     # Where there is none the two readings bake the same nothing and either is
     # right.  Read from the config, a run with the term off was derived with a
     # 29,585 kg bake it never paid for, and 39 columns DIFFERed.
+    #
+    # 🚨  THAT WAS THE RULE BEFORE CALC 1.35.0.  Since then the flag gates both
+    # waters, so the column is all of them or none: any at all proves the flag
+    # was on.  Read the old way, an ISRU mission whose hold is dry was taken
+    # for a run with the term off, its sizing loop left the bake out of the
+    # plant, and 2014 JB124 at mars_surface flew a lighter one than its run.
+    # Where the row carries neither water nothing was asked, and the config
+    # stands: other rungs of the search may carry some.
     row_lib = archived.get("water_liberated_kg")
     if row_lib is not None and not pd.isna(row_lib):
         row_isru = archived.get("isru_propellant_kg")
         row_isru = (0.0 if row_isru is None or pd.isna(row_isru)
                     else float(row_isru))
-        liberation_on = (float(row_lib) - row_isru * isru_water_per_kg
-                         > UNSOLD_FLOOR_KG)
+        if run_calc_at_least(archived, (1, 35, 0)):
+            held = archived.get("cargo_water_kg")
+            held = 0.0 if held is None or pd.isna(held) else float(held)
+            liberation_on = (
+                float(row_lib) > UNSOLD_FLOOR_KG
+                if row_isru * isru_water_per_kg + held > UNSOLD_FLOOR_KG
+                else bool(cfg.model_water_liberation))
+        else:
+            liberation_on = (float(row_lib) - row_isru * isru_water_per_kg
+                             > UNSOLD_FLOOR_KG)
         if liberation_on != bool(cfg.model_water_liberation):
             import dataclasses
             cfg = dataclasses.replace(cfg, model_water_liberation=liberation_on)
@@ -3819,7 +3842,7 @@ def _ep_leg_unit(C, m_leg, t_leg_yr):
                 m=m_leg, t_yr=t_leg_yr)
 
 
-def _ep_units(C, cas, R):
+def _ep_units(C, cas, R, layout=None):
     """calc 1.47.0 `separate_ep_units` (General_Research rc-246): two electric
     units, one per leg, or the one shared stage flown home, whichever costs
     less launch mass.  calc's `_ep_units_kg`, term for term.
@@ -3836,7 +3859,9 @@ def _ep_units(C, cas, R):
     the part of the stage that flies home: 1.0 for the shared stage, the
     return unit's fraction of the pair otherwise.  With either leg empty, or
     no thrust time, it is the shared stage, flown home only if all of its
-    fuel is the return leg's.
+    fuel is the return leg's.  `layout` holds the choice for a whole solve
+    (calc 1.50.0 `search_ep_layout`), "one" the shared stage, "two" the units;
+    "free", like None, picks the lighter here.
     """
     m_out, m_ret = cas["ep_out"], cas["ep_ret"]
     total_t = C["cfg"].ep_target_thrust_yr
@@ -3863,7 +3888,8 @@ def _ep_units(C, cas, R):
                                                 "ppu", "thruster", "mass")},
                  pair_kg=pair_kg, shared_cost=w_ret * shared["mass"],
                  pair_cost=out["mass"] + w_ret * ret["mass"])
-    if units["shared_cost"] <= units["pair_cost"]:
+    if (layout == "one" if layout in ("one", "two")
+            else units["shared_cost"] <= units["pair_cost"]):
         shared.update(share=1.0, w_ret=w_ret, units=units, flew="shared")
         return shared
     thrust = out["thrust"] + ret["thrust"]
@@ -3990,7 +4016,13 @@ def isru_processing_terms(C, archived):
 def repair_ceiling(rep):
     """The payload ceiling a repair priced the mission again under: the
     closed form at the settled hardware for an overshoot, and the repair's
-    own closed form for the feed budget and the plant ceiling."""
+    own closed form for the feed budget and the plant ceiling.  calc 1.50.0's
+    last repair aims under it, at `aim` of it."""
+    return repair_closed_form(rep) * rep["aim"]
+
+
+def repair_closed_form(rep):
+    """The payload that meets the ceiling a solve broke, before any aim."""
     return rep["refit"]["m_pay"] if "refit" in rep else rep["ceiling"]
 
 
@@ -4005,7 +4037,7 @@ def repair_chain(rep):
 
 
 def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
-                   damped0=0, relax=None, resize=True):
+                   damped0=0, relax=None, resize=True, layout=None):
     """The coupled sizing loop, then the mission actually flown.
 
     Seven quantities in one ring: payload sets the feed, the feed sets the dig
@@ -4027,6 +4059,25 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     settled.
     """
     cfg = C["cfg"]
+    # calc 1.50.0 `search_ep_layout`: the lighter layout of each pass, one
+    # shared stage throughout and one unit per leg throughout are three
+    # missions, each solved and priced whole, and the best on the objective
+    # flies (the first on a tie).  Under ISRU the stage is sized with no return
+    # fuel, where all three are the same mission.
+    if (C["electric"] and C["ep_units"] and C["ep_search"] and layout is None
+            and not C["isru"]):
+        pair = []
+        for how in ("free", "one", "two"):
+            m = mass_and_clock(C, B, DV, ratio, cap, depth, attempt, damped0,
+                               relax, resize, how)
+            got = priced_candidate(C, B, DV, ratio, m, resize)
+            pair.append((got["ladder"]["best"]["obj"] if got
+                         else float("inf"), got))
+        won = min(pair, key=lambda p: p[0])[1]
+        if won is None:
+            return None
+        won["M"]["layout_pair"] = [p[0] for p in pair]
+        return won["M"]
     isru = C["isru"]
     # 🚨  ISRU IS EXEMPT FROM BOIL-OFF, and not as a kindness: the propellant
     # is made at the asteroid on departure rather than held in a tank from
@@ -4124,6 +4175,24 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         return False
 
     feed_budget = C["gr"]["model_isru_feed_budget"]
+    # calc 1.50.0 `finish_settle_repairs`: past the third repair, one more is
+    # tried and aims 1% under the ceiling, and it only ever stands in for a
+    # refusal: the two repairs a mission can fly without are solved without it.
+    last_repair = master._EXACT_REPAIRS + bool(C["finish_repairs"])
+    aim = master._LAST_AIM if depth >= master._EXACT_REPAIRS else 1.0
+
+    def optional(solve):
+        """A repair the mission can do without, solved and priced as it was
+        before the last repair existed (calc's `_may_finish`), or None."""
+        kept = C["finish_repairs"]
+        if not kept:
+            return solve()
+        C["finish_repairs"] = False
+        try:
+            got = priced_candidate(C, B, DV, ratio, solve(), resize)
+        finally:
+            C["finish_repairs"] = kept
+        return None if got is None else got["M"]
 
     def refit_to_feed_budget(payload_kg, fuel_feed, feed_per_payload, f_str,
                              where):
@@ -4138,16 +4207,17 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         per_load = fuel_feed / (payload_kg * (1.0 + f_str) + dry)
         ceiling = ((budget - per_load * dry)
                    / (feed_per_payload + per_load * (1.0 + f_str)))
-        if not 0.0 < ceiling < payload_kg or depth >= 3:
+        if not 0.0 < ceiling < payload_kg or depth >= last_repair:
             return refuse("the ore and the ISRU feed together exceed what the "
                           "rig can dig or the body allows, and no smaller "
                           "payload fits")
         over = {"kind": "feed_budget", "where": where, "m_pay": payload_kg,
                 "fuel_feed": fuel_feed, "feed_per_payload": feed_per_payload,
                 "f_str": f_str, "budget": budget, "per_load": per_load,
-                "ceiling": ceiling, "dry": dry, "prev": attempt}
-        return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                              damped0 + damped, resize=resize)
+                "ceiling": ceiling, "dry": dry, "aim": aim, "prev": attempt}
+        return mass_and_clock(C, B, DV, ratio, ceiling * aim, depth + 1, over,
+                              damped0 + damped, resize=resize,
+                              layout=layout)
 
     def refit_to_plant_ceiling(payload_kg, watts, dig_yr, where):
         """calc v1.38.0 `refit_rtg_ceiling`: the mission again, at the
@@ -4156,7 +4226,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         longer, so the step goes to the floor first and the ceiling step
         follows.  The margin keeps a draw solved at the ceiling from failing
         on its own rounding."""
-        if not C["gr"]["refit_rtg_ceiling"] or depth >= 3:
+        if not C["gr"]["refit_rtg_ceiling"] or depth >= last_repair:
             return refuse("the radioisotope plant exceeds `rtg_max_power_w`")
         scale = min(cfg.rtg_max_power_w / watts,
                     cfg.station_keeping_floor_yr / dig_yr)
@@ -4165,9 +4235,10 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                 "watts": watts, "dig_yr": dig_yr, "scale": scale,
                 "p_max": cfg.rtg_max_power_w,
                 "floor": cfg.station_keeping_floor_yr, "ceiling": ceiling,
-                "prev": attempt}
-        return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                              damped0 + damped, resize=resize)
+                "aim": aim, "prev": attempt}
+        return mass_and_clock(C, B, DV, ratio, ceiling * aim, depth + 1, over,
+                              damped0 + damped, resize=resize,
+                              layout=layout)
 
     while i < limit:
         i += 1
@@ -4202,7 +4273,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                 return None
             continue
         if C["electric"] and C["ep_units"]:
-            ep = _ep_units(C, cas, R)
+            ep = _ep_units(C, cas, R, layout)
             new_share = ep["share"]
         else:
             ep = _ep_stage(C, cas["m_prop_ep"])
@@ -4360,7 +4431,8 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         pair = []
         for how in (False, True):
             m = mass_and_clock(C, B, DV, ratio, cap, depth, attempt,
-                               damped0 + damped, how, resize=resize)
+                               damped0 + damped, how, resize=resize,
+                               layout=layout)
             got = priced_candidate(C, B, DV, ratio, m, resize)
             pair.append((got["ladder"]["best"]["obj"] if got
                          else float("inf"), got))
@@ -4388,12 +4460,12 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     isru_feed_loop, isru_prop_loop = isru_feed, isru_prop
     ore_throughput = max(0.0, throughput - isru_feed)
     ore_mineable = max(0.0, B["mineable"] - isru_feed)
-    if (feed_budget and isru
+    if (feed_budget and isru and depth < master._EXACT_REPAIRS
             and (trial_pay * (ratio if C["beneficiated"] else 1.0) + isru_feed)
             > min(throughput, B["mineable"]) + 1e-6):
-        refit = refit_to_feed_budget(
+        refit = optional(lambda: refit_to_feed_budget(
             trial_pay, isru_feed, ratio if C["beneficiated"] else 1.0, struct,
-            "before settling")
+            "before settling"))
         if refit is not None:
             return refit
     demand = min(cas["m_pay"], ore_mineable)
@@ -4411,12 +4483,13 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
     # is solved again with the volume as its ceiling, so the loop closes on
     # the payload flown.  Where that solve fails the clipped one stands.
     if (C["gr"]["reclose_volume_capped_hold"] and models_boiloff
-            and not demand <= vol_cap and m_pay == vol_cap and depth < 3):
-        again = mass_and_clock(C, B, DV, ratio, vol_cap, depth + 1,
-                               {"kind": "reclose", "m_pay": demand,
-                                "vol_cap": vol_cap, "ceiling": vol_cap,
-                                "prev": attempt},
-                               damped0 + damped, resize=resize)
+            and not demand <= vol_cap and m_pay == vol_cap
+            and depth < master._EXACT_REPAIRS):
+        again = optional(lambda: mass_and_clock(
+            C, B, DV, ratio, vol_cap, depth + 1,
+            {"kind": "reclose", "m_pay": demand, "vol_cap": vol_cap,
+             "ceiling": vol_cap, "aim": aim, "prev": attempt},
+            damped0 + damped, resize=resize, layout=layout))
         if again is not None:
             return again
     feed = (max(min(m_pay * ratio, ore_throughput, ore_mineable), m_pay)
@@ -4467,7 +4540,9 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         draw += (C["dig_wh"] * (feed + isru_feed)
                  + (C["benef_wh"] * m_pay if C["beneficiated"] else 0.0)
                  ) / hours(dig_yr)
-    liberated = isru_water + (water if cfg.model_water_liberation else 0.0)
+    # Before calc 1.35.0 the flag gated the hold's water alone.
+    liberated = (isru_water + water if cfg.model_water_liberation
+                 else 0.0 if C["liberation_whole"] else isru_water)
     if liberated > 0:
         draw += C["water_wh"] * liberated / hours(dig_yr)
     refine = refining_energy(C, m_pay,
@@ -4503,7 +4578,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         # again with that as its ceiling.  Only for a run that did it: a row
         # with no `settle_repairs` column predates the repair, and its run
         # refused here.
-        if C.get("repair") and depth < 3:
+        if C.get("repair") and depth < last_repair:
             refit = _cascade(C, R, hw - carried, f_eff, d0 + carried)
             ceiling = refit["m_pay"] if refit else 0.0
             if 0.0 < ceiling < m_pay:
@@ -4512,9 +4587,10 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                 over = {"m_pay": m_pay, "hw": hw, "f_eff": f_eff,
                         "m_launch": m_launch, "refit": refit,
                         "budget": R["budget"], "carried": carried,
-                        "prev": attempt}
-                return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                                      damped0 + damped, resize=resize)
+                        "aim": aim, "prev": attempt}
+                return mass_and_clock(C, B, DV, ratio, ceiling * aim, depth + 1, over,
+                                      damped0 + damped, resize=resize,
+                              layout=layout)
         return refuse("the launch stack exceeds the vehicle's capacity to LEO")
     # calc v1.45.0 `model_launch_liquid_volume`: the propellant loaded on
     # Earth must fit the fairing at its own density.  Both books are affine
@@ -4524,7 +4600,7 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         room = C["fairing_m3"] * 1000.0 * float(C["pro"]["density_kg_per_L"]
                                                 or 0.0)
         if 0.0 < room < liquid:
-            if depth >= 3:
+            if depth >= last_repair:
                 return refuse("the propellant does not fit the fairing and "
                               "the repair depth is spent")
             per_after = R["k_ret"] * (1.0 + C["tps_frac"]) * (1.0 + f_eff)
@@ -4545,10 +4621,10 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
                     "k_ret": R["k_ret"], "k_out": R["k_out"], "t": R["t"],
                     "m_oprop": m_oprop,
                     "m_rprop": 0.0 if isru else m_rprop,
-                    "ceiling": fit * (1.0 - 1e-9), "prev": attempt}
-            return mass_and_clock(C, B, DV, ratio, fit * (1.0 - 1e-9),
+                    "ceiling": fit * (1.0 - 1e-9), "aim": aim, "prev": attempt}
+            return mass_and_clock(C, B, DV, ratio, fit * (1.0 - 1e-9) * aim,
                                   depth + 1, over, damped0 + damped,
-                                  resize=resize)
+                                  resize=resize, layout=layout)
 
     stay = dig_yr + DV["window_wait"]
     t_out = max(0.5, TAU_CRUISE_FIT_YR_PER_M_S * DV["dv_out"])
@@ -4587,15 +4663,16 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
         # 29.731 m3 where its run, refit, flew 30,223 kg: 32 columns moved.
         usable = 0.25 * C["fairing_m3"]
         if ret_vol > usable:
-            if depth >= 3:
+            if depth >= last_repair:
                 return refuse("the concentrate overfills the hold and the "
                               "repair depth is spent")
             ceiling = m_pay * usable / ret_vol * (1.0 - 1e-9)
             over = {"kind": "volume", "m_pay": m_pay, "ret_vol": ret_vol,
                     "usable": usable, "fairing": C["fairing_m3"],
-                    "ceiling": ceiling, "prev": attempt}
-            return mass_and_clock(C, B, DV, ratio, ceiling, depth + 1, over,
-                                  damped0 + damped, resize=resize)
+                    "ceiling": ceiling, "aim": aim, "prev": attempt}
+            return mass_and_clock(C, B, DV, ratio, ceiling * aim, depth + 1, over,
+                                  damped0 + damped, resize=resize,
+                              layout=layout)
     return {"R": R, "passes": passes, "cascade": cas, "ep": ep, "m_tps": m_tps,
             # calc 1.47.0: the stage's mass that flies home, and its share.
             "carried_ep": carried, "ep_share": ep_share,
@@ -4634,6 +4711,9 @@ def mass_and_clock(C, B, DV, ratio, cap=None, depth=0, attempt=None,
             # calc v1.28.0: the back-offs this solve and any it was repaired
             # from took, and this solve's own, for the page.
             "damped": damped0 + damped, "backoffs": backoffs,
+            # calc 1.50.0: the engine layout the whole solve was held to, None
+            # where every pass picked its own.
+            "layout": layout,
             # calc v1.38.0: None for a loop that settled natively, else which
             # of the two re-solves this is.
             "relaxed": relax}
@@ -5201,17 +5281,21 @@ def priced_candidate(C, B, DV, ratio, M, resize=True):
             per_load = M["isru_feed"] / (M["m_pay"] * (1.0 + f_str) + dry)
             ceiling = ((budget - per_load * dry)
                        / (per + per_load * (1.0 + f_str)))
-            if not 0.0 < ceiling < M["m_pay"] or M["repairs"] >= 3:
+            if (not 0.0 < ceiling < M["m_pay"] or M["repairs"]
+                    >= master._EXACT_REPAIRS + bool(C["finish_repairs"])):
                 continue
+            aim = (master._LAST_AIM if M["repairs"] >= master._EXACT_REPAIRS
+                   else 1.0)
             attempt = {"kind": "feed_budget", "where": "body_budget",
                        "n_over": n, "body_kg": M["body_kg"],
                        "m_pay": M["m_pay"], "fuel_feed": M["isru_feed"],
                        "feed_per_payload": per, "f_str": f_str,
                        "budget": budget, "per_load": per_load,
-                       "ceiling": ceiling, "dry": dry,
+                       "ceiling": ceiling, "dry": dry, "aim": aim,
                        "prev": M.get("repair")}
-            m2 = mass_and_clock(C, B, DV, ratio, ceiling, M["repairs"] + 1,
-                                attempt, M["damped"], resize=False)
+            m2 = mass_and_clock(C, B, DV, ratio, ceiling * aim,
+                                M["repairs"] + 1, attempt, M["damped"],
+                                resize=False, layout=M.get("layout"))
             got = priced_candidate(C, B, DV, ratio, m2, False)
             if got is not None:
                 loads.append(got)
@@ -5258,6 +5342,7 @@ def concentration_sweep(C, B, DV):
     ratio of 1.0: that would still pay the separation recovery loss and the
     array mass for no grade gain.
     """
+    import master
     cfg = C["cfg"]
     best_frac = max(C["phases"], key=lambda p: p[2])[1]
     r_max = max(1.0, min(1.0 / (best_frac * C["recovery"]),
@@ -5278,43 +5363,36 @@ def concentration_sweep(C, B, DV):
     del REFUSAL[:]
     priced = [(kind, r, at(r)) for kind, r in rungs]
     live = [p for p in priced if p[2]]
-    if not live:
-        why = REFUSAL[-1] if REFUSAL else "the cascade refused without saying why"
-        hauled = float(B["mineable"])
-        row_pay = float(C["archived_payload"] or 0.0)
-        hint = ""
-        if row_pay and hauled > row_pay * 1.000001:
-            # ⚠️  THE COMMONEST CAUSE IS A DIAL, NOT THE BODY.
-            # `max_mining_fraction` went 0.05 -> 1.0 in calc 1.23.0 and is read
-            # from the LIVE config, so a row written before that is re-derived
-            # with a haul up to twenty times the one its run took -- and the
-            # stack it builds then fails against the vehicle.  The row's own
-            # payload against this derivation's depletion allowance is what
-            # says so, and it costs nothing to check before blaming the body.
-            hint = ("\n  This derivation allows %.0f kg to be mined and the "
-                    "row hauled %.0f kg.\n  A run made before calc 1.23.0 "
-                    "capped it at 5%% of the body: re-run with\n"
-                    "  --max-mining-fraction 0.05 to derive it as that run "
-                    "did." % (hauled, row_pay))
-        sys.exit("no mission closes on this body at any concentration ratio.\n"
-                 "  The cascade refused because %s.%s" % (why, hint))
-    best_r = min(live, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-    # calc v1.27.0: refine around the best UNREPAIRED rung as well, when it is
-    # a different one, exactly as the model does; see its concentration
-    # search.  Without a repair the two are the same rung.
-    # calc v1.28.0: and around the best UNDAMPED rung, in the slot the overall
-    # winner held, so a sweep that damped nothing walks v1.27.0's ratios.
-    whole = [p for p in live
-             if not p[2]["M"]["repairs"] and not p[2]["M"]["damped"]]
-    old_r = (min(whole, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-             if whole else None)
-    undamped = [p for p in live if not p[2]["M"]["damped"]]
-    und_r = (min(undamped, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-             if undamped else best_r)
-    centres = ([old_r, und_r] if old_r is not None and old_r != und_r
-               else [und_r])
-    if best_r not in centres:
-        centres.append(best_r)
+    # Where no rung closes there is nothing to refine around, and the model
+    # goes on past the purity bound all the same: 618019 at lunar_surface
+    # closes at 50 and nowhere below, and this stopped here and refused it.
+    centres = []
+    if live:
+        best_r = min(live, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+        # calc v1.27.0: refine around the best UNREPAIRED rung as well, when it is
+        # a different one, exactly as the model does; see its concentration
+        # search.  Without a repair the two are the same rung.
+        # calc v1.28.0: and around the best UNDAMPED rung, in the slot the overall
+        # winner held, so a sweep that damped nothing walks v1.27.0's ratios.
+        whole = [p for p in live
+                 if not p[2]["M"]["repairs"] and not p[2]["M"]["damped"]]
+        old_r = (min(whole, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                 if whole else None)
+        # calc 1.50.0: and neither of those two centres is a rung the last repair
+        # rescued (it was refused before), nor is `ex_r`, the overall winner less
+        # such rungs, refined around beside the overall one.
+        exact = [p for p in live
+                 if p[2]["M"]["repairs"] <= master._EXACT_REPAIRS]
+        ex_r = (min(exact, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                if exact else best_r)
+        undamped = [p for p in exact if not p[2]["M"]["damped"]]
+        und_r = (min(undamped, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                 if undamped else ex_r)
+        centres = ([old_r, und_r] if old_r is not None and old_r != und_r
+                   else [und_r])
+        for r in (ex_r, best_r):
+            if r not in centres:
+                centres.append(r)
     step = r_max ** (1.0 / (steps - 1))
     for centre in centres:
         for op, ratio in (("/", centre / step ** 0.5),
@@ -5340,14 +5418,37 @@ def concentration_sweep(C, B, DV):
                    for i in range(1, steps))
         live_past = [p for p in past if p[2]]
         if live_past:
-            best_past = min(live_past,
-                            key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
-            for op, ratio in (("/", best_past / past_step ** 0.5),
-                              ("*", best_past * past_step ** 0.5)):
-                if lo <= ratio <= top:
-                    priced.append(("past refine", ratio, at(ratio)))
-                    how.append(dict(kind="refine", centre=best_past, op=op,
-                                    step=past_step))
+            exact = [p for p in live_past
+                     if p[2]["M"]["repairs"] <= master._EXACT_REPAIRS]
+            for centre in dict.fromkeys(
+                    min(some, key=lambda p: p[2]["ladder"]["best"]["obj"])[1]
+                    for some in (exact, live_past) if some):
+                for op, ratio in (("/", centre / past_step ** 0.5),
+                                  ("*", centre * past_step ** 0.5)):
+                    if lo <= ratio <= top:
+                        priced.append(("past refine", ratio, at(ratio)))
+                        how.append(dict(kind="refine", centre=centre, op=op,
+                                        step=past_step))
+    if not any(p[2] for p in priced):
+        why = REFUSAL[-1] if REFUSAL else "the cascade refused without saying why"
+        hauled = float(B["mineable"])
+        row_pay = float(C["archived_payload"] or 0.0)
+        hint = ""
+        if row_pay and hauled > row_pay * 1.000001:
+            # ⚠️  THE COMMONEST CAUSE IS A DIAL, NOT THE BODY.
+            # `max_mining_fraction` went 0.05 -> 1.0 in calc 1.23.0 and is read
+            # from the LIVE config, so a row written before that is re-derived
+            # with a haul up to twenty times the one its run took -- and the
+            # stack it builds then fails against the vehicle.  The row's own
+            # payload against this derivation's depletion allowance is what
+            # says so, and it costs nothing to check before blaming the body.
+            hint = ("\n  This derivation allows %.0f kg to be mined and the "
+                    "row hauled %.0f kg.\n  A run made before calc 1.23.0 "
+                    "capped it at 5%% of the body: re-run with\n"
+                    "  --max-mining-fraction 0.05 to derive it as that run "
+                    "did." % (hauled, row_pay))
+        sys.exit("no mission closes on this body at any concentration ratio.\n"
+                 "  The cascade refused because %s.%s" % (why, hint))
     winner = min((p for p in priced if p[2]),
                  key=lambda p: p[2]["ladder"]["best"]["obj"])
     assert len(how) == len(priced)
@@ -5725,6 +5826,13 @@ def build(archived, label, body=None, run_beneficiated=None):
     C["heritage_waves"] = run_calc_at_least(archived, (1, 35, 0))
     C["ep_units"] = (archived is not None and "ep_return_unit_kg" in archived
                      and bool(getattr(C["cfg"], "separate_ep_units", False)))
+    # calc 1.50.0: the layout solved to the end each way, and the last repair.
+    # No column, so the row's calc stamp says whether its run had them.
+    C["ep_search"], C["finish_repairs"] = (
+        run_calc_at_least(archived, (1, 50, 0))
+        and bool(getattr(C["cfg"], f, False))
+        for f in ("search_ep_layout", "finish_settle_repairs"))
+    C["liberation_whole"] = run_calc_at_least(archived, (1, 35, 0))
     C["carry_ep_home"] = (run_calc_at_least(archived, (1, 39, 0))
                           and bool(getattr(C["cfg"], "carry_ep_home", False)))
     C["tps_scaled"] = (archived is not None and "tps_frac" in archived
@@ -6328,6 +6436,10 @@ BORROWED = {
         "shape", "the fleet refinement pass around the coarse winner"),
     "_DAMP_MIN_STEP": (
         "shape", "how far the damped sizing loop backs off before it refuses"),
+    "_EXACT_REPAIRS": (
+        "shape", "how many repairs aim at the ceiling itself; each is solved here"),
+    "_LAST_AIM": (
+        "data", "the share of the ceiling the repair after those aims at"),
     "_DAMP_EXTRA_PASSES": (
         "shape", "the passes the sizing loop is given once it has backed off"),
     "_G_SI": ("data", "the gravitational constant, for the surface-escape "

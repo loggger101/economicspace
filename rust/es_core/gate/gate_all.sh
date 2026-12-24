@@ -39,6 +39,9 @@ RAW="--destination $DEST --raw --search"
 # the cislunar beneficiated winners a repair marks volume_fits = False (calc
 # 1.49.16), which a stride almost never meets; the planted link needs them
 UNFIT="2016 HQ19,2014 GF1,2013 UJ9,162695,280244,523667,2005 DD,279744,2021 UG3,25330,2025 NK497,2025 MU396,2025 MC403,2015 FQ561,2025 NG550,2016 GH370,2025 MD399,2012 DR32,7753,162913"
+# cislunar bodies whose flown mission a repair it can do without would change,
+# were that repair given the last one too (calc 1.50.0, `_may_finish`)
+OPTIONAL="829154,2023 TZ112,2015 AR89,2023 TZ199,2008 RK189,461460,2025 NL519,461082"
 
 date; hostname
 for f in "$OUT/asteroid_catalog.csv" "$W/cap_ben.pkl" "$W/cap_raw.pkl" "$W/cap_pro_cis.pkl" "$W/cap_pro_dials.pkl" "$W/cap_pro_mars.pkl"; do
@@ -63,7 +66,7 @@ rm -rf "$B"; mkdir -p "$B"
 cd "$REPO/rust/es_core"
 export CARGO_TARGET_DIR="$HOME/.cargo-target/es_core"
 python -m maturin build --release -o "$B/good" < /dev/null 2>&1 | tail -1
-ES_PLANTS="planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f planted_search_defect planted_prefilter_defect planted_bound_defect planted_loop_skip planted_csv_defect planted_records_defect planted_prep_defect planted_link_defect planted_body_defect planted_dv_defect"
+ES_PLANTS="planted_defect planted_loop_defect planted_ladder_defect planted_memo_defect planted_knapsack_defect planted_hook_defect planted_capped_defect planted_prologue_defect planted_sec_m3a planted_sec_m3b planted_sec_m3c1 planted_sec_m3c2a planted_sec_m3c2b planted_sec_m3d planted_helper_defect planted_sec_m3e planted_sec_m3f planted_search_defect planted_prefilter_defect planted_bound_defect planted_loop_skip planted_csv_defect planted_records_defect planted_prep_defect planted_link_defect planted_layout_defect planted_aim_defect planted_optional_defect planted_body_defect planted_dv_defect"
 for f in $ES_PLANTS; do
   python -m maturin build --release --features $f -o "$B/$f" < /dev/null 2>&1 | tail -1
 done
@@ -119,7 +122,7 @@ $PY rust/es_core/capture_sections.py --check "$W/cap_sections.pkl.gz" < /dev/nul
 
 echo "== STEP M3a: the evaluator to the loop's call, against live frames, then fuzzed"
 VS="rust/es_core/verify_sections.py"
-$PY $VS --m3a "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3A|^REFUSE|^BACK|^VERDICT"; rec m3a_live 0 ${PIPESTATUS[0]}
+$PY $VS --m3a "$OUT" 12 $BEN < /dev/null 2>&1 | grep -E "^M3A|^REFUSE|^SPLIT|^BACK|^VERDICT"; rec m3a_live 0 ${PIPESTATUS[0]}
 $PY $VS --m3a "$OUT" 3 --set prune_infeasible_combos=False --set prune_dominated_combos=False $BEN < /dev/null 2>&1 | grep -E "^M3A|^PATHS|^VERDICT"; rec m3a_live_coast 0 ${PIPESTATUS[0]}
 $PY $VS --m3a-fuzz "$OUT" 4 20000 $BEN < /dev/null 2>&1 | grep -E "^M3AFUZZ|^VERDICT"; rec m3a_fuzz 0 ${PIPESTATUS[0]}
 echo "== STEP M3b: the loop called natively and the exits after it, against live frames"
@@ -264,6 +267,17 @@ $PY rust/es_core/loop_ab.py --expect-defect "$OUT" 40 $BEN < /dev/null 2>&1 | gr
 echo "== STEP plant: planted_link_defect (the winner's last frame evaluated without its volume_fits mark)"
 inst_es planted_link_defect
 $PY rust/es_core/loop_ab.py --expect-defect --bodies "$UNFIT" "$OUT" 1000 --destination cislunar --beneficiated --no-search < /dev/null 2>&1 | grep -E "^LOOP_AB|^PLANT"; rec plant_link 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_layout_defect (the native split never tries a unit per leg, calc 1.50.0)"
+inst_es planted_layout_defect
+$PY $VS --m3f "$OUT" 6 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3F|^PLANT"; rec plant_layout 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_aim_defect (the native last repair aims half a percent off)"
+inst_es planted_aim_defect
+$PY $VS --m3f "$OUT" 6 --expect-defect $BEN < /dev/null 2>&1 | grep -E "^M3F|^PLANT"; rec plant_aim 0 ${PIPESTATUS[0]}
+echo "== STEP plant: planted_optional_defect (an optional repair is given the last one too)"
+inst_es good
+$PY rust/es_core/loop_ab.py --bodies "$OPTIONAL" "$OUT" 1000 --destination cislunar --beneficiated --search < /dev/null 2>&1 | grep -E "^LOOP_AB"; rec optional_bodies 0 ${PIPESTATUS[0]}
+inst_es planted_optional_defect
+$PY rust/es_core/loop_ab.py --expect-defect --bodies "$OPTIONAL" "$OUT" 1000 --destination cislunar --beneficiated --search < /dev/null 2>&1 | grep -E "^LOOP_AB|^PLANT"; rec plant_optional 0 ${PIPESTATUS[0]}
 echo "== STEP plant: planted_body_defect (every body keeps the first one's synodic period)"
 inst_es planted_body_defect
 $PY rust/es_core/body_ab.py --expect-defect "$OUT" 40 $BEN < /dev/null 2>&1 | grep -E "^BODY_AB|^PLANT"; rec plant_body 0 ${PIPESTATUS[0]}

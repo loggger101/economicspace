@@ -77,12 +77,13 @@ const F_INT_OK: [&str; 19] = [
     "water_wh", "plant_w_per_kg", "rtg_max_power_w", "mining_hardware_kg",
     "return_vehicle_dry_kg",
 ];
-const B_NAMES: [&str; 17] = [
+const B_NAMES: [&str; 19] = [
     "models_boiloff", "is_electric", "isru", "beneficiate", "power_is_rtg",
     "damp", "relax", "carry_ep_home", "model_isru_feed_budget",
     "size_ep_on_flown_load", "model_raw_excavation_power",
     "model_water_liberation", "model_volatile_containment",
     "refit_rtg_ceiling", "has_refinery", "has_phases", "separate_ep",
+    "hold_one", "hold_two",
 ];
 // Non-float inputs.
 const O_PAYLOAD_CAP: &str = "payload_cap_kg";
@@ -173,6 +174,8 @@ fn slot(name: &str) -> Option<Slot> {
         "has_refinery" => Slot::B(14),
         "has_phases" => Slot::B(15),
         "separate_ep" => Slot::B(16),
+        "hold_one" => Slot::B(17),
+        "hold_two" => Slot::B(18),
         O_PAYLOAD_CAP => Slot::Cap,
         O_HOLD_REFINING => Slot::Hold,
         O_CARGO_WATER => Slot::Water,
@@ -578,7 +581,8 @@ fn py_sqrt(x: f64) -> Option<f64> {
 
 /// `_ep_units_kg` (calc 1.47.0, `separate_ep_units`, rc-246): two units, one
 /// per leg, or the one shared stage flown home, whichever costs less launch
-/// mass.  `m_out`, `m_ret` are the loads it reads off its cascade argument
+/// mass; `hold_one` and `hold_two` (calc 1.50.0) hold the choice for the whole
+/// solve.  `m_out`, `m_ret` are the loads it reads off its cascade argument
 /// (`dict(cascade, **flown)` on the flown-load path), `k_ret`, `r_ret` that
 /// cascade's.  Returns (ep_system_kg, ep_power_w, ep_thrust_n, ep_thrust_yr,
 /// return_share).
@@ -603,7 +607,8 @@ fn ep_units(
     let (ret_kg, ret_w, ret_n) = ep_leg(g0, m_ret, t_ret, x)?;
     let total_kg = out_kg + ret_kg;
     let (shared_kg, shared_w, shared_n, shared_yr) = ep_stage(g0, m_out, m_ret, x)?;
-    if w_ret * shared_kg <= out_kg + w_ret * ret_kg {
+    let (hold_one, hold_two) = (x.b[b_idx("hold_one")], x.b[b_idx("hold_two")]);
+    if hold_one || (!hold_two && w_ret * shared_kg <= out_kg + w_ret * ret_kg) {
         return Some((shared_kg, shared_w, shared_n, shared_yr, 1.0));
     }
     let share = if total_kg > 0.0 { py_div(ret_kg, total_kg)? } else { 0.0 };

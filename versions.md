@@ -24,6 +24,7 @@ one that does not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500)
 - [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917)
 - [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916)
 - [master v1.100.3](#master-v11003)
@@ -181,8 +182,8 @@ one that does not say is not to be used.
 | 1 | `modules/catalog.py` | **1.13.0** | v1.13.0, `data-2026-12-03`: AKARI AcuA and Gaia DR4 as fifth and sixth sources, 23,904 bodies typed from a Gaia spectrum, two provenance labels and 31 columns added; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.11.0, `data-2026-11-13`: an identity read by its grammar, a sigma kept with the value it came from, an orbit taken whole from one source, NEOWISE fits pooled once, the diameter floor applied last; two columns added (`orbit_provider`, `element_epoch_timescale`); see [master v1.76.0](#master-v1760--catalog-v1110). v1.10.0, `data-2026-10-21b`: the S complex, Q, K and L carry PGM factors computed from CI bulk over their metal fraction (1.9.0), D, Z, T and P Tagish Lake's carbon (1.10.0), and Eros, Vesta and Bennu their spacecraft shape volumes; no column added. The stamp is [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog)'s data contract; since master v1.34.0 Stage 1 installs a published release of that catalog and checks the contract rather than stamping it |
 | 2 | `modules/mineral_value.py` | **1.23.0** | v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.32.0** | v1.32.0, spacecost v0.24.0: xenon's tank as Dawn flew it, two cells; see [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](#master-v11000--transportation-v1320--calc-v14913). v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
-| 4 | `modules/calc.py` | **1.49.17** | v1.49.17, a body's handle and its Delta-v options come from Rust, and no number moves; see [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917). v1.49.16, rows are read a column at a time and a winner is evaluated once, and no number moves; see [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916). v1.49.15, a run's combos are parsed once, and no number moves; see [master v1.100.2 / calc v1.49.15](#master-v11002--calc-v14915). v1.49.14, the combo bound prices the cost at the payload flown, and no number moves; see [master v1.100.1 / calc v1.49.14](#master-v11001--calc-v14914). v1.49.13, only its stamp, because the numbers under it move with the xenon tank; see [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](#master-v11000--transportation-v1320--calc-v14913). v1.49.12, the combo with the highest bound is searched first, and no number moves; see [master v1.99.16 / calc v1.49.12](#master-v19916--calc-v14912). v1.49.11, Stage 4's result frame is built by es_core, the frame pandas builds, and no number moves; see [master v1.99.14 / calc v1.49.11](#master-v19914--calc-v14911). v1.49.10, an opt-in cache of the parsed catalog, and no number moves; see [master v1.99.9 / calc v1.49.10](#master-v1999--calc-v14910). v1.49.9, Stage 4's CSV is written by es_core, byte-identical, and no number moves; see [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499). v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
-| - | `master.py` | **1.100.5** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| 4 | `modules/calc.py` | **1.50.0** | v1.50.0, the electric stage's layout is solved to the end each way and a last settle repair aims under its ceiling, so default numbers move; see [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500). v1.49.17, a body's handle and its Delta-v options come from Rust, and no number moves; see [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917). v1.49.16, rows are read a column at a time and a winner is evaluated once, and no number moves; see [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916). v1.49.15, a run's combos are parsed once, and no number moves; see [master v1.100.2 / calc v1.49.15](#master-v11002--calc-v14915). v1.49.14, the combo bound prices the cost at the payload flown, and no number moves; see [master v1.100.1 / calc v1.49.14](#master-v11001--calc-v14914). v1.49.13, only its stamp, because the numbers under it move with the xenon tank; see [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](#master-v11000--transportation-v1320--calc-v14913). v1.49.12, the combo with the highest bound is searched first, and no number moves; see [master v1.99.16 / calc v1.49.12](#master-v19916--calc-v14912). v1.49.11, Stage 4's result frame is built by es_core, the frame pandas builds, and no number moves; see [master v1.99.14 / calc v1.49.11](#master-v19914--calc-v14911). v1.49.10, an opt-in cache of the parsed catalog, and no number moves; see [master v1.99.9 / calc v1.49.10](#master-v1999--calc-v14910). v1.49.9, Stage 4's CSV is written by es_core, byte-identical, and no number moves; see [master v1.99.8 / calc v1.49.9](#master-v1998--calc-v1499). v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](#master-v1620--calc-v1350) |
+| - | `master.py` | **1.101.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass, never a table.** This one has rotted before: the README's copy read
@@ -301,6 +302,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500) | 2026-12-23 | **The engine layout is searched, and a mission a hair over its ceiling is not refused**: the default cell at all eight destinations again; every winner stands, 225,453 more missions close, none is lost, and 12 of 6,626,355 are worse, by at most 0.7% |
 | [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917) | 2026-12-22 | **A body's handle and its Delta-v options come from Rust**: the full raw cislunar cell went from about 200 s to 172 s, run back to back; no number moves |
 | [master v1.100.4 / calc v1.49.16](#master-v11004--calc-v14916) | 2026-12-22 | **Rows are read a column at a time, and a winner is evaluated once**: 26 to 33 s off each full cislunar cell, run back to back; no number moves |
 | [master v1.100.3](#master-v11003) | 2026-12-22 | **The xenon tank's full cells**: the default cell at all eight destinations; every winner stands, `leo` alone moves (17.5554x), and 71,870 of 6,698,073 missions no longer close; no stamp moved |
@@ -437,6 +439,103 @@ moved in that release.
 fields and output columns the release added**; that is the schema history, and
 it lives in [Module changelogs](#module-changelogs) below, one section per
 module in numeric order.
+
+## master v1.101.0 / calc v1.50.0
+
+**The engine layout is searched, and a mission a hair over its ceiling is not
+refused.** Default numbers move. Two faults of the sizing loop, both found by
+tracing the bodies that seemed to gain from a heavier xenon tank in
+[master v1.100.3](#master-v11003).
+
+- **The layout was chosen inside the loop** (`search_ep_layout`). Since calc
+  1.47.0 an electric mission flies one shared stage home or a unit per leg,
+  whichever is lighter. That was decided afresh on every pass, on loads that had
+  not settled, so the loop could hold to one stage that never closes while two
+  units would fly. A candidate is now solved to the end three ways, the choice
+  made each pass, one stage throughout, two units throughout, and the best of
+  the three missions flies, the first on a tie. The pass-by-pass solve stays
+  because its last passes can settle on a stack neither held one reaches.
+  Under ISRU without `size_ep_on_flown_load` the three are one mission, and it
+  is solved once.
+- **A mission was refused for a hair** (`finish_settle_repairs`). A mission that
+  settles over a ceiling is solved again at the payload that meets it, and that
+  solve can settle over in turn; after three it was refused, once under a
+  millionth over the vehicle's capacity. A fourth repair now aims 1% under the
+  ceiling, the loop's own tolerance. It stands in only for a refusal: a repair
+  the mission could do without is solved without it, and the ratio search's older
+  refinement centres pass over a rung it rescued.
+- **That rule was wrong in the first full run of this release, and the population
+  showed it.** An optional repair was solved with the fourth one available and
+  its answer dropped afterwards if rescued. Inside, a rescued answer could
+  already have beaten the ordinary one on score, and both were lost. Every winner
+  stood and `verify.py`, the gate and the bounds all passed, but 556 bodies got
+  worse, 417 of them at `geo`. Solved without it instead, 12 of those 556 are
+  still worse. The figures below are a second full run.
+- **2020 WZ1 at `cislunar`**, the furthest mover of that release, was refused at
+  most tank weights and cost 61,819x at 0.0383 kg/L; with both layouts priced it
+  flies at 429x to 639x and only gets dearer as the tank gets heavier.
+- **Both flags off give calc 1.49.17's rows to the bit.**
+- **`_payload_bound` prices two units** wherever it priced one stage flown home,
+  because both can now fly there.
+- **The wheel and calc must match**: calc refuses an es_core without
+  `LoopGrid.SEARCHES_LAYOUT` and says to rebuild it.
+- **Two older faults of the calculation pages** went with it, and no row moves:
+  they read the water bake as calc 1.34.0 did, and stopped the concentration
+  search at purity where the search goes on when nothing below it closes.
+
+The default cell (concentrate, programme search on) at every destination over
+the whole catalog, paired by body against run13's (calc 1.49.13; no stamp
+between the two moved a number):
+
+| destination | best before | best now | median body before | now | bodies before | gained | no longer close | better by over 1% | worse |
+|---|---|---|---|---|---|---|---|---|---|
+| `mars_surface` | 1.6042x | 1.6042x | 3.7760x | 3.8273x | 865,533 | 17,958 | 0 | 44,512 | 0 |
+| `lunar_surface` | 2.7878x | 2.7878x | 20.9825x | 21.5283x | 637,179 | 7,215 | 0 | 5,149 | 0 |
+| `mars_orbit` | 4.6088x | 4.6088x | 16.5870x | 17.0653x | 918,582 | 38,097 | 0 | 17,637 | 1 |
+| `cislunar` | 4.9030x | 4.9030x | 33.2472x | 33.5709x | 796,503 | 10,844 | 0 | 7,573 | 0 |
+| `geo` | 6.9903x | 6.9903x | 157.6972x | 163.5898x | 805,580 | 21,747 | 0 | 48,682 | 4 |
+| `gto` | 9.4187x | 9.4187x | 185.6148x | 191.9546x | 866,236 | 42,056 | 0 | 23,153 | 3 |
+| `leo` | 17.5554x | 17.5554x | 97.1006x | 100.1310x | 864,679 | 42,356 | 0 | 37,711 | 2 |
+| `earth_surface` | 5,935.04x | 5,935.04x | 44,085.41x | 46,017.80x | 872,063 | 45,180 | 0 | 43,862 | 2 |
+
+- **Every winner is the same body on the same mission**, at the same value. No
+  body is profitable anywhere.
+- **225,453 more missions close and none is lost.** 38,381 of them are among the
+  71,870 that [master v1.100.3](#master-v11003) reported lost to the heavier
+  xenon tank, so the search lost those, not the tank. The other 33,489 still do
+  not close, 29,911 of them at `lunar_surface`.
+- **The median body rises because dear bodies joined the count**, not because
+  any got dearer: the paired median is 1.0 at every destination, and the bodies
+  gained are far dearer than the rest (a median 1,553x at `cislunar`). The
+  bodies both runs evaluated have a `cislunar` median of 33.2458x now.
+- **243,851 bodies improve**, 186,130 of them by more than a tenth.
+- **12 bodies are worse**, by 0.7% at most. Each keeps its vehicle and
+  propellant and lands on another concentration ratio, which is where a
+  coarse-then-refine search can settle differently when its candidates change.
+- **110,322 winning rows fly the last repair** (`settle_repairs` above 3).
+
+- **Never-worse is a property of each candidate**, not of a coarse-then-refine
+  search over them.
+- **Not re-run**: the other twenty-four cells are run12's, without the flown
+  xenon tank or these two rules.
+
+| check | result |
+|---|---|
+| `verify_sections.py`, every section, live and fuzzed; `loop_ab`, `frame_ab`, `prefilter_ab`, `bound_ab`, `body_ab`, `dv_ab` | the whole gate, 117 steps: 113 passed and 4 replays of inner frames failed, because the replay never told Rust a frame had been solved without the last repair. The replay fixed, all 31 steps that run it pass, those 4 included. No model or Rust code changed between the two, and a normal run enters Rust only where that repair is allowed |
+| `m3a_fuzz` | failed once in that batch of 31 with its output discarded, cause unknown; passed in the whole gate and in three repeats, 20,000 cases identical each time |
+| `planted_layout_defect`, `planted_aim_defect`, `planted_optional_defect` | all caught |
+| `verify.py check` (Rust mode) against a calc 1.49.17 baseline, both fields False | check 1 `MATCH` on all four cells |
+| the same, both fields True | check 1 differs, as it must; every other check passes, prune on and off and serial against parallel included |
+| `campaign/bound_destinations.py` | the bounds hold at all eight destinations; at `earth_surface` no capped sale binds, so the rung ceiling is untested there, as before |
+| `verification_sheet.py --check` on winners of calc 1.26.0, 1.34.0 and 1.49.13 | every compared column bit-exact |
+| the same on this release's eight winners | all pass; 96 of 96 derived quantities bit-exact on each |
+
+- **No wall clock is recorded**: the cells ran at idle priority, at first beside
+  other work. Expect a run to cost more than at calc 1.49.17, since an electric
+  candidate can now be solved three times; `MEASURED_CELL_SECONDS` still holds
+  calc 1.49.10's figures.
+- Each cell's record, with the archive's sha256, is
+  [`campaign/logs/run14_layout_calc-1.50.0.record.json`](campaign/logs/run14_layout_calc-1.50.0.record.json).
 
 ## master v1.100.5 / calc v1.49.17
 
@@ -575,8 +674,14 @@ body. Nothing in the model changes here: this replaces the samples
   differently there. **It is erratic at the edge, not a gain**: 2020 WZ1, the
   furthest mover at `cislunar`, flown alone at six tank weights, closes at
   0.0382 and 0.0383 kg/L (61,819x and 71,778x), at none of 0.045, 0.055 and
-  0.07, and again at 0.0953 (1,989x). Which guard refuses it in between has not
-  been traced, nor have the other movers been flown this way.
+  0.07, and again at 0.0953 (1,989x).
+- **Corrected in [master v1.101.0](#master-v11010--calc-v1500): both the tail and
+  some of the losses were the search's, not the tank's.** The sizing loop could
+  hold to an engine layout that never closes, and refused a mission that
+  settled a hair over the vehicle's capacity after three repairs. Which
+  missions fell to either changed with the tank, so a heavier one could rescue
+  a body as well as lose one, and the last column of this table is higher than
+  the tank alone would make it.
 - **No wall clock is recorded**: the cells ran at idle priority beside other
   work, so runtimes stay run12's.
 - Each cell's record, with the archive's sha256, is
@@ -15505,6 +15610,12 @@ high-inclination arrival. No config field or output column moved, and
 - **No number moves.**
 - calc passes `sale_terms`, `surplus_frac`, `engineered` and `sale_hook` to `ProgrammeLadder.run`, and seeds `cap_by_programme` with the winner's native sale; new module global `_ES_SALE_HOOK` (verify.py check 8 only).
 - **No new config field, function or output column.** Pairs with an `es_core` built at this commit.
+
+**`1.50.0`  The engine layout is searched, and a last repair aims under its ceiling.** Full write-up: [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500).
+- **Default numbers move.** `search_ep_layout=False` and `finish_settle_repairs=False` give calc 1.49.17's rows to the bit.
+- Two new config fields, those two, both True. `settle_repairs` can now read 4: the row was rescued by the last repair and flies up to 1% under its ceiling.
+- `_evaluate_combo_at_ratio` and `_ep_units_kg` take the layout (`_ep_layout`, `layout`), and `_link` carries it; `_may_finish` says whether a solve may use the last repair; new functions `_exact` and `_max_settle_repairs`.
+- **No new output column.** Pairs with an `es_core` built at this commit: an older one is refused.
 
 **`1.49.17`  A body's handle and its Delta-v options from Rust.** Full write-up: [master v1.100.5 / calc v1.49.17](#master-v11005--calc-v14917).
 - **No number moves.**

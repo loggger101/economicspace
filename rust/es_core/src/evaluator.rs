@@ -27,6 +27,10 @@ pub struct Run {
     pub station_keeping_floor_yr: f64,
     pub damp_sizing_loop: bool,
     pub separate_ep_units: bool,
+    /// one stage and two are each solved to the end (calc 1.50.0)
+    pub search_ep_layout: bool,
+    /// how many settle repairs a candidate is given before it is refused
+    pub max_settle_repairs: i64,
     /// `_ops_value` rows: refinery throughput, ISRU plant throughput, bound-water liberation
     pub refinery_throughput: f64,
     pub isru_plant_throughput: f64,
@@ -80,6 +84,28 @@ pub struct Cand {
     pub beneficiate: Option<bool>,
     pub dv_capture_m_s: f64,
     pub relax: bool,
+    /// `_ep_layout`: 0 is None, else `FREE`, `ONE` or `TWO`
+    pub layout: u8,
+}
+
+/// calc's `_EXACT_REPAIRS` and `_LAST_AIM`: a repair past the first three
+/// aims under the ceiling (`finish_settle_repairs`).
+pub const EXACT_REPAIRS: i64 = 3;
+const LAST_AIM: f64 = if cfg!(feature = "planted_aim_defect") { 0.985 } else { 0.99 };
+
+pub fn aim(repair_depth: i64) -> f64 {
+    if repair_depth >= EXACT_REPAIRS { LAST_AIM } else { 1.0 }
+}
+
+/// `_ep_layout`: one stage flown home, a unit per leg, or the lighter of each pass.
+pub const ONE: u8 = 1;
+pub const TWO: u8 = 2;
+pub const FREE: u8 = 3;
+
+/// Whether calc's frame splits into the three layouts rather than solving.
+pub fn splits_layout(r: &Run, c: &Combo, x: &Cand, flown: bool) -> bool {
+    r.separate_ep_units && r.search_ep_layout && r.model_low_thrust_time && c.dv_penalty > 1.0
+        && x.layout == 0 && !(x.isru && !flown)
 }
 
 /// What these sections hand the loop, by `SizingLoop.run`'s keyword.
@@ -207,6 +233,7 @@ pub fn to_loop(r: &Run, body: &Body, c: &Combo, x: &Cand) -> Exit {
         ("separate_ep", r.separate_ep_units), ("models_boiloff", models_boiloff),
         ("is_electric", is_electric), ("isru", x.isru), ("beneficiate", beneficiate),
         ("power_is_rtg", power_is_rtg), ("damp", r.damp_sizing_loop), ("relax", x.relax),
+        ("hold_one", x.layout == ONE), ("hold_two", x.layout == TWO),
     ];
     let _ = (aero, isru_water_per_kg_prop);
     Exit::Loop(LoopIn { f, b, dv_ret_m_s })
@@ -218,6 +245,7 @@ pub fn to_loop(r: &Run, body: &Body, c: &Combo, x: &Cand) -> Exit {
 pub struct After {
     pub relax_oscillating_sizing: bool,
     pub repair_depth: i64,
+    pub max_repairs: i64,
     pub damped_steps: i64,
     /// `_relax`: None, or the half-step flag a relax-pair child carries
     pub relax: Option<bool>,
@@ -264,20 +292,20 @@ pub fn after_loop(ran: &crate::sizing::Ran, a: &After) -> Next {
             let sfe = ran.structure_frac_eff;
             let Some(per_load) = py_div(fuel, p * (1.0 + sfe) + dry) else { return Next::HandBack("zero_div") };
             let Some(cap) = py_div(budget - per_load * dry, fpp + per_load * (1.0 + sfe)) else { return Next::HandBack("zero_div") };
-            if !(0.0 < cap && cap < p) || a.repair_depth >= 3 {
+            if !(0.0 < cap && cap < p) || a.repair_depth >= a.max_repairs {
                 return Next::Refuse("refit_feed");
             }
-            return Next::Recurse(vec![(Some(cap), a.repair_depth + 1, damped, None, a.resize_load)]);
+            return Next::Recurse(vec![(Some(cap * aim(a.repair_depth)), a.repair_depth + 1, damped, None, a.resize_load)]);
         }
         k if k == crate::sizing::KIND_REFIT_PLANT => {
             let (p, watts, dig_yr) = ran.args.unwrap();
-            if a.repair_depth >= 3 {
+            if a.repair_depth >= a.max_repairs {
                 return Next::Refuse("refit_plant");
             }
             let Some(s1) = py_div(a.rtg_max_power_w, watts) else { return Next::HandBack("zero_div") };
             let Some(s2) = py_div(a.station_keeping_floor_yr, dig_yr) else { return Next::HandBack("zero_div") };
             let scale = py_min(s1, s2);
-            return Next::Recurse(vec![(Some(p * scale * (1.0 - 1e-9)), a.repair_depth + 1, damped, None, a.resize_load)]);
+            return Next::Recurse(vec![(Some(p * scale * (1.0 - 1e-9) * aim(a.repair_depth)), a.repair_depth + 1, damped, None, a.resize_load)]);
         }
         _ => {}
     }
@@ -371,7 +399,7 @@ pub fn settle1(x: &Settle1) -> Next1 {
     let damped = x.damped_steps + x.damped_here;
     // the ISRU feed budget: a refit tried, the frame goes on if it answers None
     let mut tried: Option<Recurse> = None;
-    if x.model_isru_feed_budget && x.isru {
+    if x.model_isru_feed_budget && x.isru && x.repair_depth < EXACT_REPAIRS {
         let Some(tp) = x.trial_payload else { return Next1::HandBack("unset") };
         if tp * ratio + x.isru_feed_kg > py_min(x.throughput_cap_kg, x.mineable_kg) + 1e-6 {
             // `_refit_to_feed_budget(trial_payload, isru_feed_kg, ratio)`
@@ -380,7 +408,7 @@ pub fn settle1(x: &Settle1) -> Next1 {
             let sfe = x.structure_frac_eff;
             let Some(per_load) = py_div(x.isru_feed_kg, tp * (1.0 + sfe) + dry) else { return Next1::HandBack("zero_div") };
             let Some(cap) = py_div(budget - per_load * dry, ratio + per_load * (1.0 + sfe)) else { return Next1::HandBack("zero_div") };
-            if (0.0 < cap && cap < tp) && x.repair_depth < 3 {
+            if 0.0 < cap && cap < tp {
                 tried = Some((Some(cap), x.repair_depth + 1, damped, None, x.resize_load));
             }
         }
@@ -418,7 +446,7 @@ fn settle1_rest(
     }
     let mut reclose: Option<Recurse> = None;
     if x.reclose_volume_capped_hold && x.models_boiloff && !volume_fits
-        && m_payload == volume_capacity_kg && x.repair_depth < 3
+        && m_payload == volume_capacity_kg && x.repair_depth < EXACT_REPAIRS
     {
         reclose = Some((Some(volume_capacity_kg), x.repair_depth + 1, damped, None, x.resize_load));
     }
@@ -481,6 +509,7 @@ pub struct Settle2a {
     /// the loop's `return_dry_kg`, which the feed-budget refit reads
     pub return_dry_kg: f64,
     pub repair_depth: i64,
+    pub max_repairs: i64,
     pub damped: i64,
     pub resize_load: bool,
 }
@@ -529,10 +558,10 @@ pub fn settle2a(x: &Settle2a) -> Next2 {
                 let sfe = structure_frac_eff;
                 let Some(per_load) = py_div(isru_feed_kg, m_payload * (1.0 + sfe) + dry) else { return Next2::HandBack("zero_div") };
                 let Some(cap) = py_div(budget - per_load * dry, fpp + per_load * (1.0 + sfe)) else { return Next2::HandBack("zero_div") };
-                if !(0.0 < cap && cap < m_payload) || x.repair_depth >= 3 {
+                if !(0.0 < cap && cap < m_payload) || x.repair_depth >= x.max_repairs {
                     return Next2::Refuse;
                 }
-                return Next2::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+                return Next2::Recurse((Some(cap * aim(x.repair_depth)), x.repair_depth + 1, x.damped, None, x.resize_load));
             }
         } else if isru_feed_kg + x.feed_kg > x.throughput_cap_kg + 1e-6 {
             return Next2::Refuse;
@@ -610,6 +639,7 @@ pub struct Settle2b {
     pub density_kg_per_l: f64,
     pub g0: f64,
     pub repair_depth: i64,
+    pub max_repairs: i64,
     pub damped: i64,
     pub resize_load: bool,
 }
@@ -659,14 +689,14 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
     }
     let power_system_kg = if processing_power_watts > 0.0 {
         if x.power_is_rtg && processing_power_watts > x.rtg_max_power_w {
-            if !x.refit_rtg_ceiling || x.repair_depth >= 3 {
+            if !x.refit_rtg_ceiling || x.repair_depth >= x.max_repairs {
                 return Next2::Refuse;
             }
             // `_refit_to_plant_ceiling(m_payload, processing_power_watts, mining_yr)`
             let Some(s1) = py_div(x.rtg_max_power_w, processing_power_watts) else { return Next2::HandBack("zero_div") };
             let Some(s2) = py_div(x.station_keeping_floor_yr, mining_yr) else { return Next2::HandBack("zero_div") };
             let cap = x.m_payload * py_min(s1, s2) * (1.0 - 1e-9);
-            return Next2::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+            return Next2::Recurse((Some(cap * aim(x.repair_depth)), x.repair_depth + 1, x.damped, None, x.resize_load));
         }
         if x.plant_w_per_kg > 0.0 { processing_power_watts / x.plant_w_per_kg } else { 0.0 }
     } else {
@@ -680,7 +710,7 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
     let m_tank_outbound = x.tank_frac * m_outbound_prop;
     let m_launch = m_at_asteroid + m_tank_outbound + m_outbound_prop;
     if m_launch > x.leo_cap * (1.0 + x.launch_capacity_rtol) {
-        if x.repair_settled_overshoot && x.repair_depth < 3 {
+        if x.repair_settled_overshoot && x.repair_depth < x.max_repairs {
             let Some(o) = crate::solve(
                 x.g0, x.leo_cap, x.isp_s_val, x.dv_out_m_s, x.dv_ret_eff,
                 hardware_total_kg - x.carried_ep_kg, x.return_vehicle_dry_kg + x.carried_ep_kg,
@@ -691,7 +721,7 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
                 crate::Outcome::Isru { m_payload_max, .. } | crate::Outcome::Full { m_payload_max, .. } => m_payload_max,
             };
             if 0.0 < cap && cap < x.m_payload {
-                return Next2::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+                return Next2::Recurse((Some(cap * aim(x.repair_depth)), x.repair_depth + 1, x.damped, None, x.resize_load));
             }
         }
         return Next2::Refuse;
@@ -700,7 +730,7 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
         let liquid_kg = m_outbound_prop + if x.isru { 0.0 } else { x.m_return_prop };
         let room_kg = x.fairing_m3 * 1000.0 * x.density_kg_per_l;
         if 0.0 < room_kg && room_kg < liquid_kg {
-            if x.repair_depth >= 3 {
+            if x.repair_depth >= x.max_repairs {
                 return Next2::Refuse;
             }
             let sfe = x.structure_frac_eff;
@@ -713,7 +743,7 @@ pub fn settle2b(x: &Settle2b) -> Next2 {
             let Some(q) = py_div(liquid_kg - room_kg, per_kg_liquid) else { return Next2::HandBack("zero_div") };
             let cap = x.m_payload - q;
             if cap > 0.0 {
-                return Next2::Recurse((Some(cap * (1.0 - 1e-9)), x.repair_depth + 1, x.damped, None, x.resize_load));
+                return Next2::Recurse((Some(cap * (1.0 - 1e-9) * aim(x.repair_depth)), x.repair_depth + 1, x.damped, None, x.resize_load));
             }
             return Next2::Refuse;
         }
@@ -839,6 +869,7 @@ pub struct Shape<'a> {
     /// `_ops_reliability_constants(ops_df)`: p_launch, mtbf_yr, p_first, alpha, p_mature
     pub reliability: (f64, f64, f64, f64, f64),
     pub repair_depth: i64,
+    pub max_repairs: i64,
     pub damped: i64,
     pub resize_load: bool,
 }
@@ -885,11 +916,11 @@ pub fn shape(x: &mut Shape<'_>) -> Next3 {
         let Some(q) = py_div(x.m_payload, return_volume_m3) else { return Next3::HandBack("zero_div") };
         bulk_density = q / 1000.0;
         if return_volume_m3 > x.usable_return_m3 {
-            if x.repair_depth >= 3 {
+            if x.repair_depth >= x.max_repairs {
                 return Next3::Refuse;
             }
             let cap = x.m_payload * x.usable_return_m3 / return_volume_m3 * (1.0 - 1e-9);
-            return Next3::Recurse((Some(cap), x.repair_depth + 1, x.damped, None, x.resize_load));
+            return Next3::Recurse((Some(cap * aim(x.repair_depth)), x.repair_depth + 1, x.damped, None, x.resize_load));
         }
     }
     let stay_yr = x.mining_yr + x.window_wait_yr;
