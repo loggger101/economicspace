@@ -84,6 +84,11 @@ jobs:
       - name: master.py imports
         run: python -c "import master"
 
+      # The older release notes and LESSONS.md are at a tag, which a checkout
+      # does not bring; check 19 reads the links into them there.
+      - name: Fetch the tags the older notes are at
+        run: git fetch --depth=1 --no-tags origin 'refs/tags/notes-*:refs/tags/notes-*'
+
       - name: Documentation checks
         run: python verify_docs.py
 

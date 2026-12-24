@@ -644,7 +644,7 @@ def _stage_minutes(key: str) -> float:
     # are deliberately not repeated here.
     #
     # The old pair of rates carried a beneficiated:raw ratio of 3.12x, taken
-    # from a stride sample. versions.md retires that figure by name -- and
+    # from a stride sample. The older release notes retire it by name -- and
     # THE SAMPLING RULE is precisely about not doing this. These four are
     # measured full runs, so they need no ratio at all.
     #

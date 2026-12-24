@@ -97,7 +97,7 @@ CATALOG = os.path.join(PIPELINE_DIR, "asteroid_catalog.csv")
 # compared only when the file says it is that build, and merely REPORTED
 # otherwise.
 #
-# 149,590 and 105,905 are the figures versions.md quotes; note they come from
+# 149,590 and 105,905 are the figures the older release notes quote, from
 # `diameter_source` while its third figure, 171,007, comes from
 # `spectral_type_source`.  Reading all three off one column is the obvious
 # misreading and it is why they are written out per column here.

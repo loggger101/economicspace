@@ -21,7 +21,7 @@ attribution obligation.
 | how to cite a source, or what it obliges | **this file** |
 | what the pipeline currently answers | [`README.md`](README.md) |
 | what the model does with a number | [`MODEL.md`](https://github.com/loggger101/spacemission/blob/main/MODEL.md) |
-| what a number used to be | [`versions.md`](versions.md) |
+| what a number used to be | [`versions.md`](versions.md), which links the older notes |
 
 ⚠️  **Two sources ask to be cited and it is a condition of use, not a
 courtesy.** They are marked 🔔 below. If any figure derived from this pipeline

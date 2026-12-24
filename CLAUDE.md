@@ -2,16 +2,18 @@
 
 The rules that will bite you, the invariants, and the decisions that look wrong
 and are not. Each rule is one or two lines; the account of how it was learned
-is in [LESSONS.md](LESSONS.md) under a heading of the same name (frozen
-2026-10-17, read on demand, never loaded by default).
+is in [LESSONS.md](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/LESSONS.md)
+under a heading of the same name (frozen 2026-10-17, read on demand at the tag
+`notes-v1.105.0`, never loaded by default).
 
 | file | is the authority for |
 |---|---|
 | [`README.md`](README.md) | what the pipeline is, how to run and verify it, and the **current** numbers |
-| [`versions.md`](versions.md) | every release, every superseded number, the per-module changelogs (Stage 4's after calc 1.50.0 are spacemission's `CHANGELOG.md`) |
+| [`versions.md`](versions.md) | every release in a line, the full notes since master v1.101.0, the current stamps' schema (Stage 4's after calc 1.50.0 is spacemission's `CHANGELOG.md`) |
+| [the older notes](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md), at the tag `notes-v1.105.0` | every release before that, every superseded number, each module's whole changelog |
 | [`CITATIONS.md`](CITATIONS.md) | where each source came from and what it obliges (references, never values: a value's source is cited on the row that carries it) |
 | **this file** | how to edit safely |
-| [`LESSONS.md`](LESSONS.md) | the long form behind each rule here, as of 2026-10-17 |
+| [`LESSONS.md`](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/LESSONS.md), at the same tag | the long form behind each rule here, as of 2026-10-17 |
 | [`spacecost`](https://github.com/loggger101/spacecost) | Stage 3's reference tables, the delivery-price chains, and the recorded quote snapshots (`spacecost.quotes`) |
 | [`spacevalue`](https://github.com/loggger101/spacevalue) | Stage 2's pricing (reference table, destinations, utility, demand, metal quotes) and the `prices-*` releases Stage 2 installs |
 | [`spacemission`](https://github.com/loggger101/spacemission) | Stage 4: the model, its Rust engine, `verify.py`, `MODEL.md` (what the model does, charges for, declines and cannot capture), and [the rules for editing it](https://github.com/loggger101/spacemission/blob/main/CLAUDE.md) |
@@ -95,7 +97,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.105.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.0`, master `1.106.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -108,6 +110,13 @@ version is `MASTER_VERSION` in `master.py`).
   half is what says whether an archived CSV can answer a question). Never a
   changelog in module comments: `ui_meta` scrapes a field's comment block as
   its dashboard help.
+- **An older note is read at its tag**; to search them all,
+  `git grep -n WORD notes-v1.105.0 -- versions.md LESSONS.md`. One cannot be
+  edited: a correction goes in the note of the release that finds it, naming the
+  old one.
+- **When `versions.md` passes 250 KB, cut it again**: push a `notes-vX.Y.Z` tag
+  on `main` first, then drop the finished notes, keep every line of the Releases
+  table, and point the links at the tag (check 19 reads each one there).
 - transportation's stamp **is** spacecost's data contract (`DATA_VERSION`),
   inherited with `SpacecostConfig`, and calc's is spacemission's, so a repin
   can move either. A spacemission release that moves no number moves its own
@@ -167,7 +176,7 @@ wrote. The rules that span the stages are these.
 
 | tool | what | notes |
 |---|---|---|
-| `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md CLAUDE.md versions.md LESSONS.md` audits a reorganisation for dropped numbers |
+| `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md CLAUDE.md versions.md` audits a reorganisation for dropped numbers |
 | `py -m pytest tests` | the Stage 4 adapter, `verify_stage2.py` and the split checks of `verify_docs.py` | no tables; seconds |
 | spacemission's `verify.py` | whether a number moved: bit-identity, pruning, parallelism, the mass ledger, never-worse, the bounds | reads this checkout's tables, writes nothing here; full `check` ~30 min |
 | `verify_stage2.py` | the installed price table, recomputed, and every phase resolves to a market | run after a `price_release` or spacevalue repin |
@@ -255,7 +264,7 @@ checkout; its own CLAUDE.md has the rules for editing it.
 
 ## Adding a destination
 
-`gto` (master v1.54.0) is the worked example; its release note in versions.md
+`gto` is the worked example: [its release note](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1540--calc-v1310--mineral_value-v1160)
 lists every file it touched.
 
 1. spacecost: `DELIVERY_CHAINS`, `DOWNLEG_DEPARTURE_DV_M_S`, the `TYPED`

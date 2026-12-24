@@ -49,7 +49,7 @@ touching:
 ### The line terminator, which is the dangerous one
 
 `pandas.to_csv` defaults `lineterminator` to `os.linesep`. Every cell hash in
-`versions.md` was computed on Windows, over CRLF text. The same build on Linux
+the release notes was computed on Windows, over CRLF text. The same build on Linux
 writes LF, so **a byte-perfect run would have reported DIFFER on every cell**,
 with every float identical and nothing wrong with the model.
 
@@ -96,7 +96,7 @@ sqrt, so a mismatch there means something far more basic is wrong.
 ### If the probe says the arithmetic matches
 
 Cell hashes produced on the Spark are directly comparable with the ones in
-`versions.md`. Nothing further to think about.
+the release notes. Nothing further to think about.
 
 ### If the probe reports libm divergence
 
