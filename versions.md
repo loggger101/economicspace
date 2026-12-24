@@ -467,7 +467,8 @@ scripts of its own that were never committed.
   checks, run 12's timings, which check 9 reads, and the archives.
 - **What proved the new tool**, in full in its CHANGELOG: four cells the same
   bytes as `run_pipeline.py` gives; run 14's comparisons with run 13 come out
-  the same from the archives; nine planted faults each stopped a cell and were
+  the same from the archives; run 14's whole lunar surface cell comes out IDENTICAL
+  (644,394 rows, 153 columns); nine planted faults each stopped a cell and were
   named; and a run whose window was closed, then killed twice, finished with the
   archives of an undisturbed one.
 - **Not tried on a DGX Spark.** SPARK_SETUP.md says so.
