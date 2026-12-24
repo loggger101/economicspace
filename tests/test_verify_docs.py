@@ -1,0 +1,125 @@
+# -*- coding: utf-8 -*-
+"""verify_docs.py: the checks that hold this repository to spacemission.
+
+Each is fed the wrong answer it exists for.  The rest of that file is run
+whole, on every push, by CI.
+"""
+
+import os
+import shutil
+import sys
+
+import pytest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO)
+
+import master  # noqa: E402
+import verify_docs  # noqa: E402
+from modules import _runtime  # noqa: E402
+
+PINS = ("requirements.txt", "requirements-rust.txt")
+
+
+@pytest.fixture
+def root(tmp_path):
+    """The two requirement files, free to be edited."""
+    for name in PINS:
+        shutil.copy(os.path.join(REPO, name), tmp_path)
+    return tmp_path
+
+
+def edit(path, old, new):
+    """Replace `old` in the file, once; it must be there."""
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1, (old, text.count(old))
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def tag_of(package):
+    """The tag modules/_runtime.py pins `package` at."""
+    return _runtime.PIP_SPEC[package].rsplit("@", 1)[-1]
+
+
+def test_the_rust_pins_agree(root):
+    assert verify_docs.rust_pin_findings(str(root)) == []
+
+
+@pytest.mark.parametrize("line, package", [
+    ("spacevalue@%s#subdirectory=rust/cargo_py", "spacevalue"),
+    ("spacemission@%s#subdirectory=rust/es_core", "spacemission")])
+def test_a_rust_build_from_another_tag_is_named(root, line, package):
+    tag = tag_of(package)
+    edit(root / "requirements-rust.txt", line % tag, line % "v0.0.1")
+    found = verify_docs.rust_pin_findings(str(root))
+    assert len(found) == 1 and "v0.0.1" in found[0] and tag in found[0]
+
+
+def test_an_engine_built_from_a_folder_is_named(root):
+    """`./rust/es_core` is what the line said while the engine lived here."""
+    path = root / "requirements-rust.txt"
+    lines = [l for l in path.read_text(encoding="utf-8").splitlines()
+             if not l.startswith("es_core ")]
+    path.write_text("\n".join(lines + ["./rust/es_core"]) + "\n", encoding="utf-8")
+    found = verify_docs.rust_pin_findings(str(root))
+    assert len(found) == 1 and "es_core" in found[0]
+
+
+def test_a_missing_file_is_a_finding(root):
+    (root / "requirements-rust.txt").unlink()
+    assert verify_docs.rust_pin_findings(str(root)) == ["requirements-rust.txt is missing"]
+
+
+def test_the_spacevalue_stage_4_needs_is_the_one_pinned_here(root, monkeypatch):
+    from spacemission import _runtime as engines
+    assert verify_docs.engine_pin_findings(str(root)) == []
+    monkeypatch.setattr(engines, "SPACEVALUE_TAG", "v0.0.1")
+    found = verify_docs.engine_pin_findings(str(root))
+    assert len(found) == 1 and "v0.0.1" in found[0] and tag_of("spacevalue") in found[0]
+
+
+def test_a_pin_count_is_read_across_a_line_break_and_for_its_own_package():
+    """Both faults this had: a wrapped sentence was not read, and a package
+    whose own count was not read was credited with its neighbour's."""
+    text = ("Stage 2 imports spacevalue, pinned here. The pin is typed in\n"
+            "  four places.\n- Stage 3 reads spacecost, as spacevalue does;\n"
+            "  spacecost's pin is typed in five places.\n")
+    packages = ["spacecost", "spacevalue", "spacemission"]
+    assert [verify_docs.spelled_pin_counts(text, name, packages) for name in packages] \
+        == [["five"], ["four"], []]
+
+
+def test_a_destination_stage_4_cannot_fly_is_named(monkeypatch, capsys):
+    assert verify_docs.check_destination_lists()
+    fewer = dict(master.DELIVERY_ARCHITECTURES)
+    del fewer["gto"]
+    monkeypatch.setattr(master.calc, "DELIVERY_ARCHITECTURES", fewer)
+    assert not verify_docs.check_destination_lists()
+    assert "gto" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name, old, new", [
+    ("run.sh", ' geo gto"', ' geo"'),
+    ("run.bat", 'set "DEST=gto"', 'set "DEST=geo"'),
+    ("README.md", "`gto`", "`geo`")])
+def test_a_menu_that_lost_a_destination_is_named(name, old, new, tmp_path,
+                                                 monkeypatch, capsys):
+    for doc in ("run.sh", "run.bat", "README.md"):
+        shutil.copy(os.path.join(REPO, doc), tmp_path)
+    text = (tmp_path / name).read_text(encoding="utf-8")
+    assert old in text
+    if name == "README.md":
+        row = next(l for l in text.splitlines()
+                   if l.startswith("| `MASTER_CONFIG.delivery_destination`"))
+        text = text.replace(row, row.replace(old, new))
+    else:
+        text = text.replace(old, new)
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(verify_docs, "REPO", str(tmp_path))
+    assert not verify_docs.check_destination_lists()
+    assert name.split(".")[0] in capsys.readouterr().out
+
+
+def test_the_configs_checked_are_the_ones_that_run():
+    """A stage loaded a second time under another name answers with its own copy."""
+    assert verify_docs.load_modules()["calc"].CONFIG is master.CALC_CONFIG

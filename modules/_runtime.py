@@ -76,8 +76,8 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 # -----------------------------------------------------------------------------
 # INSTALLATION
 # -----------------------------------------------------------------------------
-# spacecost and spacevalue are not on PyPI, so they install from TAGGED git
-# refs, and a bare name in an install list would resolve to nothing.  This
+# spacecost, spacevalue and spacemission are not on PyPI, so they install from
+# TAGGED git refs, and a bare name in an install list would resolve to nothing.  This
 # maps import name to pip argument for every such package.  IF ONE IS EVER
 # PUBLISHED, replace its URL with a pinned version ("spacecost==0.1.0").  Each
 # tag is typed in several places in this repo; verify_docs check 7 finds and
@@ -85,6 +85,7 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 PIP_SPEC = {
     "spacecost": "git+https://github.com/loggger101/spacecost@v0.24.0",
     "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.9.2",
+    "spacemission": "git+https://github.com/loggger101/spacemission@v0.1.0",
 }
 
 # samebytes, the toolkit behind tree_check.py, platform_check.py and verify.py's

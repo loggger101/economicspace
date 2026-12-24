@@ -8,7 +8,10 @@
 # `spacevalue` is Stage 2's pricing, which used to be modules/mineral_value.py:
 # Stage 2 installs its published price releases and re-exports its tables, and
 # Stage 4 imports its cargo valuation (`spacevalue.cargo`, calc 1.33.0 on).
-# Neither is on PyPI yet, so each is pinned to a TAGGED git ref; an untagged
+# `spacemission` is Stage 4 itself, the mission search and the cost cascade,
+# which used to be modules/calc.py; it needs the spacevalue pinned here and
+# refuses any other.
+# None is on PyPI yet, so each is pinned to a TAGGED git ref; an untagged
 # URL would change what a fresh install gets without anything here moving.
 # Their table sizes are not spelled here: the stage banners print them.
 #
@@ -26,3 +29,4 @@ numpy
 tqdm
 spacecost @ git+https://github.com/loggger101/spacecost@v0.24.0
 spacevalue @ git+https://github.com/loggger101/spacevalue@v0.9.2
+spacemission @ git+https://github.com/loggger101/spacemission@v0.1.0

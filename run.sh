@@ -67,7 +67,7 @@ usage() {
     ./run.sh standard   [dest]     larger capped run, Stage 4 only
     ./run.sh full       [dest]     THE PIPELINE DEFAULTS, hours per cell
 
-    ./run.sh verify                the release checks, ~5 min form
+    ./run.sh verify                check Stage 1's catalog and Stage 2's prices
     ./run.sh campaign              where full measured runs start (spaceruns)
     ./run.sh ui         [port]     the Streamlit dashboard, foreground
     ./run.sh help                  run_pipeline.py --help
@@ -220,31 +220,18 @@ cmd_campaign() {
 }
 
 cmd_verify() {
-  # Stage 1 installs a published AsteroidCatalog release, so that seam is
-  # checked first: it needs no baseline, writes nothing (it reads the release
-  # manifest over the network), and takes seconds.  It runs before the exec
-  # below, which never returns.  Stage 3's seam is held at import, by the pin
-  # guard in modules/_runtime.py.
-  echo "  Stage 1 seam (this repo against its pinned catalog release):"
-  "$PY" verify_stage1.py || return 1
+  # Stages 1 and 2 install published releases, so what is checked is each
+  # seam: the release behind the pin, over the network, and the table on disk.
+  # Neither writes anything.  Stage 3's and Stage 4's seams are held at
+  # import, by the pin guard in modules/_runtime.py.
+  local bad=0
+  "$PY" verify_stage1.py || bad=1
   echo
-
-  # verify.py defaults to `--tag head`, and there is usually no baseline-head,
-  # which would silently turn the most important of the checks into a hash
-  # print.  Use the newest baseline actually on disk.
-  local tag=""
-  if [ -d .verify ]; then
-    tag="$(ls -1dt .verify/baseline-* 2>/dev/null | head -1 || true)"
-    tag="${tag##*/baseline-}"
-  fi
-  if [ -n "$tag" ]; then
-    echo "  Comparing against baseline '$tag'."
-    exec "$PY" verify.py check --tag "$tag" --skip prune parallel
-  fi
-  echo "  No baseline under .verify/ -- check 1 has nothing to compare"
-  echo "  against, so it reports NOT VERIFIED and exits 1.  Make one on a"
-  echo "  CLEAN tree BEFORE editing:   $PY verify.py baseline --tag mytag"
-  exec "$PY" verify.py check --skip prune parallel
+  "$PY" verify_stage2.py || bad=1
+  echo
+  echo "  Whether a change moved a number is checked where the model is:"
+  echo "  verify.py in https://github.com/loggger101/spacemission"
+  return $bad
 }
 
 ACTION="${1:-}"
