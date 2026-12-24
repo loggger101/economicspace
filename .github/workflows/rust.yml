@@ -133,6 +133,8 @@ jobs:
         run: |
           url=https://github.com/loggger101/spacesheet
           git clone -q --depth 1 --branch "$BRANCH" "$url" "$W/spacesheet" 2>/dev/null || git clone -q --depth 1 "$url" "$W/spacesheet"
+          # Importing the model has already made an empty one here.
+          rm -rf asteroid_pipeline
           ln -s "$(realpath "$W/out")" asteroid_pipeline
           code=0
           ECONOMICSPACE_DIR="$PWD" python "$W/spacesheet/verification_sheet.py" --check || code=$?
