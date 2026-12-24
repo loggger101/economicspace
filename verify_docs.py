@@ -112,10 +112,7 @@ measurement can be stale and still pass everything here; that is what the
 release notes and `verify.py` are for.
 
 WHICH FILES.  Checks 4, 5 and 6 cover `campaign/` as well as the three
-authorities, since 2026-09.  Six campaign scripts and two campaign markdown
-files spent a whole measurement campaign outside every check in here, which is
-the state the dash ratchet exists to prevent: a file nothing checks is clean
-until it is not.
+authorities, since 2026-09: a file nothing checks is clean until it is not.
 """
 from __future__ import annotations
 
@@ -196,12 +193,9 @@ CAMPAIGN_DOCS = [
 # The campaign scripts.  Prose a reader sees, checked whole like the root
 # scripts rather than comments-only like modules/: they hold no reference table,
 # so nothing in them is written into a CSV and none of their text is data.
-CAMPAIGN_PY = ["campaign/memwatch.py", "campaign/run_cell.py", "campaign/run_queue.py",
-               # The two shims that joined when the runner became quietqueue
-               # (2026-10-20): the supervisor sat outside this list from its
-               # first commit, and the pin check prints what a detached
-               # start's log is left saying.
-               "campaign/_supervisor.py", "campaign/quietqueue_pin.py"]
+# What ran the campaigns is the spaceruns repository since master v1.104.0.
+CAMPAIGN_PY = ["campaign/bound_destinations.py", "campaign/cargo_golden.py",
+               "campaign/catalog_cache_check.py", "campaign/composition_range.py"]
 
 MODULES = {
     "catalog":   "modules/catalog.py",
@@ -1029,7 +1023,7 @@ def check_manifests() -> bool:
     sb_hits = []
     for rel in sorted(set(FIRST_PARTY_PY + DOCS + CAMPAIGN_DOCS + [
             "requirements.txt", "requirements-verify.txt", "requirements-ui.txt",
-            "requirements-campaign.txt", "requirements-lock.txt", "Dockerfile",
+            "requirements-lock.txt", "Dockerfile",
             ".github/workflows/verify.yml", "run.bat", "run.sh"])):
         path = os.path.join(REPO, rel)
         if os.path.exists(path):
@@ -1268,10 +1262,9 @@ CELL_LOGS = os.path.join(REPO, "campaign", "logs")
 def _measured_cells_on_disk(destination, calc_version):
     """`{(benef, search): wall_s}` for one destination at one release.
 
-    Reads every campaign log rather than a named file, because a cell can have
-    been measured by `run_cell.py` (its own status file) or inside a queue (one
-    progress file holding several), and which one a given cell went through is
-    not something a check should have to know.
+    Reads every JSON in `campaign/logs` rather than a named file.  Each is the
+    record of a timing run, copied from the spaceruns repository, and one run
+    need not have measured every cell.
     """
     found = {}
     if not os.path.isdir(CELL_LOGS):

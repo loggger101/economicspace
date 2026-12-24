@@ -290,8 +290,8 @@ WORKDIR`.  Use a separate WORKDIR per destination.
    requirements files) and wire the gate into CI.
 7. (Closed 2026-11-18 at `b7b7591`, above: IDENTICAL, 1,397,657 rows.)
    **One full campaign cell with `ECONOMICSPACE_RUST=1`**, its hash against
-   the archived cell (`campaign/run_cell.py`; read CLAUDE.md's warning about
-   it overwriting the archive first: archive with a suffix).
+   the archived cell (now a spaceruns run with `compare = "identical"`, and a
+   `label` so that its archive has a name of its own).
 8. (Closed 2026-11-18: master v1.77.0 in versions.md, and the PR to `main`.)
    **Release notes**: versions.md's Releases and Module changelogs (the
    branch moves no number, so calc's stamp may stay; say so, as the "moved

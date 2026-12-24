@@ -107,6 +107,7 @@ class Report:
     """PASS / FAIL lines, and whether any failed."""
 
     def __init__(self):
+        """Nothing has failed yet."""
         self.bad = 0
 
     def line(self, ok: bool, what: str, detail: str = "") -> None:

@@ -415,8 +415,7 @@ this repository's statement of what it owes them.
 
 Runtime, from `requirements.txt`: **requests**, **pandas**, **numpy**,
 **tqdm**, **spacecost** and **spacevalue**. Dashboard, from `requirements-ui.txt`:
-**streamlit**. Campaign tooling: **quietqueue**, from `requirements-campaign.txt`,
-and **psutil**, from `requirements-lock.txt` only.
+**streamlit**.
 Exact pins are in `requirements-lock.txt`; do not
 restate them here.
 

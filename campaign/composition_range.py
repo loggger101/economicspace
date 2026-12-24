@@ -96,6 +96,7 @@ def mass_kg(diameter, density_gcm3):
 
 
 def prior_for(rule_letter, h):
+    """The class probabilities for this rule at this brightness, or None."""
     for (lo, hi), p in F11_PRIOR[rule_letter]:
         if lo <= h < hi:
             return np.array(p)
@@ -158,6 +159,7 @@ def variant(row, donor, group, keep_size=False):
 
 
 def objective(result):
+    """Cost over gross value; NaN for no mission, infinite for no value."""
     if result is None:
         return np.nan
     gross = float(result.get("gross_value_usd") or 0.0)
@@ -165,6 +167,7 @@ def objective(result):
 
 
 def main():
+    """Re-price the top bodies under each class their survey allows."""
     ap = argparse.ArgumentParser(description="composition as a range, for the top of the ranking")
     ap.add_argument("--destination", required=True,
                     help="must match the destination the installed Stage 2 table priced for")

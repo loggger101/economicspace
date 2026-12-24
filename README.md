@@ -91,11 +91,9 @@ modules/               A package: master.py imports it
     mineral_value.py   Stage 2 - installs a published spacevalue price release
     transportation.py  Stage 3 - ADAPTER over the spacecost package
     calc.py            Stage 4 - profitability calculation
-campaign/              The measurement campaigns' archived cells and the queue
-                       that ran the 2026-09 matrix (results.csv, its ledger;
-                       its job runner is quietqueue, pinned in
-                       requirements-campaign.txt); what every run found is in
-                       the spaceruns repository
+campaign/              Checks that need a real catalog, and the archives of
+                       full runs (cells/, gitignored).  The spaceruns
+                       repository starts those runs and keeps their records
 README.md              This file: what it is, how to run it, current numbers
 MODEL.md               What the model does, charges for, declines and cannot capture
 versions.md            What changed in which release, what numbers used to be,
@@ -306,7 +304,7 @@ semantics, so `./run.sh quick leo` does what `run.bat quick leo` does:
 ./run.sh standard  20,000-row sample, Stage 4 only
 ./run.sh full      THE PIPELINE DEFAULTS (0.6 h at cislunar; 0.8 h at earth_surface at calc 1.49.10)
 ./run.sh verify    verify_stage1.py, then verify.py against the newest baseline
-./run.sh campaign  the resumable measurement queue
+./run.sh campaign  says where full measured runs start: the spaceruns repository
 ./run.sh ui        the dashboard, in the foreground, reachable over the network
 ./run.sh help      run_pipeline.py --help
 ```

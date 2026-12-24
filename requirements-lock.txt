@@ -71,20 +71,3 @@ tzdata==2026.3
 
 # --- the dashboard, which no headless run needs ------------------------------
 streamlit==1.63.0
-
-# --- campaign tooling, which the pipeline itself never imports ---------------
-# quietqueue, the campaign runner, imports it for its memory watcher and its
-# supervisor's guard against starting a second queue (without it the
-# supervisor starts nothing).  quietqueue itself is a tagged git URL, which
-# this file cannot hold (it is installed with --only-binary); its pin is
-# requirements-campaign.txt, and `./run.sh setup` installs it from there.
-# psutil is pinned here rather than left to quietqueue's `>=`: installed after
-# this file, quietqueue finds it satisfied and leaves it.  Deliberately NOT in
-# requirements.txt: that file
-# asserts in its own first line that it mirrors the modules' _REQUIRED_PKGS,
-# and verify_docs.py check 7 holds it to that, so adding psutil there would
-# make every pipeline install a process inspector it never calls.  It is here
-# because a second host standing the campaign up needs the supervisor and wants
-# the memory curve, and discovering the import error after the first cell is the
-# wrong time.
-psutil==7.2.2
