@@ -91,12 +91,11 @@ modules/               A package: master.py imports it
     mineral_value.py   Stage 2 - installs a published spacevalue price release
     transportation.py  Stage 3 - ADAPTER over the spacecost package
     calc.py            Stage 4 - profitability calculation
-campaign/              The measurement campaigns: the 2026-09 28-cell matrix
-                       (results.csv, FINDINGS.md), the 2026-11/12 32-cell 2x2
-                       (logs/run10_2x2_calc-1.48.0.progress.json), the archived
-                       cells, and the scripts that ran them
-                       (its job runner is quietqueue, pinned in
-                       requirements-campaign.txt)
+campaign/              The measurement campaigns' archived cells and the queue
+                       that ran the 2026-09 matrix (results.csv, its ledger;
+                       its job runner is quietqueue, pinned in
+                       requirements-campaign.txt); what every run found is in
+                       the spaceruns repository
 README.md              This file: what it is, how to run it, current numbers
 MODEL.md               What the model does, charges for, declines and cannot capture
 versions.md            What changed in which release, what numbers used to be,
@@ -1273,7 +1272,7 @@ in the history:
   catalog, 63.2 h of compute. Reproducing a cell takes the four calc v1.22.0
   flags above, `model_mineral_phases`, `model_refinery` and
   `model_detailed_phases` off, and the inputs frozen under `frozen/stage2/` and
-  `frozen/stage3/` in [spacesheet](https://github.com/loggger101/spacesheet). See [`campaign/FINDINGS.md`](campaign/FINDINGS.md)
+  `frozen/stage3/` in [spacesheet](https://github.com/loggger101/spacesheet). See [its findings](https://github.com/loggger101/spaceruns/blob/main/history/FINDINGS.md)
   and [the 2026-09 campaign](versions.md#the-2026-09-campaign-population-detail).
 - **The cislunar 2x2 at the v1.22.0 defaults** (2026-09-16), where a
   configure-nothing run answered 3.1822x:
