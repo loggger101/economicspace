@@ -96,8 +96,8 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 
 ## Versions and release notes
 
-Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.106.2` (checked by `verify_docs.py` check 2; the master
+Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
+calc `1.50.1`, master `1.107.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -299,10 +299,10 @@ lists every file it touched.
   readers that branch on them updated (`verify_stage1.py` check 8 catches
   unknown ones).
 - **Stage 2 downloads published prices**; spacevalue builds and gates them.
-  The pinned price release is `prices-2026-12-02b` (`MineralValueConfig.price_release`),
+  The pinned price release is `prices-2026-12-02c` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2 also
-  imports spacevalue itself, pinned to tag `v0.9.2`, for the names it re-exports
+  imports spacevalue itself, pinned to tag `v0.10.1`, for the names it re-exports
   (`verify_stage2.py` recomputes the installed table through them), and Stage 4
   imports its `cargo` module, so a repin can move calc's numbers. The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
@@ -312,7 +312,7 @@ lists every file it touched.
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds every package's copies together.
-- **Stage 4 is an adapter over spacemission, pinned to tag `v0.1.1`.** The pin is typed in
+- **Stage 4 is an adapter over spacemission, pinned to tag `v0.1.2`.** The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence; `requirements-rust.txt`
   builds its Rust from the same tag, and check 7 holds that too.
