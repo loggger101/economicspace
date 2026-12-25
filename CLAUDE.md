@@ -97,7 +97,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.106.1` (checked by `verify_docs.py` check 2; the master
+calc `1.50.0`, master `1.106.2` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -312,7 +312,7 @@ lists every file it touched.
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds every package's copies together.
-- **Stage 4 is an adapter over spacemission, pinned to tag `v0.1.0`.** The pin is typed in
+- **Stage 4 is an adapter over spacemission, pinned to tag `v0.1.1`.** The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence; `requirements-rust.txt`
   builds its Rust from the same tag, and check 7 holds that too.

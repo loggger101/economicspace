@@ -5,14 +5,14 @@
     "repr_hash": "769360b27b1ce487"
   },
   "host": {
-    "cpu_count": 14,
+    "cpu_count": 12,
     "float_repr_style": 15,
     "implementation": "CPython",
     "libc": "n/a",
     "machine": "AMD64",
     "numpy": "2.5.2",
     "pandas": "3.0.5",
-    "python": "3.14.6",
+    "python": "3.14.7",
     "system": "Windows"
   },
   "libm": {
@@ -33,6 +33,9 @@
     "bool_with_gap": "object",
     "empty_is_nan": true,
     "str_dtype": "str"
+  },
+  "parse": {
+    "default": "bac3a8fa46a92f50"
   },
   "spawn": {
     "hash": "54cd5625b78510d7",

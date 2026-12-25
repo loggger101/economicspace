@@ -89,7 +89,7 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 PIP_SPEC = {
     "spacecost": "git+https://github.com/loggger101/spacecost@v0.24.0",
     "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.9.2",
-    "spacemission": "git+https://github.com/loggger101/spacemission@v0.1.0",
+    "spacemission": "git+https://github.com/loggger101/spacemission@v0.1.1",
 }
 
 # samebytes, the toolkit behind tree_check.py, platform_check.py and
@@ -156,6 +156,13 @@ _MEASURED_DECIMALS = {
 }
 
 
+def _over_the_limit(version, asked):
+    """Whether `version` is at or past the `<X.Y` in a requirement."""
+    limit = re.search(r"<(\d+)\.(\d+)", asked)
+    return bool(limit) and (tuple(map(int, re.findall(r"\d+", version)[:2]))
+                            >= tuple(map(int, limit.groups())))
+
+
 def decimals_problem():
     """Why this pandas cannot reproduce a recorded hash, or None if it can."""
     import io
@@ -165,10 +172,14 @@ def decimals_problem():
     read = [float(x).hex() for x in pd.read_csv(io.StringIO(text))["x"]]
     if read == list(_MEASURED_DECIMALS.values()):
         return None
-    return (f"pandas {pd.__version__} reads the decimals in a CSV unlike the\n"
+    said = (f"pandas {pd.__version__} reads the decimals in a CSV unlike the\n"
             f"  one the recorded numbers were measured on.  A run is valid, but\n"
-            f"  its last digits move and no recorded hash is reproduced.  To match:\n"
-            f"      pip install \"{_requirement('pandas')}\"")
+            f"  its last digits move and no recorded hash is reproduced.")
+    asked = _requirement("pandas")
+    if _over_the_limit(pd.__version__, asked):
+        return f"{said}  To match:\n      pip install \"{asked}\""
+    return (f"{said}  It is a\n  version that should match, so this machine's build of it differs\n"
+            f"  (an arm64 Mac's does): compare values with a tolerance, not hashes.")
 
 
 _decimals_said = False

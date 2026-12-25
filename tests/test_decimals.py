@@ -28,6 +28,7 @@ def rounded(monkeypatch):
     """pandas 3.1's reader on any pandas: every decimal correctly rounded."""
     read_csv = functools.partial(pd.read_csv, float_precision="round_trip")
     monkeypatch.setattr(pd, "read_csv", read_csv)
+    monkeypatch.setattr(pd, "__version__", "3.1.0")
     monkeypatch.setattr(_runtime, "_decimals_said", False)
 
 
@@ -52,17 +53,25 @@ def test_another_reader_is_named_once(rounded, capsys):
 
 
 @pytest.mark.filterwarnings("ignore:The 'float_precision'")
-def test_the_host_check_fails_on_another_reader(rounded, monkeypatch, capsys):
-    from samebytes import parity
-    monkeypatch.setattr(parity, "main", lambda *a, **k: 0)
+def test_no_version_is_advised_where_it_is_the_machines_build(rounded, monkeypatch):
+    assert "pip install" in _runtime.decimals_problem()
+    monkeypatch.setattr(pd, "__version__", "3.0.5")
+    said = _runtime.decimals_problem()
+    assert "pip install" not in said and "with a tolerance" in said
+    assert max(map(len, said.splitlines())) < 80 and said.isascii()
+
+
+@pytest.mark.filterwarnings("ignore:The 'float_precision'")
+def test_the_host_check_fails_on_another_reader(rounded, capsys):
     assert platform_check.main([]) == 1
-    assert "NOT COMPARABLE" in capsys.readouterr().out
+    assert "PANDAS READS DECIMALS DIFFERENTLY" in capsys.readouterr().out
 
 
-def test_the_host_check_passes_on_the_measured_one(monkeypatch):
-    from samebytes import parity
-    monkeypatch.setattr(parity, "main", lambda *a, **k: 0)
-    assert platform_check.main([]) == 0
+def test_the_host_check_has_an_answer_for_every_probe(capsys):
+    platform_check.main([])
+    said = capsys.readouterr().out
+    assert re.search(r"parse\.default +\S+ +match", said)
+    assert "not in the reference" not in said
 
 
 def test_the_limit_is_what_pip_is_asked_for_and_the_lock_meets_it():
