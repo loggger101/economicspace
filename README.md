@@ -510,6 +510,13 @@ Each module installs whatever it is missing from its own `_REQUIRED_PKGS` when
 it is imported (through `modules/_runtime.py`), so either form works on a fresh
 interpreter.
 
+⚠️  **pandas is held below 3.1.** From there it reads a CSV's decimals correctly
+rounded, where the versions before it are off in the last bits of some, and
+Stage 4 reads its tables that way. On a 300-body cislunar sample, 60 columns moved, by at most
+5 parts in 10 trillion: nothing a reader would see, and no recorded hash
+reproduced. A newer pandas still runs; every stage says so once, and
+`platform_check.py` fails.
+
 ### The UI
 
 There is an optional Streamlit front end for editing config, running stages and
@@ -893,10 +900,12 @@ subset that needs no catalog runs on every push and pull request, in
 
 | step | why it can run there |
 |---|---|
+| `tree_check.py` | compares the checkout with git's index |
 | `import master` | imports the four modules and builds the configs, which also holds the installed spacecost, spacevalue and spacemission to their pinned tags; Stage 1's taxonomy tables are empty without a catalog, which nothing at import reads |
 | `verify_docs.py` | reads the docs and the dataclasses; builds no stage |
 | `pytest tests` | the Stage 4 adapter, on the installed package; `verify_stage2.py` on a table built from spacevalue's recorded quotes; and `verify_docs.py`'s own checks, each fed a wrong answer |
 | `samebytes hooks check` | the `.githooks/` copies are samebytes' packaged hooks, LF and executable |
+| `verify_stage1.py` | reads the pinned catalog release's manifest; the checks on the installed catalog skip and say so |
 | `platform_check.py` | **report only, never a gate** |
 
 🚨  **CI going green says the docs and the seams are intact; it says nothing

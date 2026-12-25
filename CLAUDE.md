@@ -97,7 +97,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.23.0`, transportation `1.32.0`,
-calc `1.50.0`, master `1.106.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.0`, master `1.106.1` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -389,6 +389,10 @@ lists every file it touched.
   (opt in with `git config core.hooksPath .githooks`); it is samebytes' copy,
   and CI's `samebytes hooks check` fails on drift. Never `git stash`. An
   unmappable `.git/index` during a sync clears on its own; do not delete it.
+- **pandas stays below 3.1** (`requirements.txt`): from there a CSV's decimals
+  are read correctly rounded, which moves Stage 4's last bits. Lifting the limit
+  is a release that re-measures, never a tidy-up; `platform_check.py` and every
+  stage say when a newer one is installed.
 - Another host (Linux): `lineterminator="\r\n"` is pinned in every CSV writer
   because every committed hash is a hash of CRLF; never "clean it up". `asteroid_pipeline/` is gitignored, so copy it rather than
   regenerate (`run_pipeline.py --check-inputs`). Bit-identity across hosts is

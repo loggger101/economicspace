@@ -22,6 +22,7 @@
 # so a multi-line RUN breaks on the build host.  The JSON is the
 # platform probe's reference, read on both platforms.
 Dockerfile   text eol=lf
+.dockerignore text eol=lf
 *.json       text eol=lf
 # CI workflows are read by bash on a Linux runner. A CRLF here reaches
 # the shell as a trailing carriage return on every command, so this is

@@ -1,0 +1,14 @@
+# What `COPY . .` must leave out of the image: the tables and the archives,
+# tens of gigabytes the run mounts as volumes, and an environment built for the
+# host, which run.sh would prefer to the image's own Python.  .git stays:
+# tree_check.py compares the files with its index.
+asteroid_pipeline
+campaign
+.venv
+venv
+env
+.verify
+.launcher
+.claude
+**/__pycache__
+**/.pytest_cache
