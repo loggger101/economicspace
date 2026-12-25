@@ -57,6 +57,20 @@ def test_the_stamp_check_names_a_stale_stage_2_table(capsys):
     assert "0.0.1" in said and mineral_value.CONFIG.pipeline_version in said
 
 
+def test_the_dashboard_reads_the_engines_progress_line():
+    """`ui.py` sizes its bar from what Stage 4 prints; a miss raises nothing."""
+    import ast
+    import inspect
+    import re
+    with open(os.path.join(REPO, "ui.py"), encoding="utf-8") as fh:
+        reads, = [node.value.args[0].value for node in ast.parse(fh.read()).body
+                  if isinstance(node, ast.Assign)
+                  and getattr(node.targets[0], "id", "") == "_COUNT_RE"]
+    line, = re.findall(r'print\(f"(.*) evaluated ', inspect.getsource(engine))
+    found = re.search(reads, line.format(i=1234, n=1596882) + " evaluated")
+    assert found and found.groups() == ("1,234", "1,596,882")
+
+
 def test_the_manifest_names_this_repositorys_commit():
     from spacemission import _runtime as engines
     assert engines.application_commit() == _runtime.source_commit()
