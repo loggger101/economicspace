@@ -56,8 +56,9 @@ steps behind a **Start here** panel at the top of the page.
 ```
 _START HERE.vbs        Double-click this: opens the dashboard, no terminal
 launch_ui.py           What it runs -- hands ui.py to quietlaunch, which owns the stop button
-run.bat                Windows launcher: a terminal menu over everything below
-run.sh                 Linux / macOS launcher: the same options, POSIX
+run.bat                Windows launcher: finds a Python and opens the menu
+run.sh                 Linux / macOS launcher: the same, and `setup`
+menu.py                The menu both open: everything below, from a terminal
 run_pipeline.py        Headless CLI the launcher drives (presets + flags)
 verify_stage1.py       Stage 1 verification: the pinned catalog release, installed
 verify_stage2.py       Stage 2 verification: the installed prices, their bytes
@@ -281,7 +282,7 @@ to start beside any spacevalue but the one it was measured with, so those two
 pins move together, and `requirements-rust.txt` builds its Rust from the same
 tag.
 
-`run.bat`, `run_pipeline.py`, `ui.py` and `ui_meta.py` sit at the root rather
+`run.bat`, `menu.py`, `run_pipeline.py`, `ui.py` and `ui_meta.py` sit at the root rather
 than in `modules/` on purpose: that package holds the four stages and nothing
 else, and all four are consumers of `master.py`, not stages of it.
 
@@ -335,52 +336,12 @@ lives in [quietlaunch](https://github.com/loggger101/quietlaunch), where it
 is tested. `launch_ui.py` installs the version `requirements-ui.txt` pins
 (on first use, or when the pin moves) and tells it which app to run.
 
-### On Linux or macOS, from a terminal: `run.sh`
+### From a terminal: `run.bat` and `run.sh`
 
-The POSIX counterpart of `run.bat`, with the same options and the same
-semantics, so `./run.sh quick leo` does what `run.bat quick leo` does:
-
-```
-./run.sh setup     create .venv and install the pinned requirements
-./run.sh platform  can this host reproduce the committed numbers (~10 s)
-./run.sh inputs    are the CSVs Stage 4 reads on disk (fetches nothing)
-./run.sh quick     400-row sample, all four stages
-./run.sh rerun     Stage 4 only, against the catalogs already on disk
-./run.sh standard  20,000-row sample, Stage 4 only
-./run.sh full      THE PIPELINE DEFAULTS (0.6 h at cislunar; 0.8 h at earth_surface at calc 1.49.10)
-./run.sh verify    Stage 1's catalog and Stage 2's prices against their pins
-./run.sh campaign  says where full measured runs start: the spaceruns repository
-./run.sh ui        the dashboard, in the foreground, reachable over the network
-./run.sh help      run_pipeline.py --help
-```
-
-Three differences from `run.bat`, all of them about the host rather than the
-model. `setup` exists because Linux has no equivalent of the Windows launcher
-finding an interpreter for you. `platform` and `inputs` exist because a second
-host is the case where the arithmetic and the input files are both worth
-checking before spending a day, and neither question arises on the machine the
-numbers were measured on. And `ui` runs Streamlit in the foreground on
-`0.0.0.0` rather than handing off to `_START HERE.vbs`, because a headless box
-has no desktop to put a control window on; it prints the addresses that will
-resolve from another machine, and Ctrl-C is the stop button.
-
-It inherits `run.bat`'s rule that **nothing prompts once an argument was
-given**. `read` against a stdin that a scheduled job holds open but never
-writes to hangs rather than exiting, so the destination prompt is guarded on
-both "no argument" and "stdin is a terminal"; the test is
-`./run.sh quick < /dev/null`, not a run from a console.
-
-[`SPARK_SETUP.md`](SPARK_SETUP.md) is the long version: what was already
-portable, what was not, the one thing that cannot be guaranteed on a second
-host and has to be measured instead, and the gigabytes of input CSVs that git
-does not carry.
-
-### On Windows, from a terminal: `run.bat`
-
-`run.bat` is the whole pipeline behind a menu -- the same dashboard, plus the
-headless runs and verification. It finds Python, offers to install
-anything missing, and dispatches. It takes an argument if you would rather skip
-the menu:
+`run.bat` on Windows and `./run.sh` on Linux or macOS open the same menu,
+`menu.py`: the dashboard, the headless runs and verification. Give either an
+argument to skip the menu, and a destination after a run:
+`run.bat rerun leo`, `./run.sh rerun leo`.
 
 ```
 run.bat ui         open the dashboard (hands off to _START HERE.vbs, then
@@ -391,9 +352,30 @@ run.bat standard   20,000-row sample, Stage 4 only
 run.bat full       THE PIPELINE DEFAULTS (0.6 h at cislunar; 0.8 h at earth_surface at calc 1.49.10)
 run.bat verify     Stage 1's catalog and Stage 2's prices against their pins
 run.bat help       run_pipeline.py --help
+run.bat inputs     are the CSVs Stage 4 reads on disk (fetches nothing)
+run.bat platform   can this host reproduce the committed numbers (~10 s)
+run.bat campaign   says where full measured runs start: the spaceruns repository
+
+./run.sh setup     create .venv and install the pinned requirements
 ```
 
-It is a launcher and nothing else. Four of its options go through
+Two differences are about the host. `run.bat` finds Python and offers to
+install anything missing, while on Linux `./run.sh setup` builds the
+environment. And `./run.sh ui` runs Streamlit in the foreground on `0.0.0.0`,
+on port 8501 or the one you give it, because a headless box has no desktop to
+put a control window on; it prints the addresses that will resolve from
+another machine, and Ctrl-C is the stop button.
+
+**Nothing prompts once an argument was given.** A scheduled job holds stdin
+open and never writes to it, so a question there hangs rather than exiting.
+The test is `./run.sh quick < /dev/null`, not a run from a console.
+
+[`SPARK_SETUP.md`](SPARK_SETUP.md) is the long version for a second host: what
+was already portable, what was not, the one thing that cannot be guaranteed
+there and has to be measured instead, and the gigabytes of input CSVs that git
+does not carry.
+
+The menu is a launcher and nothing else. Four of its options go through
 `run_pipeline.py` and one through the dashboard, and from there through
 `master.py`; `verify` calls `verify_stage1.py` and `verify_stage2.py`.
 No model behaviour lives in it, and it adds no default the pipeline does not
@@ -405,7 +387,7 @@ and every baseline of the model is built against those exact bytes. The pinned
 inputs make a re-run give the same bytes back, but a different destination or
 a repin does not. `run_pipeline.py` names what a run would overwrite and waits
 for a `yes`, unless the file does not exist yet (nothing to lose) or you pass
-`--yes`. `run.bat` passes `--yes` on any
+`--yes`. Both launchers pass `--yes` on any
 invocation carrying an argument, so a scripted or scheduled `run.bat quick`
 still runs unattended; the menu asks.
 
@@ -981,9 +963,9 @@ py verify_docs.py
 | 4 | links | a markdown link to a file that is not there, or an anchor that does not resolve |
 | 5 | structure | unbalanced fences, ragged tables, heading-level jumps, duplicate h1/h2, in every markdown file in the repo |
 | 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the tests, and comments in `modules/` |
-| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases and package tags against every document and requirements file that names them, the spacevalue the installed spacemission needs against the one pinned here, and the `run.bat` and `run.sh` blocks above against their dispatchers |
+| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases and package tags against every document and requirements file that names them, the spacevalue the installed spacemission needs against the one pinned here, and the launcher's options above against `menu.py` |
 | 8 | help | a config dial the dashboard renders with no help text, because the UI scrapes its help from the field's own comment |
-| 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) drifting from `calc.MEASURED_DEST_SECONDS`, and every "N h at &lt;destination&gt;" in `run.bat`, `run.sh` and this file from the newest measurement of its cell. That the constants are what a run took is spacemission's `check_docs.py`'s to hold |
+| 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) drifting from `calc.MEASURED_DEST_SECONDS`, and every "N h at &lt;destination&gt;" in `menu.py` and this file from the newest measurement of its cell. That the constants are what a run took is spacemission's `check_docs.py`'s to hold |
 | 10 | transfer | a measurement dropped rather than moved during a reorganisation, `--before OLD.md NEW.md ...` |
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
 | 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README |

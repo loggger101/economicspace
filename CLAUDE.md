@@ -279,8 +279,8 @@ lists every file it touched.
    name they lack), its return legs in the per-asteroid Delta-v table, capture
    Delta-v, and MODEL.md's destination table; then a release and a repin.
 4. spacesheet, all three scripts: the return legs and their labels.
-5. `run.bat` and `run.sh` menus and README's `delivery_destination` row; check
-   17 holds all three. The entry points and dashboard derive from
+5. `menu.py`'s `DESTINATIONS` and README's `delivery_destination` row; check
+   17 holds both. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.
 6. Not until a cell is measured: `MEASURED_DEST_SECONDS`, in spacemission. A
    timing run's `record.json` is copied from spaceruns into its `runtimes/`.
@@ -406,7 +406,7 @@ repo on `sys.path`):
 | `run_pipeline.py` | yes | headless CLI; `preflight()`, `check_defaults_preset()`, overwrite prompts |
 | `ui.py` | yes | Streamlit dashboard |
 | `verify_stage1.py`, `verify_stage2.py` | no | the two installed releases |
-| `run.bat`, `run.sh` | no | launcher menus over the above; nothing may prompt once an argument is given (`set /p` hangs a scheduled job) |
+| `run.bat`, `run.sh` | no | find a Python and hand over to `menu.py`, the menu over the above; nothing may prompt once an argument is given (a scheduled job hangs on it) |
 | `_START HERE.vbs` | no | double-click entry; starts the dashboard with no console |
 | `launch_ui.py` | no | installs the pinned quietlaunch and hands it `ui.py`; imports nothing from this project, keep it that way |
 

@@ -24,12 +24,12 @@ counts-in-prose failure this file was written to catch:
     7. manifests     a list documented in one place, against the list actually
                      defined in another: requirements.txt vs the modules'
                      _REQUIRED_PKGS,
-                     README's `run.bat` block vs run.bat's own dispatcher, and
+                     README's list of the launcher's options vs menu.py, and
                      CLAUDE.md's alias table vs the aliases master.py binds;
                      and every copy of each package's pinned tag
     8. help          every config dial the dashboard renders carries the
                      comment it shows as help text
-    9. runtime       README's wall-clock table and the launchers' hours,
+    9. runtime       README's wall-clock table and the menu's hours,
                      against MEASURED_CELL_SECONDS / MEASURED_DEST_SECONDS
                      (spacemission's `check_docs.py` holds those to the logs)
    10. transfer      every distinctive number in a --before snapshot still
@@ -45,7 +45,7 @@ counts-in-prose failure this file was written to catch:
    15. guards        every FETCHING stage module refuses to overwrite its own
                      outputs when it is run directly: each gates its build
                      on `_runtime.confirm_overwrite` and exits on a refusal
-   17. dest lists    the destination menus in run.bat and run.sh, README's
+   17. dest lists    the destinations menu.py offers, README's
                      delivery_destination row and Stage 4's
                      DELIVERY_ARCHITECTURES, against
                      `master.DELIVERY_DESTINATIONS`.  MODEL.md's table of the
@@ -121,6 +121,7 @@ import importlib.util
 import io
 import os
 import re
+import runpy
 import subprocess
 import sys
 from typing import Any, Dict, List, Optional, Tuple
@@ -192,8 +193,9 @@ CAMPAIGN_DOCS = [
 
 # The tests.  Prose a reader sees like the root scripts', and each reads
 # `master` by name, so checks 6 and 18 read them.
-TEST_PY = ["tests/test_stage4_adapter.py", "tests/test_verify_docs.py",
-           "tests/test_verify_stage2.py"]
+TEST_PY = ["tests/test_decimals.py", "tests/test_menu.py",
+           "tests/test_stage4_adapter.py", "tests/test_ui_meta.py",
+           "tests/test_verify_docs.py", "tests/test_verify_stage2.py"]
 
 MODULES = {
     "catalog":   "modules/catalog.py",
@@ -601,15 +603,14 @@ def check_structure() -> bool:
 
 
 # -------------------------------------------------------------------- 6. dashes
-ROOT_PY = ["ui.py", "ui_meta.py", "orbital.py", "run_pipeline.py",
+ROOT_PY = ["ui.py", "ui_meta.py", "orbital.py", "run_pipeline.py", "menu.py",
            "master.py", "modules/__init__.py", "modules/_runtime.py",
            "launch_ui.py", "platform_check.py",
            "verify_stage1.py", "verify_stage2.py", "tree_check.py",
            # Not Python, but prose a reader sees, and it was outside the
            # ratchet long enough to collect two em-dashes.  The hook's header
            # is the only account of the Drive stat-cache bug there is.
-           # run.sh is here for the same reason and one more: it is the only
-           # account of which run.bat traps do and do not carry to POSIX.
+           # run.sh is here for the same reason.
            ".githooks/drive-restat.sh", "_START HERE.vbs",
            "run.sh"] + TEST_PY
 
@@ -712,6 +713,27 @@ def engine_pin_findings(root: str) -> List[str]:
             "needs %s" % (", ".join(pinned) or "no tag", engine.SPACEVALUE_TAG)]
 
 
+def launcher_option_findings(root: str) -> List[str]:
+    """README's list of the launcher's options against the options there are.
+
+    They are menu.py's, whichever launcher opened it, and the one word run.sh
+    answers itself.  `run.bat help` was accepted and documented nowhere for
+    several releases, when each launcher had a list of its own.
+    """
+    readme = read(os.path.join(root, "README.md"))
+    menu = runpy.run_path(os.path.join(root, "menu.py"))["MENU"]
+    own = re.findall(r'"\$\{1:-\}" = "([a-z]+)"', read(os.path.join(root, "run.sh")))
+    bad = []
+    for says, accepted in (("run.bat", {word for word, _, _ in menu}),
+                           ("./run.sh", set(own))):
+        documented = set(re.findall(r"^%s\s+([a-z]+)" % re.escape(says), readme, re.M))
+        bad += ["%s accepts '%s', README does not document it" % (says, word)
+                for word in sorted(accepted - documented)]
+        bad += ["README documents '%s %s', which is not an option" % (says, word)
+                for word in sorted(documented - accepted)]
+    return bad
+
+
 def check_manifests() -> bool:
     """A list documented in one place, against the list defined in another.
 
@@ -805,26 +827,8 @@ def check_manifests() -> bool:
                         bad.append("run.bat probes %s != the modules' _REQUIRED_PKGS %s"
                                    % (sorted(got), sorted(master)))
 
-    # README's `run.bat` block <-> the words run.bat's dispatcher accepts.
-    bat_p = os.path.join(REPO, "run.bat")
-    readme_p = os.path.join(REPO, "README.md")
-    if os.path.exists(bat_p) and os.path.exists(readme_p):
-        bat = io.open(bat_p, encoding="utf-8", errors="replace").read()
-        # `if /i "%CHOICE%"=="ui"   goto ui` -- the word forms only; the digits
-        # are menu shortcuts and q/quit is not a run option.  Anchored on
-        # %CHOICE% rather than on `==` alone, because run.bat compares other
-        # variables too and the loose form reported the install prompt's "n"
-        # as an undocumented option.
-        accepted = {w.lower() for w in
-                    re.findall(r'"%CHOICE%"\s*==\s*"([A-Za-z]+)"', bat)}
-        accepted -= {"q", "quit"}
-        documented = set(re.findall(r"^run\.bat\s+([a-z]+)", read(readme_p), re.M))
-        n += 1
-        for miss in sorted(accepted - documented):
-            bad.append("run.bat accepts '%s', README does not document it" % miss)
-        for extra in sorted(documented - accepted):
-            bad.append("README documents 'run.bat %s', dispatcher rejects it"
-                       % extra)
+    n += 2
+    bad += launcher_option_findings(REPO)
 
     # The PINNED REF, which the name comparison above deliberately throws
     # away. spacecost, spacevalue and spacemission are not on PyPI, so each
@@ -993,30 +997,6 @@ def check_manifests() -> bool:
                                    "modules/mineral_value.py pins %s"
                                    % (rel, ref, pin))
 
-    # README's `./run.sh` block <-> the words run.sh's dispatcher accepts.
-    # Same check as the one above and for the same reason: `run.bat help`
-    # shipped accepted-but-undocumented for several releases, and run.sh is the
-    # newer of the two launchers, so its list is the one still moving.  The
-    # dispatcher is a `case` over $ACTION; a label may carry alternatives
-    # (`help|--help|-h`), and only the bare word forms are options a reader
-    # would type.  `menu` is the empty-argument fallthrough, not an option.
-    sh_p = os.path.join(REPO, "run.sh")
-    if os.path.exists(sh_p) and os.path.exists(readme_p):
-        sh = read(sh_p)
-        block = sh.partition('case "$ACTION" in')[2]
-        accepted = set()
-        for label in re.findall(r"^\s{0,4}([A-Za-z|\-\"]+)\)", block, re.M):
-            accepted |= {w for w in label.split("|") if w.isalpha()}
-        accepted -= {"menu"}
-        documented = set(re.findall(r"^\./run\.sh\s+([a-z]+)",
-                                    read(readme_p), re.M))
-        n += 1
-        for miss in sorted(accepted - documented):
-            bad.append("run.sh accepts '%s', README does not document it" % miss)
-        for extra in sorted(documented - accepted):
-            bad.append("README documents './run.sh %s', dispatcher rejects it"
-                       % extra)
-
     # CLAUDE.md's alias table <-> the aliases `master.py` binds
     # (`CALC_CONFIG = calc.CONFIG`).  The table is what a reader of an entry
     # point uses to find the module a `master.` name lives in: the module's own
@@ -1128,12 +1108,13 @@ DEST_ROW = re.compile(
     r"\s*\*{0,2}([\d,]+)\s*s\*{0,2}[^|]*\|"
     r"\s*\*{0,2}([\d,]+)\s*s\*{0,2}[^|]*\|", re.M)
 
-# `run.bat` and `run.sh` quote the default cell in HOURS before starting a
-# multi-hour run, and shell cannot import `master` to derive it.  So it is
-# typed, and therefore checked: every "N h at <destination>" in either launcher
-# must round-trip through MEASURED_DEST_SECONDS.  Both read 1.6 h at cislunar
-# and 3.8 h at earth_surface until 2026-09-15 -- calc 1.17.7 figures under a
-# 1.21.2 base, in the one string a user reads before committing an afternoon.
+# The menu quotes the default cell in HOURS before starting a multi-hour run.
+# menu.py imports nothing of the pipeline, so the menu comes up before anything
+# is installed and the figure is typed, and therefore checked: every "N h at
+# <destination>" must round-trip through MEASURED_DEST_SECONDS.  Both launchers
+# read 1.6 h at cislunar and 3.8 h at earth_surface until 2026-09-15 -- calc
+# 1.17.7 figures under a 1.21.2 base, in the one string a user reads before
+# committing an afternoon.
 LAUNCHER_HOURS = re.compile(r"([\d.]+) h at ([a-z_]+)")
 
 
@@ -1143,7 +1124,7 @@ def check_runtime() -> bool:
     Every user-facing quote of the beneficiation and programme-search cost
     ratios DERIVES from spacemission's constants, so the banners cannot go
     stale on their own.  What can still drift is what is typed here: README
-    tabulates every cell in prose, and both launchers quote the default cell in
+    tabulates every cell in prose, and the menu quotes the default cell in
     hours.
 
     Whether the constants are what a run took is not asked here.  They are
@@ -1199,11 +1180,10 @@ def check_runtime() -> bool:
                            "MEASURED_DEST_SECONDS says %d s"
                            % (dest, lab, got_s, exp))
 
-    # -- the launchers and README's copy of their menus ---------------------
-    # README tabulates both launchers' option lists, hours included, so the
-    # same figure is typed in three files.  All three are held here rather than
-    # two, because the README copy is the one a reader meets first.
-    for fn in ("run.bat", "run.sh", "README.md"):
+    # -- the menu and README's copy of it ------------------------------------
+    # README lists the options, hours included, and that copy is the one a
+    # reader meets first.
+    for fn in ("menu.py", "README.md"):
         path = os.path.join(REPO, fn)
         if not os.path.exists(path):
             bad.append("%s quotes a launcher runtime and is not on disk" % fn)
@@ -1241,7 +1221,7 @@ def check_runtime() -> bool:
 # ---------------------------------------------------------------- 11. docstrings
 # Every .py this repo owns.
 FIRST_PARTY_PY = (["master.py", "modules/__init__.py", "modules/_runtime.py",
-                   "run_pipeline.py", "ui.py", "ui_meta.py",
+                   "run_pipeline.py", "menu.py", "ui.py", "ui_meta.py",
                    "orbital.py",
                    "verify_stage1.py", "verify_stage2.py",
                    "tree_check.py",
@@ -1654,13 +1634,11 @@ def check_destination_lists() -> bool:
         print("17. dest lists SKIPPED (%s: %s)" % (type(exc).__name__, exc))
         return True
 
-    problems = ["%s is not on disk" % g for g in absent(["run.sh", "run.bat", "README.md"])]
+    problems = ["%s is not on disk" % g for g in absent(["menu.py", "README.md"])]
     lists = {"Stage 4's DELIVERY_ARCHITECTURES": set(_m.DELIVERY_ARCHITECTURES)}
     if not problems:
-        m_sh = re.search(r'^DESTINATIONS="([^"]*)"', read(os.path.join(REPO, "run.sh")), re.M)
-        lists["run.sh's DESTINATIONS"] = set(m_sh.group(1).split()) if m_sh else set()
-        lists["run.bat's menu"] = set(re.findall(
-            r'set "DEST=([a-z_]+)"', read(os.path.join(REPO, "run.bat"))))
+        lists["menu.py's DESTINATIONS"] = set(
+            runpy.run_path(os.path.join(REPO, "menu.py"))["DESTINATIONS"])
         m_rd = re.search(r"^\|\s*`MASTER_CONFIG\.delivery_destination`.*?"
                          r"One of ([^.]*)\.", read(os.path.join(REPO, "README.md")), re.M)
         lists["README's delivery_destination row"] = (

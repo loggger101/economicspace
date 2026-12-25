@@ -100,12 +100,11 @@ def test_a_destination_stage_4_cannot_fly_is_named(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("name, old, new", [
-    ("run.sh", ' geo gto"', ' geo"'),
-    ("run.bat", 'set "DEST=gto"', 'set "DEST=geo"'),
+    ("menu.py", '"geo", "gto")', '"geo")'),
     ("README.md", "`gto`", "`geo`")])
 def test_a_menu_that_lost_a_destination_is_named(name, old, new, tmp_path,
                                                  monkeypatch, capsys):
-    for doc in ("run.sh", "run.bat", "README.md"):
+    for doc in ("menu.py", "README.md"):
         shutil.copy(os.path.join(REPO, doc), tmp_path)
     text = (tmp_path / name).read_text(encoding="utf-8")
     assert old in text
@@ -119,6 +118,21 @@ def test_a_menu_that_lost_a_destination_is_named(name, old, new, tmp_path,
     monkeypatch.setattr(verify_docs, "REPO", str(tmp_path))
     assert not verify_docs.check_destination_lists()
     assert name.split(".")[0] in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name, old, new, said", [
+    ("menu.py", '("inputs", "Inputs"', '("files", "Inputs"', "run.bat accepts 'files'"),
+    ("README.md", "\nrun.bat help ", "\nrun.bat flags ", "README documents 'run.bat flags'"),
+    ("run.sh", '= "setup"', '= "install"', "./run.sh accepts 'install'")])
+def test_an_option_and_its_line_in_the_readme_are_held_together(
+        name, old, new, said, tmp_path):
+    for doc in ("menu.py", "run.sh", "README.md"):
+        shutil.copy(os.path.join(REPO, doc), tmp_path)
+    text = (tmp_path / name).read_text(encoding="utf-8")
+    assert old in text
+    assert verify_docs.launcher_option_findings(str(tmp_path)) == []
+    (tmp_path / name).write_text(text.replace(old, new), encoding="utf-8")
+    assert any(said in line for line in verify_docs.launcher_option_findings(str(tmp_path)))
 
 
 def test_the_configs_checked_are_the_ones_that_run():
