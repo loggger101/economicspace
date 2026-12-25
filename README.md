@@ -60,7 +60,8 @@ run.bat                Windows launcher: a terminal menu over everything below
 run.sh                 Linux / macOS launcher: the same options, POSIX
 run_pipeline.py        Headless CLI the launcher drives (presets + flags)
 verify_stage1.py       Stage 1 verification: the pinned catalog release, installed
-verify_stage2.py       Stage 2 verification: the installed prices, recomputed
+verify_stage2.py       Stage 2 verification: the installed prices, their bytes
+                       and their numbers
 verify_docs.py         Docs verification: the docs still describe the code
 tree_check.py          Does the disk hold what git says it holds? ~0.4 s
 platform_check.py      Can THIS host reproduce the committed numbers? ~10 s
@@ -93,8 +94,9 @@ tests/                 pytest: the Stage 4 adapter and the two checkers' own che
 campaign/              The archives of full runs (cells/, gitignored, so not in a
                        clone).  The spaceruns repository starts those runs and
                        keeps their records
-docs/superpowers/      How the project was split into repositories, 2026-12: the
-                       designs, the plans and the decisions. History, all done
+docs/superpowers/      The design and plan of the work in hand. The finished ones,
+                       how the project was split into repositories in 2026-12
+                       among them, are at the tag notes-v1.107.0
 README.md              This file: what it is, how to run it, current numbers
 versions.md            Every release in a line, the latest notes in full, and where
                        the older ones are: the tag notes-v1.105.0
