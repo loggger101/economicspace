@@ -15,5 +15,5 @@
 #
 # Each line's tag is the one requirements.txt pins its repository at;
 # verify_docs.py check 7 holds them together.
-spacevalue_cargo_rs @ git+https://github.com/loggger101/spacevalue@v0.9.2#subdirectory=rust/cargo_py
-es_core @ git+https://github.com/loggger101/spacemission@v0.1.1#subdirectory=rust/es_core
+spacevalue_cargo_rs @ git+https://github.com/loggger101/spacevalue@v0.10.1#subdirectory=rust/cargo_py
+es_core @ git+https://github.com/loggger101/spacemission@v0.1.2#subdirectory=rust/es_core

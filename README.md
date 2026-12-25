@@ -216,12 +216,13 @@ repository **publishes** price releases: each `prices-YYYY-MM-DD`
 destination's table built from one recorded quote snapshot, gated before it is
 published and checksummed.
 
-Stage 2 installs **one pinned release**. The pinned price release is `prices-2026-12-02b`,
+Stage 2 installs **one pinned release**. The pinned price release is `prices-2026-12-02c`,
 set by `MineralValueConfig.price_release` in `modules/mineral_value.py`.
 It is priced from the five COMEX and NYMEX closes of 2026-12-01 (the
 `metals-2026-12-02` snapshot), where every release from `prices-2026-10-07` to
-`prices-2026-11-20` used the `metals-2026-10-07` closes, by spacevalue 0.9.0 on
-spacecost's v0.23.0 delivery chains. Stage 2 downloads the
+`prices-2026-11-20` used the `metals-2026-10-07` closes, by spacevalue 0.10.1 on
+spacecost's v0.24.0 delivery chains, with six reference prices and six
+world-production ceilings at USGS's 2026 figures. Stage 2 downloads the
 release's manifest, refuses it unless it is this pipeline's data contract
 (`MineralValueConfig.pipeline_version`), downloads all eight tables, checks
 every byte against the manifest, caches them under
@@ -240,7 +241,7 @@ factor or a reference price is a spacevalue change and a new `prices-*`
 release; this repository then moves `price_release` and records it in
 [versions.md](versions.md). It moves every number downstream.
 
-**spacevalue is pinned to a tagged release**, `v0.9.2`, in all five places
+**spacevalue is pinned to a tagged release**, `v0.10.1`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stages 2 and 4 install at import: Stage 2 for the
 names it re-exports, Stage 4 for `spacevalue.cargo`, the cargo valuation that
@@ -270,7 +271,7 @@ pinned here.
 other three stages. Whether a number moved is argued there, with
 [`verify.py`](https://github.com/loggger101/spacemission#verifying-a-change).
 
-**spacemission is pinned to a tagged release**, `v0.1.1`, in all five places
+**spacemission is pinned to a tagged release**, `v0.1.2`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stage 4 installs from at import); and in prose
 here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md). It refuses
@@ -290,9 +291,9 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 | Stage | Module | Version | What it does |
 |-------|--------|---------|--------------|
 | 1 | `modules/catalog.py` | 1.13.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE + AKARI AcuA + Gaia DR4, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
-| 2 | `modules/mineral_value.py` | 1.23.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
+| 2 | `modules/mineral_value.py` | 1.25.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
 | 3 | `modules/transportation.py` | 1.32.0 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](https://github.com/loggger101/spacemission/blob/main/MODEL.md#the-propulsion-and-storage-catalog) |
-| 4 | `modules/calc.py` | 1.50.0 | Drives [**spacemission**](https://github.com/loggger101/spacemission): per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
+| 4 | `modules/calc.py` | 1.50.1 | Drives [**spacemission**](https://github.com/loggger101/spacemission): per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
@@ -741,7 +742,7 @@ that actually move the answer:
 | `.calc.model_reliability_growth` | `True` | Let `p_mining` grow across a programme under the Duane model rather than sitting at the first-of-kind figure. Inert while `model_reliability` is off |
 | `.calc.model_learning_curve` | `False` | Apply a learning curve to recurring hardware across a programme. **Off since calc v1.22.0**: it is a statement about a factory's learning, fitted to programmes that built dozens of articles, and this one prices the marginal physics. Exactly inert at N = 1 either way |
 | `.calc.learning_curve_rate` | `0.85` | Crawford unit-curve rate: each doubling of cumulative production cuts the nth unit's cost to this. Read ONLY when `model_learning_curve` is `True` |
-| `.mineral.price_release` | `"prices-2026-12-02b"` | The spacevalue price release Stage 2 installs. A repin moves every price |
+| `.mineral.price_release` | `"prices-2026-12-02c"` | The spacevalue price release Stage 2 installs. A repin moves every price |
 | `.transport.quote_snapshot` | `"fuel-2026-10-17"` | The recorded fuel quotes Stage 3 prices from. A repin moves the propellant prices |
 
 ⚠️  **`use_isru_return_propellant` and `use_aerocapture_return` mean
