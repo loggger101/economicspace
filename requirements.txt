@@ -23,8 +23,13 @@
 #
 # yfinance is not here: no stage fetches a live price by default any more.
 # Asking for live quotes (`use_yfinance`) needs `pip install yfinance`.
+#
+# pandas stops below 3.1, which reads a CSV's decimals correctly rounded where
+# the ones before it are off in the last bits of some.  Stage 4 reads its tables
+# that way, so its last digits move and no recorded hash is reproduced.  Lifting
+# the limit is a release that re-measures.
 requests
-pandas
+pandas<3.1
 numpy
 tqdm
 spacecost @ git+https://github.com/loggger101/spacecost@v0.24.0

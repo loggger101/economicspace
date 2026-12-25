@@ -6,6 +6,8 @@
     DEFAULT_OUTPUT_DIR   where every stage reads and writes unless told not to
     install()            pip-installs what a module is missing, and holds a
                          git-pinned package to its tag
+    decimals_problem()   whether this pandas reads a CSV's decimals as the one
+                         behind the recorded numbers did
     confirm_overwrite()  what a fetching stage asks before it overwrites the
                          only copy of its inputs
     source_commit()      the git commit (and whether the tree is dirty) a
@@ -25,6 +27,7 @@ import importlib
 import importlib.metadata as metadata
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -125,6 +128,62 @@ if _SAMEBYTES_SPEC:
     PIP_SPEC["samebytes"] = _SAMEBYTES_SPEC
 
 
+def _requirement(pkg):
+    """What pip is asked for: `pkg`'s own line in requirements.txt, limit and all.
+
+    The bare name when the file or the line is not there.
+    """
+    path = os.path.join(os.path.dirname(_VERIFY_REQUIREMENTS), "requirements.txt")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = [line.strip() for line in fh]
+    except OSError:
+        return pkg
+    found = [line for line in lines
+             if re.match(re.escape(pkg) + r"\s*(?:[<>=!~]|$)", line)]
+    return found[0] if len(found) == 1 else pkg
+
+
+# Three decimals out of Stage 3's tables, and the floats the pandas behind
+# every recorded number makes of them.  Each is off the nearest double, by one
+# to four units in the last place; pandas 3.1 reads them correctly rounded, and
+# with them the tables Stage 4 runs on.  Asked of the parser, not of its
+# version number.
+_MEASURED_DECIMALS = {
+    "3138.1279999999997": "0x1.8844189374bc7p+11",
+    "0.06887755102040816": "0x1.1a1f58d0fac64p-4",
+    "0.022500000000000003": "0x1.70a3d70a3d70ap-6",
+}
+
+
+def decimals_problem():
+    """Why this pandas cannot reproduce a recorded hash, or None if it can."""
+    import io
+
+    import pandas as pd
+    text = "x\n" + "\n".join(_MEASURED_DECIMALS) + "\n"
+    read = [float(x).hex() for x in pd.read_csv(io.StringIO(text))["x"]]
+    if read == list(_MEASURED_DECIMALS.values()):
+        return None
+    return (f"pandas {pd.__version__} reads the decimals in a CSV unlike the\n"
+            f"  one the recorded numbers were measured on.  A run is valid, but\n"
+            f"  its last digits move and no recorded hash is reproduced.  To match:\n"
+            f"      pip install \"{_requirement('pandas')}\"")
+
+
+_decimals_said = False
+
+
+def _say_decimals_problem():
+    """Print `decimals_problem()` once a process, however many stages load."""
+    global _decimals_said
+    if not _decimals_said:
+        _decimals_said = True
+        problem = decimals_problem()
+        if problem:
+            print(f"WARNING  {problem}")
+
+
 def _pinned_pkg_version(name):
     """The version of `name` as it imports, falling back to pip's metadata."""
     found = getattr(__import__(name), "__version__", None)
@@ -181,7 +240,7 @@ def install(required):
         try:
             __import__(pkg)
         except ImportError:
-            missing.append(PIP_SPEC.get(pkg, pkg))
+            missing.append(PIP_SPEC.get(pkg) or _requirement(pkg))
 
     # A PINNED package that imports at the WRONG TAG is as broken as a missing
     # one, and fails later and less legibly: an interpreter holding spacecost
@@ -251,6 +310,8 @@ def install(required):
         print("OK  Install complete")
     else:
         print("OK  All packages present")
+    if "pandas" in required:
+        _say_decimals_problem()
 
 
 # -----------------------------------------------------------------------------

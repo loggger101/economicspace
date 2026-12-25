@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out economicspace
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # 3.14 is what the Dockerfile and requirements-lock.txt pin, and what
       # platform_reference.json was recorded on.  Not spelled more precisely
@@ -41,7 +41,7 @@ jobs:
       # for the reason it rotted three times in six days, and the patch level
       # is the runner's to choose.
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.14'
 

@@ -12,10 +12,15 @@ project: `math.exp` and numpy's kernels are not required to be correctly
 rounded, so two hosts can disagree in the last bit with nothing wrong.  This
 says whether this host's cell hashes are comparable with the committed ones.
 
+One question is asked here and not there: whether pandas reads a CSV's decimals
+as the measured one did (`modules/_runtime.py`).  samebytes' CSV probe reads
+with the round-trip parser, which every version agrees on, and Stage 4 does not.
+
     python platform_check.py --record     # on the reference host, once
     python platform_check.py              # on the new host: compare and report
 
-Exit codes: 0 all probes match, 1 a probe differs, 2 the reference is missing.
+Exit codes: 0 all probes match, 1 a probe or the decimals differ, 2 the
+reference is missing.
 Everything runs under the `__main__` guard: the spawn probe starts a pool,
 and a spawned worker re-imports this file.
 """
@@ -56,7 +61,13 @@ def main(argv=None):
     if said.getvalue().replace("OK  All packages present\n", ""):
         print(said.getvalue(), end="")
     from samebytes import parity
-    return parity.main(argv, reference=REFERENCE, hints=HINTS)
+    code = parity.main(argv, reference=REFERENCE, hints=HINTS)
+    problem = _runtime.decimals_problem()
+    if problem is None:
+        return code
+    print("  CELL HASHES ARE NOT COMPARABLE, whatever the probes above say:")
+    print("  " + problem)
+    return code or 1
 
 
 if __name__ == "__main__":
