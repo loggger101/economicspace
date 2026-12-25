@@ -321,9 +321,11 @@ and is the part that is easy to miss:
 | `profitability_catalog.csv`, rewritten per cell | 350-500 MB |
 | `campaign/cells/`, one gzipped archive per cell | 20 GB for the 28 cells of 2026-09; 8.1 GB for the twenty of 2026-08 |
 
-`campaign/cells/` is gitignored and regenerable, so it is the thing to delete
-if the disk gets tight; the measurements taken from those archives are
-in the [spaceruns](https://github.com/loggger101/spaceruns) repository. Running
+`campaign/cells/` is gitignored and holds the only copy of every archive, so if
+the disk gets tight move them to another one and delete none. A re-run gives an
+archive back only on the same release, catalog and host. The measurements taken
+from them are in the
+[spaceruns](https://github.com/loggger101/spaceruns) repository. Running
 out part way through costs at most the cell in flight: a finished one is skipped
 when the run is started again.
 

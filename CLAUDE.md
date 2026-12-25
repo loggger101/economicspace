@@ -20,7 +20,7 @@ under a heading of the same name (frozen 2026-10-17, read on demand at the tag
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
 | [`samebytes`](https://github.com/loggger101/samebytes) | the tree and host-parity checks the shims `tree_check.py` and `platform_check.py` hand over to, `verify_stage2.py`'s exact reader, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
 | [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and spacemission's CI runs its `--check` |
-| [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; the archives themselves stay in `campaign/cells/` |
+| [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; it queues them on [`quietqueue`](https://github.com/loggger101/quietqueue), and the archives themselves stay in `campaign/cells/` |
 | [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) | builds and publishes the Stage 1 catalog |
 | [`starred-repos`](https://github.com/loggger101/starred-repos) | the audit of 17 external repos and its probes; `orbital.py` was taken from it |
 
@@ -169,8 +169,8 @@ wrote. The rules that span the stages are these.
   direction.** Budget from a measured full run of the same cell; a wall clock is
   true only of the release and catalog it names. The runtime constants every
   banner derives from are spacemission's (`MEASURED_CELL_SECONDS`,
-  `MEASURED_DEST_SECONDS`), and check 9 holds README and the launchers to them,
-  and them to `campaign/logs/`.
+  `MEASURED_DEST_SECONDS`), whose `check_docs.py` holds them to the run's log;
+  check 9 here holds README and the launchers to them.
 
 ## Verification
 
@@ -282,8 +282,8 @@ lists every file it touched.
 5. `run.bat` and `run.sh` menus and README's `delivery_destination` row; check
    17 holds all three. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.
-6. Not until a cell is measured: `MEASURED_DEST_SECONDS`. A timing run's
-   `record.json` is copied from spaceruns into `campaign/logs/` for check 9.
+6. Not until a cell is measured: `MEASURED_DEST_SECONDS`, in spacemission. A
+   timing run's `record.json` is copied from spaceruns into its `runtimes/`.
 
 ## The stages live in other repositories
 
