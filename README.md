@@ -90,9 +90,9 @@ modules/               A package: master.py imports it
     transportation.py  Stage 3 - ADAPTER over the spacecost package
     calc.py            Stage 4 - ADAPTER over the spacemission package
 tests/                 pytest: the Stage 4 adapter and the two checkers' own checks
-campaign/              The archives of full runs (cells/, gitignored) and the
-                       logs the wall clocks below are held to.  The spaceruns
-                       repository starts those runs and keeps their records
+campaign/              The archives of full runs (cells/, gitignored, so not in a
+                       clone).  The spaceruns repository starts those runs and
+                       keeps their records
 docs/superpowers/      How the project was split into repositories, 2026-12: the
                        designs, the plans and the decisions. History, all done
 README.md              This file: what it is, how to run it, current numbers
@@ -115,7 +115,19 @@ Each document is the authority for one thing:
 | the [`spacecost`](https://github.com/loggger101/spacecost) repo | Stage 3's reference tables, their citations, their release history, the recorded fuel quotes, and the delivery chains Stage 2's prices are built on | every launch, propellant, delta-v, operational and storage row, and what a kilogram costs to deliver or return |
 | the [`spacevalue`](https://github.com/loggger101/spacevalue) repo | Stage 2's pricing: the mineral reference table, the destinations, in-space utility and demand, the recorded metal quotes, and the published price releases | what a kilogram of each commodity is worth at each destination, and why |
 | the [`spacemission`](https://github.com/loggger101/spacemission) repo | Stage 4's model: the mission search, the mass and cost cascade, the Rust engine, and [`MODEL.md`](https://github.com/loggger101/spacemission/blob/main/MODEL.md), which says what the model does with a kilogram and what it charges for, declines and cannot capture | what a run means |
+| the [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) repo | the catalog Stage 1 installs: the surveys it merges, their endpoints and quirks, the diameter and taxonomy rules, and the published `data-*` releases | where each body's size, mass and class came from |
+| the [`spacesheet`](https://github.com/loggger101/spacesheet) repo | one mission worked out again from the equations and held to its row, and the Stage 2 and 3 tables the oldest runs read | whether a row follows from the equations |
+| the [`spaceruns`](https://github.com/loggger101/spaceruns) repo | the tool that starts, checks and records a full run of Stage 4, and the record of every one so far | how a full run is made, and what each one measured |
 | the [`General_Research`](https://github.com/loggger101/General_Research) repo | the peer-reviewed and tiered-authoritative sources behind the model's weakest-sourced cells, with one extracted-data CSV per source | what backs a number, and how strongly |
+
+Four smaller ones hold tools rather than answers:
+[samebytes](https://github.com/loggger101/samebytes) (are these two runs, trees
+or computers the same?), [quietlaunch](https://github.com/loggger101/quietlaunch)
+(the dashboard without a console window),
+[quietqueue](https://github.com/loggger101/quietqueue) (the queue spaceruns
+leaves running unattended) and
+[starred-repos](https://github.com/loggger101/starred-repos) (what other
+people's code was found to be worth here).
 
 ### Stage 3's tables live in another repository
 
@@ -612,8 +624,8 @@ one unattended run (run12), the wall clock of every cell:
 The whole thirty-two-cell matrix is **15.2 hours**. Tune with
 `.calc.concentration_search_steps`, and cap `.calc.eval_row_cap` for anything
 interactive. Each cell's record (wall clock, winner, median, archive sha256)
-is committed in
-[`campaign/logs/run12_alldest_calc-1.49.10.progress.json`](campaign/logs/run12_alldest_calc-1.49.10.progress.json),
+is committed in spaceruns'
+[`history/logs/`](https://github.com/loggger101/spaceruns/blob/main/history/logs/run12_alldest_calc-1.49.10.progress.json),
 and the campaign is written up in
 [master v1.99.12](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19912).
 
@@ -959,7 +971,7 @@ py verify_docs.py
 | 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the tests, and comments in `modules/` |
 | 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases and package tags against every document and requirements file that names them, the spacevalue the installed spacemission needs against the one pinned here, and the `run.bat` and `run.sh` blocks above against their dispatchers |
 | 8 | help | a config dial the dashboard renders with no help text, because the UI scrapes its help from the field's own comment |
-| 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) drifting from `calc.MEASURED_DEST_SECONDS`; `calc.MEASURED_CELL_SECONDS` against the `campaign/logs/` JSON that measured it; every "N h at &lt;destination&gt;" in `run.bat`, `run.sh` and this file |
+| 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) drifting from `calc.MEASURED_DEST_SECONDS`, and every "N h at &lt;destination&gt;" in `run.bat`, `run.sh` and this file from the newest measurement of its cell. That the constants are what a run took is spacemission's `check_docs.py`'s to hold |
 | 10 | transfer | a measurement dropped rather than moved during a reorganisation, `--before OLD.md NEW.md ...` |
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
 | 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README |

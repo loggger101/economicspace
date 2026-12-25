@@ -42,8 +42,11 @@ DR4) reach this pipeline inside a published
 which Stage 1 installs; nothing here fetches them. Their endpoints, table names
 and fetch details are in that repository's `CITATIONS.md`, which is the
 authority for them and is not restated here. What stays here is what a figure
-from THIS pipeline owes them. The commodity prices below are fetched by
-Stages 2 and 3 at run time. None is vendored.
+from THIS pipeline owes them. The commodity prices below arrive recorded: the
+metals inside a published
+[spacevalue](https://github.com/loggger101/spacevalue) price release, which
+Stage 2 installs, and the fuels in a quote snapshot spacecost ships, which
+Stage 3 reads. None is vendored here.
 
 ### 🔔 IMCCE SsODNet / ssoBFT
 

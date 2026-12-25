@@ -35,7 +35,7 @@ Thumbs.db
 
 # Campaign cell archives - one gzipped full-catalog profitability catalog per
 # cell, ~350-500 MB each and 8.1 GB for the 20-cell matrix. The measurements
-# taken from them are committed in the spaceruns repository; the archives
-# themselves are regenerable by re-running the cell.
+# taken from them are committed in the spaceruns repository; the archives are
+# in no repository, so this folder holds the only copy of each.
 /campaign/cells/
 

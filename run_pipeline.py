@@ -561,8 +561,8 @@ def report_inputs(cfg, stages) -> int:
 
     `--check-inputs`.  It exists because NONE of these files is in git: the
     whole of `asteroid_pipeline/` is gitignored, being regenerable per run, so
-    a fresh clone on a second host has the code and the frozen Stage 2 prices
-    and none of the gigabytes Stage 4 actually reads.  `preflight` already
+    a fresh clone on a second host has the code and none of the gigabytes
+    Stage 4 actually reads.  `preflight` already
     refuses that run in a second rather than dying inside the loader, which is
     the important half; this is the half that answers the question BEFORE a
     campaign is queued, and prints the sizes so a copy can be checked.

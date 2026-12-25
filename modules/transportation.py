@@ -122,9 +122,9 @@ os.makedirs(os.path.join(CONFIG.output_dir, CONFIG.subdir), exist_ok=True)
 # ─────────────────────────────────────────────────────────────────────────────
 # The same objects, not copies.  They are re-exported rather than reached
 # through `spacecost.` because things read them as attributes of THIS module:
-# `verify_docs.py` check 3 holds README's row counts to them, Stage 2 and
-# Stage 4 read the delta-v, launch and storage rows in master.py, and the
-# banner below counts all six.
+# `verify_docs.py` check 3 holds README's row counts to them, and the banner
+# below counts all six.  No stage reads them: Stage 2 prices with spacecost
+# itself, and Stage 4 reads the CSVs this module writes.
 #
 # ⚠️  ONLY WHAT SOMETHING READS.  Until master v1.36.0 this block mirrored the
 # package's whole surface -- unit constants, every loader, the rocket-equation
