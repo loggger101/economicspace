@@ -4,10 +4,10 @@
     py verify_stage2.py
 
 Stage 2 installs one destination's published table and Stage 4 prices every
-hold off it.  Two things can go wrong between them without an error: the table
-on disk is not what the pinned spacevalue would write, or Stage 4 can put
-something in a hold that no market bounds.  Neither needs the network, and
-nothing here writes.
+hold off it.  Three things can go wrong between them without an error: the
+table on disk is not the one Stage 2 installed, or not what the pinned
+spacevalue would write, or Stage 4 can put something in a hold that no market
+bounds.  None of them needs the network, and nothing here writes.
 
 It is the check that spans the stages, which is why it is here: it reads
 Stage 1's phase list, Stage 2's table and Stage 4's phase names together.  The
@@ -18,6 +18,7 @@ this one was number 6; that number is not used again there.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import os
 import sys
@@ -38,6 +39,34 @@ def load_master():
     with contextlib.redirect_stdout(io.StringIO()):
         import master
     return master
+
+
+def check_installed(m) -> bool:
+    """The table on disk is byte for byte the one Stage 2 installed.
+
+    Stage 2 checks every byte it downloads and writes the sha256 beside the
+    table, and until master v1.107.1 nothing read it again.  The recomputation
+    below compares two of the table's columns, so a platinum price ten times
+    too high passed it, and so did a missing row.  Nothing else would have
+    said so either: Stage 4 reads whatever is there.
+    """
+    config = m.MINERAL_CONFIG
+    path = os.path.join(config.output_dir, config.catalog_filename)
+    record = m.installed_table(config) or {}
+    if not os.path.exists(path) or not record.get("sha256"):
+        what = "Stage 2 catalog" if not os.path.exists(path) else "record of the install"
+        print(f"  installed      no {what} in {config.output_dir} -- NOT CHECKED  FAIL")
+        return False
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    bad = []
+    if hashlib.sha256(raw).hexdigest() != record["sha256"]:
+        bad.append("changed since Stage 2 installed it")
+    if record.get("release_tag") != config.price_release:
+        bad.append(f"the pinned release is {config.price_release}")
+    print(f"  installed      {record.get('release_tag')} for {record.get('destination')}, "
+          f"{len(raw):,} bytes  " + ("FAIL: " + "; ".join(bad) if bad else "AS INSTALLED"))
+    return not bad
 
 
 def check_stage2(m) -> bool:
@@ -164,10 +193,12 @@ def _market_key_faults(markets, keys):
 def main() -> int:
     """Run the check and return the process exit code."""
     print("=" * 70)
-    print("  STAGE 2 VERIFICATION  -  the installed price table, recomputed")
+    print("  STAGE 2 VERIFICATION  -  the installed price table, its bytes and its numbers")
     print("=" * 70)
     ok = tree_check.assert_tree()
-    ok &= check_stage2(load_master())
+    m = load_master()
+    ok &= check_installed(m)
+    ok &= check_stage2(m)
     print("-" * 70)
     print("  OK  STAGE 2 VERIFIED" if ok else
           "  *** NOT VERIFIED *** - see the failing line above")

@@ -97,7 +97,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.50.1`, master `1.107.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.1`, master `1.107.1` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -179,7 +179,7 @@ wrote. The rules that span the stages are these.
 | `verify_docs.py` | the docs checks; list in its docstring | ~1 s; `--before OLD.md README.md CLAUDE.md versions.md` audits a reorganisation for dropped numbers |
 | `py -m pytest tests` | the Stage 4 adapter, `verify_stage2.py` and the split checks of `verify_docs.py` | no tables; seconds |
 | spacemission's `verify.py` | whether a number moved: bit-identity, pruning, parallelism, the mass ledger, never-worse, the bounds | reads this checkout's tables, writes nothing here; full `check` ~30 min |
-| `verify_stage2.py` | the installed price table, recomputed, and every phase resolves to a market | run after a `price_release` or spacevalue repin |
+| `verify_stage2.py` | the installed price table: its bytes against the install record, two columns recomputed, and every phase resolves to a market | run after a `price_release` or spacevalue repin |
 | `verify_stage1.py` | pinned catalog release vs data contract, and the bytes on disk | never writes the catalog |
 | `tree_check.py` | disk content vs git index (shim over `samebytes.tree`) | run first by every harness |
 | `platform_check.py` | libm/numpy/pandas against `platform_reference.json` (shim over `samebytes.parity`) | a library version is not a defect; `--lock requirements-lock.txt` names which packages differ from the lock |

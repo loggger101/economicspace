@@ -182,19 +182,10 @@ CAMPAIGN_DOCS = [
                  # obligations that are conditions of use rather than
                  # courtesies, so it is prose that must not rot quietly.
                  "CITATIONS.md",
-                 # The designs, plans and decision log of the December 2026
-                 # split into repositories.  Finished records, held to links,
-                 # structure and dashes like the rest.
-                 "docs/superpowers/2026-12-24-repo-split-decisions.md",
-                 "docs/superpowers/plans/2026-12-22-campaign-records-split.md",
-                 "docs/superpowers/plans/2026-12-22-worksheet-repo-split.md",
-                 "docs/superpowers/plans/2026-12-24-release-notes.md",
-                 "docs/superpowers/plans/2026-12-24-stage4-split.md",
-                 "docs/superpowers/specs/2026-12-22-campaign-records-split-design.md",
-                 "docs/superpowers/specs/2026-12-22-repo-split-roadmap.md",
-                 "docs/superpowers/specs/2026-12-22-worksheet-repo-split-design.md",
-                 "docs/superpowers/specs/2026-12-24-release-notes-design.md",
-                 "docs/superpowers/specs/2026-12-24-stage4-split-design.md"]
+                 # The design and plan of work in hand.  Finished ones go to a
+                 # `notes-` tag with the older release notes.
+                 "docs/superpowers/plans/2026-12-25-smaller-pieces.md",
+                 "docs/superpowers/specs/2026-12-25-smaller-pieces-design.md"]
 # The starred-repo audit (research/starred-repos/) was checked here too until
 # 2026-10-20, when it became the starred-repos repository: a frozen audit,
 # and nothing here reads it any more.
