@@ -93,6 +93,8 @@ tests/                 pytest: the Stage 4 adapter and the two checkers' own che
 campaign/              The archives of full runs (cells/, gitignored) and the
                        logs the wall clocks below are held to.  The spaceruns
                        repository starts those runs and keeps their records
+docs/superpowers/      How the project was split into repositories, 2026-12: the
+                       designs, the plans and the decisions. History, all done
 README.md              This file: what it is, how to run it, current numbers
 versions.md            Every release in a line, the latest notes in full, and where
                        the older ones are: the tag notes-v1.105.0
