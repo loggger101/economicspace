@@ -19,7 +19,7 @@
 #
 # Every line is the release requirements.txt pins spacemission at; verify_docs.py
 # check 7 holds them together.  The checksums are the release's own SHA256SUMS.
-es_core @ https://github.com/loggger101/spacemission/releases/download/v0.4.0/es_core-0.4.0-cp312-abi3-win_amd64.whl#sha256=6961800a81f99c88fa3cc3904d56786a8ff3d2fd2a0d488e0b80a661d8b0f7dd ; sys_platform == "win32" and platform_machine == "AMD64"
-es_core @ https://github.com/loggger101/spacemission/releases/download/v0.4.0/es_core-0.4.0-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=c4f22d6f450d63657d876f67c1350a5d88a94c3ea014e90246bb87f5173acb0b ; sys_platform == "linux" and platform_machine == "x86_64"
-es_core @ https://github.com/loggger101/spacemission/releases/download/v0.4.0/es_core-0.4.0-cp312-abi3-manylinux_2_28_aarch64.whl#sha256=1bdb615b48b1d6a784c76d3d33d0d7a5503e188fe180898b3adbc537dfdb6e0a ; sys_platform == "linux" and platform_machine == "aarch64"
-es_core @ git+https://github.com/loggger101/spacemission@v0.4.0#subdirectory=rust/es_core ; (sys_platform != "win32" or platform_machine != "AMD64") and (sys_platform != "linux" or platform_machine not in "x86_64 aarch64")
+es_core @ https://github.com/loggger101/spacemission/releases/download/v0.4.1/es_core-0.4.1-cp312-abi3-win_amd64.whl#sha256=e4e9a256738ac7ed9f0f996e7b08e330bdebd7b730dbf245f0c294ff843033cb ; sys_platform == "win32" and platform_machine == "AMD64"
+es_core @ https://github.com/loggger101/spacemission/releases/download/v0.4.1/es_core-0.4.1-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=8676d912d47d491ba08119250257e977c2e3ab336079eae2f74a1a237f5ef93e ; sys_platform == "linux" and platform_machine == "x86_64"
+es_core @ https://github.com/loggger101/spacemission/releases/download/v0.4.1/es_core-0.4.1-cp312-abi3-manylinux_2_28_aarch64.whl#sha256=c80767dfb21f686527d21be606516b8d56eff15130ff26f86d0f628079ed71ac ; sys_platform == "linux" and platform_machine == "aarch64"
+es_core @ git+https://github.com/loggger101/spacemission@v0.4.1#subdirectory=rust/es_core ; (sys_platform != "win32" or platform_machine != "AMD64") and (sys_platform != "linux" or platform_machine not in "x86_64 aarch64")
