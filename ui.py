@@ -41,6 +41,7 @@ exactly what produced them.
 from __future__ import annotations
 
 import contextlib
+import csv
 import dataclasses
 import io
 import json
@@ -60,6 +61,7 @@ import run_pipeline
 import run_times
 import ui_meta
 from ui_meta import FieldSpec
+from spacemission import ready
 
 st.set_page_config(
     page_title="Asteroid pipeline",
@@ -167,7 +169,9 @@ class Stage:
         """Files this stage writes, absolute, in the current output dir."""
         out = MASTER.output_dir
         if self.key == "catalog":
-            return [os.path.join(out, MASTER.catalog.catalog_filename)]
+            # Two files where the catalog keeps its compositions apart.
+            return [path for _setting, path, stage in ready.inputs(MASTER.calc)
+                    if stage == 1]
         if self.key == "mineral":
             return [os.path.join(out, MASTER.mineral.catalog_filename)]
         if self.key == "transport":
@@ -228,7 +232,7 @@ _UNMEASURED = [d for d in master.DELIVERY_DESTINATIONS
 STAGES = [
     Stage("catalog",   1, "Asteroid catalog",
           "Installs the pinned AsteroidCatalog release (JPL SBDB, SsODNet, "
-          "NEOWISE and MP3C, merged and gated upstream): a ~290 MB download, "
+          "NEOWISE and MP3C, merged and gated upstream): a ~140 MB download, "
           "sha256-checked, and nothing at all once that release is installed."),
     Stage("mineral",   2, "Mineral value",
           "Installs the pinned spacevalue price release's table FOR THE "
@@ -277,16 +281,10 @@ def cached_mineral_destination() -> Optional[str]:
     Stage 4's own `destination_check()` catches it and shouts into the log, but
     by then you have paid for the run.
     """
-    path = os.path.join(MASTER.output_dir, MASTER.mineral.catalog_filename)
-    if not os.path.exists(path):
-        return None
     try:
-        head = pd.read_csv(path, nrows=1, usecols=["delivery_destination"])
-    except Exception:
+        return ready.priced_for(MASTER.calc)
+    except (OSError, ValueError, csv.Error):    # none there, or not a table
         return None
-    if head.empty:
-        return None
-    return str(head["delivery_destination"].iloc[0]).strip().lower()
 
 
 # ═════════════════════════════════════════════════════════════════════════════
