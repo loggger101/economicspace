@@ -194,7 +194,7 @@ CAMPAIGN_DOCS = [
 # The tests.  Prose a reader sees like the root scripts', and each reads
 # `master` by name, so checks 6 and 18 read them.
 TEST_PY = ["tests/test_decimals.py", "tests/test_menu.py",
-           "tests/test_stage4_adapter.py", "tests/test_ui_meta.py",
+           "tests/test_results_view.py", "tests/test_stage4_adapter.py", "tests/test_ui_meta.py",
            "tests/test_verify_docs.py", "tests/test_verify_stage2.py"]
 
 MODULES = {
@@ -603,7 +603,8 @@ def check_structure() -> bool:
 
 
 # -------------------------------------------------------------------- 6. dashes
-ROOT_PY = ["ui.py", "ui_meta.py", "orbital.py", "run_pipeline.py", "menu.py",
+ROOT_PY = ["ui.py", "results_view.py", "ui_meta.py", "orbital.py",
+           "run_pipeline.py", "menu.py",
            "master.py", "modules/__init__.py", "modules/_runtime.py",
            "launch_ui.py", "platform_check.py",
            "verify_stage1.py", "verify_stage2.py", "tree_check.py",
@@ -1221,8 +1222,8 @@ def check_runtime() -> bool:
 # ---------------------------------------------------------------- 11. docstrings
 # Every .py this repo owns.
 FIRST_PARTY_PY = (["master.py", "modules/__init__.py", "modules/_runtime.py",
-                   "run_pipeline.py", "menu.py", "ui.py", "ui_meta.py",
-                   "orbital.py",
+                   "run_pipeline.py", "menu.py", "ui.py", "results_view.py",
+                   "ui_meta.py", "orbital.py",
                    "verify_stage1.py", "verify_stage2.py",
                    "tree_check.py",
                    "launch_ui.py", "platform_check.py",

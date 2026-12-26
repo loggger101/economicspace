@@ -246,7 +246,7 @@ is section 5 of
 [starred-repos' `CITATIONS.md`](https://github.com/loggger101/starred-repos/blob/main/CITATIONS.md).
 What reached this repository from them is one thing: skyfield's code, adapted
 into `orbital.py` and credited in section 3. typpo/spacekit's per-body Kepler
-solve is the technique behind `ui.py`'s orbit diagram, but no line of it was
+solve is the technique behind the Results page's orbit diagram, but no line of it was
 read into this repository.
 
 🚨  **Nothing here is derived from any of the four copyleft projects** the

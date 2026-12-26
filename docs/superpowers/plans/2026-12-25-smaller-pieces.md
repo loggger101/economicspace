@@ -49,13 +49,13 @@ Conditions the design implies and a person would meet first:
 
 ## B. economicspace 1.108.0
 
-- [ ] **B1.** `menu.py` holds the menu, the presets and the dispatch; `run.bat`
+- [x] **B1.** `menu.py` holds the menu, the presets and the dispatch; `run.bat`
   finds a Python and hands over; `run.sh` does the same and keeps `setup`.
   `verify_docs.py` checks 7 and 17 read `menu.py`. Test: every action, on
   both launchers, starts the same command with the same exit code as before,
   with the real scripts replaced by recorders; an unknown action or destination
   exits 2; a failing step's code comes through.
-- [ ] **B2.** `results_view.py` holds the results page and imports neither
+- [x] **B2.** `results_view.py` holds the results page and imports neither
   `master` nor `run_pipeline`. "Best target" and the target picker name an
   unnamed body by its designation. Test: the page renders under Streamlit's
   `AppTest` with the pipeline blocked, from a `.csv` and a `.csv.gz`.

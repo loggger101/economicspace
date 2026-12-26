@@ -78,10 +78,11 @@ requirements-rust.txt  Rust for Stage 4, used by default once installed
 Dockerfile             Container image for a second host. No CUDA layer, on purpose
 SPARK_SETUP.md         Standing this up on a DGX Spark (aarch64 Linux)
 master.py              Import surface: the four modules, their configs, the orchestrator
-ui.py                  Streamlit front end (optional): configure, run, inspect
+ui.py                  Streamlit front end (optional): configure and run
+results_view.py        Its Results page, which also opens any results file alone
 ui_meta.py             Config introspection + curation for ui.py
-orbital.py             Elements to state vectors, numpy only; ui.py's orbit
-                       diagram draws with it
+orbital.py             Elements to state vectors, numpy only; the orbit diagram
+                       draws with it
 modules/               A package: master.py imports it
     __init__.py        Imports no stage, so running one stage loads that one alone
     _runtime.py        What every stage does first: console encoding, worker
@@ -91,7 +92,8 @@ modules/               A package: master.py imports it
     mineral_value.py   Stage 2 - installs a published spacevalue price release
     transportation.py  Stage 3 - ADAPTER over the spacecost package
     calc.py            Stage 4 - ADAPTER over the spacemission package
-tests/                 pytest: the Stage 4 adapter and the two checkers' own checks
+tests/                 pytest: the Stage 4 adapter, the menu, the Results page and
+                       the two checkers' own checks
 campaign/              The archives of full runs (cells/, gitignored, so not in a
                        clone).  The spaceruns repository starts those runs and
                        keeps their records
@@ -282,9 +284,9 @@ to start beside any spacevalue but the one it was measured with, so those two
 pins move together, and `requirements-rust.txt` builds its Rust from the same
 tag.
 
-`run.bat`, `menu.py`, `run_pipeline.py`, `ui.py` and `ui_meta.py` sit at the root rather
-than in `modules/` on purpose: that package holds the four stages and nothing
-else, and all four are consumers of `master.py`, not stages of it.
+`run.bat`, `menu.py`, `run_pipeline.py`, `ui.py`, `results_view.py` and
+`ui_meta.py` sit at the root rather than in `modules/` on purpose: that package
+holds the four stages and nothing else.
 
 Each module is a standalone file: run it directly to build just that stage, or
 import it for its functions without triggering a run. They share no Python
@@ -557,6 +559,14 @@ order you meet it:
 The UI ranks by `total_cost_usd / gross_value_usd` rather than `profit_usd`,
 for the reason given in [Reading `profitability_catalog.csv`](#reading-profitability_catalogcsv).
 It reads and displays only; every number still comes from the pipeline.
+
+The Results page is a file of its own, `results_view.py`. It imports nothing of
+the pipeline, so it also opens a results file by itself, an archived full run
+included, with the Stage 1 catalog after it for the orbits:
+
+```bash
+py -m streamlit run results_view.py -- campaign/cells/NAME.csv.gz asteroid_pipeline/asteroid_catalog.csv
+```
 
 ### Stage dependencies
 
