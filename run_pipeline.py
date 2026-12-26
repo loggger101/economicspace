@@ -30,7 +30,7 @@ THREE THINGS IT HAS TO GET RIGHT, all of them traps this repo has already hit:
 
 ON THE PRESETS.  The pipeline's own defaults are the full catalog,
 beneficiated, with the programme search on, at earth_surface -- hours, per
-`MEASURED_DEST_SECONDS` in calc.py (`--help` prints the span, derived).
+`MEASURED_DEST_SECONDS` in run_times.py (`--help` prints the span, derived).
 That is the right default for the model and a hostile default for someone who
 has just double-clicked something, so `--preset` names three runs by what they
 cost, and `--preset full` is the one that reproduces the pipeline's own
@@ -47,6 +47,8 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
+
+import run_times
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 
@@ -254,15 +256,13 @@ def _loaded_master():
     """The already-imported master module.
 
     `build_parser` runs after `load_master()`, so this is a dict lookup rather
-    than an import.  It asserts instead of falling back to a literal on
-    purpose: a hand-typed default here would be a SIXTH copy of a number this
-    project has already shipped stale once, and a missing import is a
-    programming error worth hearing about, not worth papering over with a
-    figure that cannot be re-measured."""
+    than an import, and a missing one is a programming error worth hearing
+    about: the `--help` text says how old its figures are by comparing them
+    with the release of the model that is loaded."""
     m = sys.modules.get("master")
     assert m is not None, (
-        "build_parser() ran before load_master(); the --help text quotes "
-        "master.MEASURED_CELL_SECONDS and has nowhere to read it from"
+        "build_parser() ran before load_master(); the --help text names the "
+        "release of the model and has nowhere to read it from"
     )
     return m
 
@@ -273,9 +273,9 @@ def _benef_ratio() -> float:
     Quoted at `search=False` because `--help` is rendered before any flag is
     parsed, so there is no run to ask about yet; the RUN banner re-derives both
     ratios against the settings actually chosen. Neither is ever typed as a
-    literal: see the note above `_loaded_master`.
+    literal: see `run_times.py`.
     """
-    return _loaded_master().beneficiation_cost_ratio(False)
+    return run_times.beneficiation_cost_ratio(False)
 
 
 def _search_ratio() -> float:
@@ -283,7 +283,7 @@ def _search_ratio() -> float:
 
     Quoted at `beneficiated=False` for the same reason as `_benef_ratio`.
     """
-    return _loaded_master().programme_search_cost_ratio(False)
+    return run_times.programme_search_cost_ratio(False)
 
 
 def _measured_at() -> str:
@@ -295,7 +295,8 @@ def _measured_at() -> str:
     the code, the help text says so rather than implying a measurement nobody
     made.
     """
-    return _loaded_master().measured_cell_provenance()
+    return run_times.measured_cell_provenance(
+        _loaded_master().CALC_CONFIG.pipeline_version)
 
 
 def preset_blurb(name: str) -> str:
@@ -304,8 +305,8 @@ def preset_blurb(name: str) -> str:
     ⚠️  THE TWO HOURS IN THIS STRING WERE TYPED UNTIL 2026-09-15 and had been
     stale since the 28-cell campaign: the string named cislunar and
     earth_surface at calc 1.17.7 figures, two campaigns out of date.  That
-    made it the sixth copy of a number the note above `_loaded_master` says
-    must never be typed here, and it was in the one string a user reads before
+    made it the sixth copy of a number `run_times.py` says
+    must never be typed again, and it was in the one string a user reads before
     deciding to start a multi-hour run.
 
     Named off `MEASURED_DEST_SECONDS` rather than hard-coding `cislunar` and
@@ -315,27 +316,23 @@ def preset_blurb(name: str) -> str:
     blurb = PRESETS[name]["blurb"]
     if name != "full":
         return blurb
-    tbl = _loaded_master().MEASURED_DEST_SECONDS
+    tbl = run_times.MEASURED_DEST_SECONDS
     cheap = min(tbl, key=lambda d: tbl[d][3])
     dear = max(tbl, key=lambda d: tbl[d][3])
     # The span is the campaign's, which can be releases behind the code
     # (run10 at calc 1.48.0 sat under calc 1.49.8 code that ran 14.7x
     # faster), so it names the release that measured it rather than reading
     # as today's cost.
-    m = _loaded_master()
     return "%s (%.1f h at %s to %.1f h at %s, measured at calc %s)" % (
         blurb, tbl[cheap][3] / 3600.0, cheap, tbl[dear][3] / 3600.0, dear,
-        m.MEASURED_DEST_CALC)
+        run_times.MEASURED_DEST_CALC)
 
 
 def build_parser(destinations) -> argparse.ArgumentParser:
     """The whole CLI surface, built AFTER `load_master()` and not before.
 
-    Two flags quote a measured runtime ratio in their help text, so the parser
-    cannot be constructed until master is importable; `_loaded_master` asserts
-    that rather than falling back to a literal, because a hand-typed default
-    here would be a sixth copy of a number this repo has already shipped stale
-    once. `destinations` comes from `master.DELIVERY_DESTINATIONS` so
+    Two flags quote a measured runtime ratio in their help text and say when
+    it was measured at an older model than the one loaded. `destinations` comes from `master.DELIVERY_DESTINATIONS` so
     `--destination` can only offer routes Stage 2 actually prices.
     """
     p = argparse.ArgumentParser(
@@ -754,10 +751,8 @@ def print_banner(args, settings, cfg, stages) -> None:
         """The row cap as the banner shows it. 0 is no cap, not no rows."""
         return "every row" if not n else "{:,} (stride sample)".format(n)
 
-    # Ratios come from master.MEASURED_CELL_SECONDS, never typed here: these
+    # Ratios come from run_times.MEASURED_CELL_SECONDS, never typed here: these
     # two labels printed the superseded 1.16.0 figures for three releases.
-    _m = sys.modules["master"]
-
     def fmt_ore(raw):
         """Ore setting, with what beneficiation costs AT THIS SEARCH SETTING.
 
@@ -769,7 +764,7 @@ def print_banner(args, settings, cfg, stages) -> None:
         """
         if raw:
             return "run-of-mine"
-        return "beneficiated (~%.1fx slower)" % _m.beneficiation_cost_ratio(
+        return "beneficiated (~%.1fx slower)" % run_times.beneficiation_cost_ratio(
             settings["search"])
 
     def fmt_prog(s):
@@ -780,7 +775,7 @@ def print_banner(args, settings, cfg, stages) -> None:
         if not s:
             return "single mission (N = 1)"
         return "fleet x campaigns searched (~%.1fx slower)" % (
-            _m.programme_search_cost_ratio(not settings["raw"]))
+            run_times.programme_search_cost_ratio(not settings["raw"]))
 
     def fmt_market(v):
         """The market model, said in terms of what it does to programme size.
@@ -1019,11 +1014,10 @@ def confirm_long_run(cfg, rows) -> bool:
     to say WHY: a bare "Cancelled." plus a non-zero exit reads as a run that
     failed, which is the trap the `run.bat` destination prompt fell into.
     """
-    m = _loaded_master()
     dest = str(cfg.delivery_destination)
     benef = bool(cfg.calc.use_beneficiation)
     search = bool(cfg.calc.optimise_programme_scale)
-    secs = m.expected_cell_seconds(dest, benef, search)
+    secs = run_times.expected_cell_seconds(dest, benef, search)
     print()
     if rows:
         print("  WARNING: a Stage 4 over %s rows runs for a long time." % format(rows, ","))
@@ -1033,9 +1027,9 @@ def confirm_long_run(cfg, rows) -> bool:
         print("  `%s` has never been run on the full catalog, so there is no" % dest)
         print("  measured time for this setting there.")
     else:
-        source = ((m.measured_cell_provenance() or " (at this release)")
-                  if dest == "cislunar"
-                  else " (the campaign at calc %s)" % m.MEASURED_DEST_CALC)
+        source = ((run_times.measured_cell_provenance(cfg.calc.pipeline_version)
+                   or " (at this release)") if dest == "cislunar"
+                  else " (the campaign at calc %s)" % run_times.MEASURED_DEST_CALC)
         print("  The full catalog at this setting at %s measured %s%s;"
               % (dest, human(secs), source))
         print("  a wall clock is true only of the release that measured it.")

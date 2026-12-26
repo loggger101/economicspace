@@ -27,7 +27,7 @@ same files on every run, but each still writes over what is on disk.
 run_pipeline.py is the entry point that asks first.
 """
 
-MASTER_VERSION = "1.108.0"
+MASTER_VERSION = "1.108.1"
 
 # Each module imports `modules._runtime` first, which fixes the console
 # encoding and silences spawned workers before anything prints.  Imported in
@@ -56,10 +56,10 @@ CALC_CONFIG            = calc.CONFIG
 # have to be bound here.
 from modules.mineral_value import build_mineral_value_catalog      # noqa: E402
 from modules.transportation import build_transportation_catalog    # noqa: E402
-from modules.calc import (                                         # noqa: E402
+from modules.calc import build_profitability_catalog               # noqa: E402
+from run_times import (                                            # noqa: E402
     MEASURED_CELL_SECONDS, beneficiation_cost_ratio,
-    build_profitability_catalog, measured_cell_provenance,
-    programme_search_cost_ratio)
+    measured_cell_provenance, programme_search_cost_ratio)
 
 
 # -----------------------------------------------------------------------------

@@ -81,6 +81,9 @@ master.py              Import surface: the four modules, their configs, the orch
 ui.py                  Streamlit front end (optional): configure and run
 results_view.py        Its Results page, which also opens any results file alone
 ui_meta.py             Config introspection + curation for ui.py
+run_times.py           How long each measured full run took; every estimate
+                       printed to a user derives from it
+runtimes/              The logs of the runs it quotes, held to it by check 9
 orbital.py             Elements to state vectors, numpy only; the orbit diagram
                        draws with it
 modules/               A package: master.py imports it
@@ -975,7 +978,7 @@ py verify_docs.py
 | 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the tests, and comments in `modules/` |
 | 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases and package tags against every document and requirements file that names them, the spacevalue the installed spacemission needs against the one pinned here, and the launcher's options above against `menu.py` |
 | 8 | help | a config dial the dashboard renders with no help text, because the UI scrapes its help from the field's own comment |
-| 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) drifting from `calc.MEASURED_DEST_SECONDS`, and every "N h at &lt;destination&gt;" in `menu.py` and this file from the newest measurement of its cell. That the constants are what a run took is spacemission's `check_docs.py`'s to hold |
+| 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) and every "N h at &lt;destination&gt;" in this file drifting from `run_times.py`, and any second there from the log of the run that took it |
 | 10 | transfer | a measurement dropped rather than moved during a reorganisation, `--before OLD.md NEW.md ...` |
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
 | 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README |

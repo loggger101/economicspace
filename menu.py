@@ -3,7 +3,8 @@
 
 Each launcher finds a Python and hands over its arguments; run.sh also keeps
 `setup`, which builds the environment this would run in.  Standard library
-only, so the menu comes up before anything is installed.  Every run goes
+only, and run_times.py, which is too, so the menu comes up before anything is
+installed.  Every run goes
 through run_pipeline.py or the dashboard, and no model behaviour lives here.
 
 NOTHING PROMPTS ONCE AN ARGUMENT WAS GIVEN, and such a run is told `--yes`.  A
@@ -15,6 +16,8 @@ import importlib.util
 import os
 import subprocess
 import sys
+
+import run_times
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WINDOWS = os.name == "nt"
@@ -33,7 +36,8 @@ RUNS = {"quick": ("--preset", "quick"),
         "full": ("--preset", "full")}
 
 # (word, name, what it says); its place is its number.  README lists the same
-# words (check 7), and check 9 holds the hours to the measured cells.
+# words (check 7) and the same hours (check 9).
+HOURS = "%s; %s" % (run_times.cell_hours("cislunar"), run_times.cell_hours("earth_surface"))
 MENU = (
     ("ui", "Dashboard", "open it in a browser  (recommended)"),
     ("quick", "Quick run", "all four stages, 400-row sample\n"
@@ -42,8 +46,8 @@ MENU = (
     ("standard", "Standard run", "Stage 4 only, 20,000-row sample"),
     ("full", "Full run", "THE PIPELINE DEFAULTS on every row:\n"
      "beneficiated, programme search on\n"
-     "0.6 h at cislunar; 0.8 h at earth_surface\n"
-     "(Stage 4 alone, calc 1.49.10)"),
+     "%s\n"
+     "(Stage 4 alone, calc %s)" % (HOURS, run_times.MEASURED_CELL_CALC)),
     ("verify", "Verify", "check the Stage 1 and 2 tables against their pins"),
     ("help", "Command-line help", "every flag of run_pipeline.py"),
     ("inputs", "Inputs", "are the files Stage 4 reads on this disk"),
@@ -54,12 +58,12 @@ MENU = (
 FULL = """
   THE PIPELINE DEFAULTS: every row of the catalog, beneficiated, with the
   programme search on.  This preset overrides nothing; it is what a
-  configure-nothing run does.  Stage 4 alone is 0.6 h at cislunar and 0.8 h
-  at earth_surface, the config default (measured 2026-12-19, calc 1.49.10).
-  Budget most of a day if Stages 1-3 run too.
+  configure-nothing run does.  Stage 4 alone is
+  %s, the config default
+  (measured at calc %s).  Budget most of a day if Stages 1-3 run too.
 
   Ctrl-C is safe.  Each stage writes its CSV before the next one starts.
-"""
+""" % (HOURS, run_times.MEASURED_CELL_CALC)
 
 
 def python(*args, last=False):

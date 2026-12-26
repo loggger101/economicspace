@@ -62,9 +62,9 @@ Conditions the design implies and a person would meet first:
 
 ## C. Documents that describe another repository
 
-- [ ] **C1.** spacecost `README.md`: "Reading the propulsion and storage rows",
+- [x] **C1.** spacecost `README.md`: "Reading the propulsion and storage rows",
   held to the rows by a test (counts, statuses, tank percentages).
-- [ ] **C2.** spacevalue `PRICING.md`, with the `prices` and `destinations`
+- [x] **C2.** spacevalue `PRICING.md`, with the `prices` and `destinations`
   checks; seven stale figures corrected. spacemission `MODEL.md` keeps both
   headings and links to it.
 
@@ -76,7 +76,7 @@ Conditions the design implies and a person would meet first:
 - [ ] **D3.** README's settings table, held by a `defaults` check with plants.
 - [ ] **D4.** The dashboard's groups, limits and choices as data beside the
   settings; every widget of the dashboard is the same before and after.
-- [ ] **D5.** Run timings and their estimates to economicspace, with the check
+- [x] **D5.** Run timings and their estimates to economicspace, with the check
   that holds them to the log of the run.
 - [ ] **D6.** `ready.py`: `problems(...)` (refuse) and `gaps(...)` (warn), read by
   `stage4.py` and `run_pipeline.preflight`. Test: each of the 72 columns the

@@ -97,7 +97,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.50.1`, master `1.108.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.1`, master `1.108.1` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -167,10 +167,9 @@ wrote. The rules that span the stages are these.
 - **THE SAMPLING RULE: a sample predicts full-catalog runtime, a ratio between
   two settings, or memory to no better than a factor of ~5, in either
   direction.** Budget from a measured full run of the same cell; a wall clock is
-  true only of the release and catalog it names. The runtime constants every
-  banner derives from are spacemission's (`MEASURED_CELL_SECONDS`,
-  `MEASURED_DEST_SECONDS`), whose `check_docs.py` holds them to the run's log;
-  check 9 here holds README and the launchers to them.
+  true only of the release and catalog it names. `run_times.py` has them, and
+  every banner, menu and estimate derives from it; check 9 holds it to the logs
+  in `runtimes/`, and README to it.
 
 ## Verification
 
@@ -272,18 +271,20 @@ lists every file it touched.
 2. spacevalue: `_DESTINATION_NOTES`, a decided `IN_SPACE_UTILITY_BY_DESTINATION`
    row (an omission silently means the base profile), and an
    `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
-   package release and a `prices-*` release, first because spacemission pins
-   the package too, and repins of both here.
+   package release (its tests hold PRICING.md's tables to the code)
+   and a `prices-*` release, first because spacemission pins the package too,
+   and repins of both here.
 3. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
    check 17 holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a
    name they lack), its return legs in the per-asteroid Delta-v table, capture
-   Delta-v, and MODEL.md's destination table; then a release and a repin.
+   Delta-v, and MODEL.md's table under "What it costs to get there"; then a
+   release and a repin.
 4. spacesheet, all three scripts: the return legs and their labels.
 5. `menu.py`'s `DESTINATIONS` and README's `delivery_destination` row; check
    17 holds both. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.
-6. Not until a cell is measured: `MEASURED_DEST_SECONDS`, in spacemission. A
-   timing run's `record.json` is copied from spaceruns into its `runtimes/`.
+6. Not until a cell is measured: `MEASURED_DEST_SECONDS`, in `run_times.py`. A
+   timing run's `record.json` is copied from spaceruns into `runtimes/`.
 
 ## The stages live in other repositories
 
