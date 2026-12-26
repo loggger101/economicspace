@@ -10,9 +10,11 @@ its data contract 1.16.0, with its history:
 spacevalue publishes one frozen set of tables per `prices-YYYY-MM-DD` release:
 every destination's mineral-value table, built from one recorded quote
 snapshot, and a manifest of their sha256s.  This module pins ONE of those tags
-(`price_release` below), downloads it, checks every byte against the manifest,
-and installs the table for `delivery_destination` where Stage 4 has always
-read it.
+(`price_release` below) and has spacevalue install the table for
+`delivery_destination` where Stage 4 has always read it.  The installer is
+spacevalue's too (`spacevalue.install_release`): it checks every byte against
+the manifest before it replaces anything, and keeps the release, so another
+destination needs no network.
 
 WHY.  A live price cannot be fetched twice.  While this stage fetched its own,
 re-running it replaced the only copy of the prices every Stage 4 baseline
@@ -39,42 +41,30 @@ WHAT THIS FILE STILL OWNS:
                         calculation borrows
     the RUN & PREVIEW   the standalone-module behaviour every stage has
 
-`pipeline_version` IS SPACEVALUE'S DATA CONTRACT, and this module checks it
-rather than stamping it: the release's manifest must carry the same value, or
-the download is refused before anything on disk is touched.
-
-Release assets used here:
-    manifest.json                        tag, contract, quotes, sha256s
-    mineral_value_catalog.<dest>.csv     one per destination
-
-Pipeline flow:
-    Manifest  ->  check pin + contract  ->  Download  ->  Verify sha256  ->
-    Cache  ->  Install the destination's table  ->  Verify sha256
+`pipeline_version` IS SPACEVALUE'S DATA CONTRACT, checked here and not
+stamped: a release whose manifest carries another is refused before anything on
+disk is touched.
 """
 
 # ─────────────────────────────────────────────────────────────────────────────
 # INSTALLATION
 # ─────────────────────────────────────────────────────────────────────────────
 try:
-    from . import _release, _runtime
+    from . import _runtime
 except ImportError:                 # run as a script: modules/ is on sys.path
-    import _release
     import _runtime
 
-# spacevalue for the names this module re-exports; the prices themselves come
-# from the release.  spacecost arrives with it and is pinned separately.
-_REQUIRED_PKGS = ["requests", "pandas", "tqdm", "spacevalue"]
+# spacevalue takes its freight costs from whichever spacecost is installed, and
+# does not bring one, so both are pinned here.
+_REQUIRED_PKGS = ["requests", "pandas", "spacecost", "spacevalue"]
 _runtime.install(_REQUIRED_PKGS)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # IMPORTS & CONFIGURATION
 # ─────────────────────────────────────────────────────────────────────────────
-import json
 import os
-import shutil
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import Optional
 
@@ -190,153 +180,9 @@ validate = spacevalue.validate
 # ─────────────────────────────────────────────────────────────────────────────
 # THE RELEASE
 # ─────────────────────────────────────────────────────────────────────────────
-_ASSET_MANIFEST = spacevalue.ASSET_MANIFEST
-
-
-def _cache_dir(config: "MineralValueConfig") -> str:
-    """Where every table of the pinned release is kept once checked."""
-    return os.path.join(config.output_dir, config.subdir, config.price_release)
-
-
-def _asset_url(config: "MineralValueConfig", asset: str) -> str:
-    """Where one asset of the pinned release is served."""
-    return _release.asset_url(config.release_base_url, config.price_release,
-                              asset)
-
-
-def _not_found(what: str) -> str:
-    """The refusal for a release or asset that is not there, naming the pin."""
-    return ("FAIL  %s.\n"
-            "      Check `price_release` against the published tags at\n"
-            "      https://github.com/loggger101/spacevalue/releases" % what)
-
-
-def _read_manifest(path: str) -> Optional[dict]:
-    """A manifest on disk, or None when it is missing or unreadable."""
-    try:
-        with open(path, encoding="utf-8") as fh:
-            manifest = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    return manifest if isinstance(manifest, dict) else None
-
-
-def _check_contract(config: "MineralValueConfig", manifest: dict) -> None:
-    """Refuse a manifest that is not the pin, or not this pipeline's contract."""
-    if manifest.get("release_tag") != config.price_release:
-        raise SystemExit("FAIL  the manifest served for %r names itself %r."
-                         % (config.price_release, manifest.get("release_tag")))
-    if manifest.get("pipeline_version") != config.pipeline_version:
-        raise SystemExit(
-            "FAIL  STAGE 2 CONTRACT MISMATCH: release %s is data contract %s,\n"
-            "      and this pipeline is written against %s.  Nothing was\n"
-            "      downloaded.  Pin a release at %s, or move\n"
-            "      MineralValueConfig.pipeline_version once Stage 4 has been\n"
-            "      checked against the new contract."
-            % (config.price_release, manifest.get("pipeline_version"),
-               config.pipeline_version, config.pipeline_version))
-
-
-def cached_release(config: "MineralValueConfig" = CONFIG) -> Optional[dict]:
-    """The pinned release's manifest when every table of it is cached intact.
-
-    Reads and hashes every cached table (they are small), because a manifest
-    beside a table that has since been edited would vouch for bytes it never
-    saw.  None means Stage 2 has to download.  An intact cache of the wrong
-    data contract is refused here, offline, before it can replace anything.
-    """
-    cache = _cache_dir(config)
-    manifest = _read_manifest(os.path.join(cache, _ASSET_MANIFEST))
-    if manifest is None or manifest.get("release_tag") != config.price_release:
-        return None
-    for fname, entry in manifest.get("files", {}).items():
-        path = os.path.join(cache, fname)
-        if (not os.path.isfile(path) or os.path.getsize(path) != entry["bytes"]
-                or _release.sha256(path) != entry["sha256"]):
-            return None
-    _check_contract(config, manifest)
-    return manifest
-
-
-def _download_release(config: "MineralValueConfig") -> dict:
-    """Fetch and check every table of the pinned release into the cache.
-
-    Into a fresh staging directory first, and moved into place only when every
-    byte has matched, the manifest last, so an interrupted download never
-    leaves a manifest vouching for tables that are not there.
-    """
-    manifest = _release.fetch_json(
-        _asset_url(config, _ASSET_MANIFEST), config.request_timeout,
-        _not_found("no price release %r" % config.price_release))
-    _check_contract(config, manifest)
-    print("  Release   : %s, quotes %s recorded %s, data contract %s"
-          % (manifest["release_tag"], manifest.get("quote_snapshot"),
-             manifest.get("catalog_date"), manifest["pipeline_version"]))
-
-    cache = _cache_dir(config)
-    os.makedirs(os.path.dirname(cache), exist_ok=True)
-    stage = tempfile.mkdtemp(prefix=".prices_download-",
-                             dir=os.path.dirname(cache))
-    try:
-        for fname, entry in sorted(manifest["files"].items()):
-            url = _asset_url(config, fname)
-            _release.download(
-                url, os.path.join(stage, fname), config.request_timeout,
-                _not_found("%s has no asset %s\n      %s"
-                           % (config.price_release, fname, url)), fname)
-            _release.check(os.path.join(stage, fname), entry, fname)
-        with open(os.path.join(stage, _ASSET_MANIFEST), "w", encoding="utf-8",
-                  newline="\n") as fh:
-            json.dump(manifest, fh, indent=2)
-            fh.write("\n")
-        # FILES ARE REPLACED, NOT THE DIRECTORY.  Removing the cache directory
-        # to swap a fresh one in fails on the synced folder (WinError 5, the
-        # trap Stage 1's staging comment records), and it did, on a planted
-        # one-byte edit.  The manifest goes first and comes back last, so the
-        # cache never holds a manifest vouching for tables it does not have.
-        os.makedirs(cache, exist_ok=True)
-        manifest_path = os.path.join(cache, _ASSET_MANIFEST)
-        if os.path.exists(manifest_path):
-            os.remove(manifest_path)
-        for fname in manifest["files"]:
-            os.replace(os.path.join(stage, fname), os.path.join(cache, fname))
-        os.replace(os.path.join(stage, _ASSET_MANIFEST), manifest_path)
-    finally:
-        shutil.rmtree(stage, ignore_errors=True)
-    return manifest
-
-
-def install_destination(destination: str, target: str,
-                        config: "MineralValueConfig" = CONFIG) -> dict:
-    """Copy one destination's cached table to `target`, checked, and say what.
-
-    Returns the release's manifest entry for the table.  Written beside the
-    target and moved over it only once its sha256 is the manifest's, so a
-    failed copy never leaves half a table where Stage 4 reads.
-    """
-    manifest = cached_release(config) or _download_release(config)
-    fname = spacevalue.table_filename(destination)
-    entry = manifest["files"].get(fname)
-    if entry is None:
-        raise SystemExit(
-            "FAIL  release %s has no table for destination %r; it carries %s."
-            % (config.price_release, destination,
-               ", ".join(sorted(manifest.get("destinations", [])))))
-    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
-    tmp = target + ".installing"
-    shutil.copyfile(os.path.join(_cache_dir(config), fname), tmp)
-    _release.check(tmp, entry, fname)
-    os.replace(tmp, target)
-    return dict(entry, release_tag=manifest["release_tag"],
-                quote_snapshot=manifest.get("quote_snapshot"),
-                catalog_date=manifest.get("catalog_date"),
-                pipeline_version=manifest["pipeline_version"])
-
-
 def installed_table(config: "MineralValueConfig" = CONFIG) -> Optional[dict]:
-    """What is installed at `catalog_filename`, per the record Stage 2 wrote."""
-    return _read_manifest(os.path.join(config.output_dir,
-                                       config.manifest_filename))
+    """What is installed at `catalog_filename`, by the record left beside it."""
+    return spacevalue.installed_release(config.output_dir, config.manifest_filename)
 
 
 def build_mineral_value_catalog(
@@ -344,7 +190,7 @@ def build_mineral_value_catalog(
 ) -> pd.DataFrame:
     """Install the pinned release's table for the destination, and return it.
 
-    Nothing is priced here.  When the release is already cached and intact,
+    Nothing is priced here.  When the release is already kept and intact,
     nothing is downloaded either.
     """
     print("=" * 65)
@@ -356,18 +202,21 @@ def build_mineral_value_catalog(
             % (config.delivery_destination, spacevalue.__version__,
                ", ".join(DELIVERY_DESTINATIONS)))
 
-    if cached_release(config) is not None:
-        print("  OK  %s is cached, and every table's sha256 matches."
-              % config.price_release)
+    try:
+        record = spacevalue.install_release(
+            config.price_release, config.delivery_destination, config.output_dir,
+            contract=config.pipeline_version, base_url=config.release_base_url,
+            timeout=config.request_timeout, table=config.catalog_filename,
+            record=config.manifest_filename, kept=config.subdir)
+    except spacevalue.ReleaseError as why:
+        raise SystemExit(
+            "FAIL  %s.  Nothing was installed.\n"
+            "      Check `price_release` against the published tags at\n"
+            "      https://github.com/loggger101/spacevalue/releases\n"
+            "      A release at another data contract also needs\n"
+            "      MineralValueConfig.pipeline_version moved, once Stage 4 has been\n"
+            "      checked against it." % why) from why
     target = os.path.join(config.output_dir, config.catalog_filename)
-    record = install_destination(config.delivery_destination, target, config)
-    record["destination"] = config.delivery_destination
-    record_path = os.path.join(config.output_dir, config.manifest_filename)
-    with open(record_path + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(record, fh, indent=2)
-        fh.write("\n")
-    os.replace(record_path + ".tmp", record_path)
-
     catalog = pd.read_csv(target)
     print("  OK  installed %s for %s -> %s"
           % (config.price_release, config.delivery_destination, target))
