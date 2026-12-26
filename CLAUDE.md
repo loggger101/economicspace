@@ -15,8 +15,8 @@ under a heading of the same name (frozen 2026-10-17, read on demand at the tag
 | **this file** | how to edit safely |
 | [`LESSONS.md`](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/LESSONS.md), at the same tag | the long form behind each rule here, as of 2026-10-17 |
 | [`spacecost`](https://github.com/loggger101/spacecost) | Stage 3's reference tables, the delivery-price chains, and the recorded quote snapshots (`spacecost.quotes`) |
-| [`spacevalue`](https://github.com/loggger101/spacevalue) | Stage 2's pricing (reference table, destinations, utility, demand, metal quotes) and the `prices-*` releases Stage 2 installs |
-| [`spacemission`](https://github.com/loggger101/spacemission) | Stage 4: the model, its Rust engine, `verify.py`, `MODEL.md` (what the model does, charges for, declines and cannot capture), and [the rules for editing it](https://github.com/loggger101/spacemission/blob/main/CLAUDE.md) |
+| [`spacevalue`](https://github.com/loggger101/spacevalue) | Stage 2's pricing (reference table, destinations, utility, demand, metal quotes), the `prices-*` releases Stage 2 installs, and the installer it installs them with |
+| [`spacemission`](https://github.com/loggger101/spacemission) | Stage 4: the model, its settings and how the dashboard shows them (`spacemission.dials`), which input files it needs and whether they are fit (`spacemission.ready`), its Rust engine, `verify.py`, `MODEL.md` (what the model does, charges for, declines and cannot capture), and [the rules for editing it](https://github.com/loggger101/spacemission/blob/main/CLAUDE.md) |
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
 | [`samebytes`](https://github.com/loggger101/samebytes) | the tree and host-parity checks the shims `tree_check.py` and `platform_check.py` hand over to, `verify_stage2.py`'s exact reader, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
 | [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and spacemission's CI runs its `--check` |
@@ -58,8 +58,9 @@ Nothing is built. `modules/` is a package and `master.py` a hand-written
 shim: it imports the four modules, binds the aliases below, holds
 `MasterConfig` and `run_full_pipeline`, and forwards every other
 `master.<name>` to the module that defines it. The one exception is optional:
-Stage 4 runs from Rust **by default wherever it is installed**
-(`requirements-rust.txt`; `ECONOMICSPACE_RUST=0` forces Python, `=1` requires
+Stage 4 runs from Rust **by default**, from a ready-made file it installs at
+import (`_runtime.install_engine()`, `requirements-rust.txt`;
+`ECONOMICSPACE_RUST=0` forces Python, `=1` requires
 Rust), bit-identical, so a harness that means Python sets `=0`.
 
 | module | master's name for it |
@@ -87,9 +88,10 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
   the spawned-worker silence, the output directory, `install()` and
   `confirm_overwrite()`. The pin guard inside `install()` is called, never run
   at import, and holds only the packages a module lists, so calc checks
-  spacevalue's pin and spacemission's and never touches spacecost.
-- `modules/_release.py` is the download-and-checksum path Stages 1 and 2 share;
-  each keeps its own assets, contract check and messages.
+  spacemission's pin and no other.
+- `modules/_release.py` is Stage 1's download-and-checksum path. Stage 2 has
+  spacevalue install its release, and keeps the pin, the contract and the
+  words.
 - Each module runs on its own (`python modules/calc.py`) and passes its own
   `_REQUIRED_PKGS` to `_runtime.install()` at import; check 7 holds their union
   to `requirements.txt`.
@@ -97,7 +99,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.50.1`, master `1.108.3` (checked by `verify_docs.py` check 2; the master
+calc `1.50.1`, master `1.109.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -267,13 +269,13 @@ checkout; its own CLAUDE.md has the rules for editing it.
 lists every file it touched.
 
 1. spacecost: `DELIVERY_CHAINS`, `DOWNLEG_DEPARTURE_DV_M_S`, the `TYPED`
-   register for any typed burn, tests; release and repin.
-2. spacevalue: `_DESTINATION_NOTES`, a decided `IN_SPACE_UTILITY_BY_DESTINATION`
-   row (an omission silently means the base profile), and an
-   `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
-   package release (its tests hold PRICING.md's tables to the code)
-   and a `prices-*` release, first because spacemission pins the package too,
-   and repins of both here.
+   register for any typed burn, tests; then a release, repinned here only with
+   step 2's, because spacevalue refuses a spacecost whose destinations are not its own.
+2. spacevalue: `_DESTINATION_NOTES`, `_FREIGHT_USD_PER_KG`, a decided
+   `IN_SPACE_UTILITY_BY_DESTINATION` row (an omission silently means the base
+   profile), and an `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space
+   destinations); then a package release (its tests hold PRICING.md's tables to
+   the code) and a `prices-*` release, and repins of both here.
 3. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
    check 17 holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a
    name they lack), its return legs in the per-asteroid Delta-v table, capture
@@ -289,8 +291,12 @@ lists every file it touched.
 ## The stages live in other repositories
 
 - **Stage 1 downloads a published catalog**; AsteroidCatalog builds and gates
-  it. The pinned catalog release is `data-2026-12-03`
-  (`CatalogConfig.catalog_release`). Same pin, same bytes; nothing installs
+  it. The pinned catalog release is `data-2026-12-03b`
+  (`CatalogConfig.catalog_release`). It installs the columns read here, as two
+  files: a row a body, and a row a class with what the class is made of.
+  `spacemission.ready.inputs()` says which files a catalog on disk needs; never
+  test for `asteroid_catalog.csv` alone. A new column read here has to be in
+  AsteroidCatalog's working catalog first. Same pin, same bytes; nothing installs
   until every asset matches its sha256, manifest written last, staging in a
   fresh `mkdtemp`. `pipeline_version` there is the data contract, checked not
   stamped; moving it is a schema decision.
@@ -302,10 +308,11 @@ lists every file it touched.
 - **Stage 2 downloads published prices**; spacevalue builds and gates them.
   The pinned price release is `prices-2026-12-02c` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
-  under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2 also
-  imports spacevalue itself, pinned to tag `v0.10.1`, for the names it re-exports
-  (`verify_stage2.py` recomputes the installed table through them), and Stage 4
-  imports its `cargo` module, so a repin can move calc's numbers. The pin is typed in
+  under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2
+  imports spacevalue itself, pinned to tag `v0.11.0`, for that installer and
+  for the names it re-exports
+  (`verify_stage2.py` recomputes the installed table through them). A repin of
+  the package moves no number; one of `price_release` does. The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence.
 - **Stage 3 is an adapter over spacecost, pinned to tag `v0.24.0`**, and
@@ -313,17 +320,19 @@ lists every file it touched.
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds every package's copies together.
-- **Stage 4 is an adapter over spacemission, pinned to tag `v0.1.2`.** The pin is typed in
+- **Stage 4 is an adapter over spacemission, pinned to tag `v0.3.0`.** The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
-  prose in README, CITATIONS.md and this sentence; `requirements-rust.txt`
-  builds its Rust from the same tag, and check 7 holds that too.
+  prose in README, CITATIONS.md and this sentence. `requirements-rust.txt`
+  names its engine's files at the same tag, each by the sha256 in that
+  release's `SHA256SUMS`; check 7 holds the tag and that there is a checksum,
+  and pip the bytes.
 - **A model change is four steps**: change, verify and release spacemission; run
   spacesheet's `--check` on a row the release wrote; repin here with a master
-  release; re-measure if a number moved. **spacemission refuses any spacevalue
-  but its own**, so a spacevalue repin starts with a spacemission release that
-  carries it.
-- **spacevalue names an exact spacecost tag**, so a spacecost-only repin needs a
-  pin-only spacevalue patch beside it (cut from the pinned tag, not its main).
+  release; re-measure if a number moved.
+- **The three packages are repinned one at a time.** spacemission needs neither
+  of the others. spacevalue takes any spacecost that puts the same freight
+  prices on its table and refuses one that does not, at import; that one needs
+  a spacevalue release beside it.
 - **A spacecost table change is four steps**: edit there, bump its version if
   a number moves, tag a release, repin here. Repin with
   `pip install --force-reinstall --no-deps` (without `--no-deps` pip upgrades

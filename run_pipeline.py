@@ -148,7 +148,7 @@ PRESETS = {
 PIPELINE_DEFAULTS_PRESET = "full"
 
 STAGE_NAMES = {
-    1: "catalog (installs the pinned release; a few hundred MB the first time)",
+    1: "catalog (installs the pinned release; 140 MB the first time)",
     2: "mineral value",
     3: "transportation costs",
     4: "profitability (the long one)",
@@ -522,38 +522,25 @@ def check_defaults_preset(cfg) -> None:
           "run_pipeline.py.")
 
 
-def required_inputs(cfg, stages) -> list:
-    """Every file Stage 4 will read that a SKIPPED stage would have written.
+def _catalog_read(cfg) -> str:
+    """The release of the catalog Stage 4 reads, by the record beside it."""
+    from modules import catalog
+    here = dataclasses.replace(cfg.catalog, output_dir=cfg.calc.input_dir)
+    return ((catalog.installed_manifest(here) or {}).get("release_tag")
+            or "one that names no release")
 
-    Extracted from `preflight` so that the list exists once.  `--check-inputs`
-    reports the same files preflight refuses on, and a manifest quoted in two
-    places is the defect this repo catalogues at length: the second copy is
-    right until the day a config field is renamed and only one of them moves.
 
-    Returns `(filename, absolute path, the stage that writes it)` triples.
+def _unusable_inputs(cfg, stages) -> list:
+    """[(path, stage, why)]: the tables this run would stop on, as the model says.
+
+    Not those a stage in `stages` is about to write.  The model's package is
+    imported here and not at the top, because it is installed by `load_master`.
     """
-    need = []
-    if 4 in stages:
-        if 1 not in stages:
-            need.append((cfg.calc.asteroid_catalog_file,
-                         os.path.join(cfg.calc.input_dir,
-                                      cfg.calc.asteroid_catalog_file), 1))
-        if 2 not in stages:
-            need.append((cfg.calc.mineral_catalog_file,
-                         os.path.join(cfg.calc.input_dir,
-                                      cfg.calc.mineral_catalog_file), 2))
-        if 3 not in stages:
-            tdir = os.path.join(cfg.calc.input_dir,
-                                cfg.calc.transportation_subdir)
-            for fname in (cfg.calc.launch_vehicles_file,
-                          cfg.calc.propellants_file,
-                          cfg.calc.delta_v_segments_file,
-                          cfg.calc.operational_costs_file):
-                need.append((fname, os.path.join(tdir, fname), 3))
-    return need
+    from spacemission import ready
+    return ready.unusable(cfg.calc, stages) if 4 in stages else []
 
 
-def report_inputs(cfg, stages) -> int:
+def report_inputs(cfg) -> int:
     """Print what Stage 4 needs, whether it is here, and how big it is.
 
     `--check-inputs`.  It exists because NONE of these files is in git: the
@@ -569,31 +556,33 @@ def report_inputs(cfg, stages) -> int:
     quote snapshot, the same bytes on every host. Stage 1 installs the pinned
     catalog release, which is not the build the 2026-09 campaign measured.
 
-    Returns the process exit code: 0 everything present, 2 something missing.
+    Returns the process exit code: 0 everything present, 2 something missing
+    or unusable.
     """
-    need = required_inputs(cfg, stages)
+    from spacemission import ready
+    why = {path: said for path, _stage, said in _unusable_inputs(cfg, [4])}
     print()
     print("  Stage 4 reads these, and none of them is in git:")
     print()
-    missing = 0
-    for fname, path, stage in need:
-        if os.path.isfile(path):
-            n = os.path.getsize(path)
-            # KB below a megabyte: five of the six are reference tables of a
-            # few dozen rows, and printing "0.0 MB" beside them reads as an
-            # empty file, which is the one failure this is meant to show.
-            size = ("%.1f MB" % (n / 1048576.0) if n >= 1048576
-                    else "%.1f KB" % (n / 1024.0))
-            print("    [ok]      %-28s Stage %d  %10s" % (fname, stage, size))
-        else:
-            missing += 1
-            print("    [MISSING] %-28s Stage %d" % (fname, stage))
+    for _setting, path, stage in ready.inputs(cfg.calc):
+        name = os.path.basename(path)
+        if path in why:
+            print("    %-9s %-28s Stage %d   %s" % (
+                "[BAD]" if os.path.exists(path) else "[MISSING]", name, stage, why[path]))
+            continue
+        n = os.path.getsize(path)
+        # KB below a megabyte: all but one are reference tables of a few
+        # dozen rows, and printing "0.0 MB" beside them reads as an empty
+        # file, which is the one failure this is meant to show.
+        size = ("%.1f MB" % (n / 1048576.0) if n >= 1048576
+                else "%.1f KB" % (n / 1024.0))
+        print("    [ok]      %-28s Stage %d  %10s" % (name, stage, size))
     print()
-    if not missing:
+    if not why:
         print("  All present.  `--stages 4` will run against them.")
         print()
         return 0
-    print("  %d missing.  Copy them from the host that built them, which is" % missing)
+    print("  %d to put right.  Copy it from the host that built it, which is" % len(why))
     print("  the only way to keep a run comparable with the committed numbers:")
     print()
     print("      rsync -avP <reference-host>:<repo>/asteroid_pipeline/ \\")
@@ -616,9 +605,11 @@ def preflight(cfg, stages, destination_given: bool) -> list:
     listening", and a run that has already started is a run somebody will read
     the numbers off.
 
-      1. A stage is skipped and its output is not on disk. Stage 4 otherwise
-         dies inside the loader on a bare file-not-found -- and if the missing
-         file is one of Module 3's, it dies AFTER the full catalog load.
+      1. A stage is skipped and its output is not on disk, or cannot be read.
+         Stage 4 otherwise dies inside the loader on a bare file-not-found, and
+         if the missing file is one of Module 3's, it dies AFTER the full
+         catalog load.  What makes a table unusable is the model's to say
+         (`spacemission.ready`).
 
       2. Stage 4 flies to one destination while the Stage 2 catalog on disk
          priced the cargo for another. The run completes, every profit number
@@ -641,27 +632,25 @@ def preflight(cfg, stages, destination_given: bool) -> list:
 
     Returns the lines of a printable error, or [] if the run can proceed.
     """
-    need = required_inputs(cfg, stages)
-
-    missing = [(f, path, st) for f, path, st in need if not os.path.isfile(path)]
-    if missing:
-        stages_needed = sorted({st for _, _, st in missing})
-        lines = ["Stage 4 needs files that are not on disk, and the stage",
-                 "that writes them is not in --stages:", ""]
-        lines += ["    %-28s (Stage %d)" % (f, st) for f, _, st in missing]
-        lines += ["",
-                  "Run those stages first:",
-                  "",
-                  "      %s run_pipeline.py --stages %s"
-                  % (_PY, "".join(str(s) for s in stages_needed + [4]))]
-        return lines
+    unusable = _unusable_inputs(cfg, stages)
+    if unusable:
+        again = sorted({stage for _path, stage, _why in unusable} | {4})
+        return (["Stage 4 cannot run on what is on disk, and the stage",
+                 "that writes it is not in --stages:", ""]
+                + ["    %-28s (Stage %d)  %s" % (os.path.basename(path), stage, why)
+                   for path, stage, why in unusable]
+                + ["",
+                   "Run those stages first:",
+                   "",
+                   "      %s run_pipeline.py --stages %s"
+                   % (_PY, "".join(map(str, again)))])
 
     # -- (2) the destination the on-disk prices were built for ---------------
     if 4 not in stages or 2 in stages:
         return []                       # Stage 2 is about to re-price anyway
 
-    path = os.path.join(cfg.calc.input_dir, cfg.calc.mineral_catalog_file)
-    stamped = _stamped_destination(path)
+    from spacemission import ready
+    stamped = ready.priced_for(cfg.calc)
     if stamped is None:
         return []                       # pre-v1.3.0 catalog; Stage 4 warns
     mine = str(cfg.delivery_destination).strip().lower()
@@ -699,26 +688,6 @@ def preflight(cfg, stages, destination_given: bool) -> list:
         "the old one stops reproducing. Copy asteroid_pipeline/*.csv",
         "first if you may want to compare against them.",
     ]
-
-
-def _stamped_destination(path):
-    """The destination Module 2 priced for, read from its CSV's first row.
-
-    One column of one row, so the whole file is not worth loading, and
-    this must not import pandas at module scope -- master.py has not been
-    imported yet when the parser is built.  Returns None when the column is
-    absent (a pre-v1.3.0 catalog), which Stage 4's own check reports.
-    """
-    import csv
-    try:
-        with io.open(path, encoding="utf-8", newline="") as f:
-            row = next(csv.DictReader(f), None)
-    except (OSError, UnicodeDecodeError, csv.Error):
-        return None
-    if not row or "delivery_destination" not in row:
-        return None
-    value = (row["delivery_destination"] or "").strip().lower()
-    return value or None
 
 
 def print_banner(args, settings, cfg, stages) -> None:
@@ -823,11 +792,13 @@ def print_banner(args, settings, cfg, stages) -> None:
             return "[default]"
         return "[default: %s]" % fmt(default)
 
+    # What the run reads: the release Stage 1 is about to install, or the one here.
+    catalog_read = cfg.catalog.catalog_release if 1 in stages else _catalog_read(cfg)
+
     lines = [
         ("Destination",  cfg.delivery_destination,
          mark(cfg.delivery_destination, d_dest, str)),
-        ("Catalog",      cfg.catalog.catalog_release,
-         mark(cfg.catalog.catalog_release, d_rel, str)),
+        ("Catalog",      catalog_read, mark(catalog_read, d_rel, str)),
         ("Stage 4 rows", fmt_rows(rows),
          mark(rows, d_rows, fmt_rows)),
         ("Ore",          fmt_ore(settings["raw"]),
@@ -905,11 +876,15 @@ def overwrite_warning(cfg, stages) -> list:
             continue
         what, attr = _FETCHING_STAGES[stage]
         # Stage 1 downloads a pinned release: when that release is already
-        # installed it changes nothing, so there is nothing to ask about.
+        # installed, in the form asked for, it changes nothing, so there is
+        # nothing to ask about.
         if stage == 1:
-            installed = _installed_catalog_release(cfg)
-            if installed == cfg.catalog.catalog_release:
+            from modules import catalog
+            if catalog.release_in_place(cfg.catalog):
                 continue
+            installed = (catalog.installed_manifest(cfg.catalog) or {}).get("release_tag")
+            if installed == cfg.catalog.catalog_release:
+                installed += ", in another form or since changed"
             what = "%s %s (installed: %s)" % (what, cfg.catalog.catalog_release,
                                               installed or "no manifest")
         # Stage 2 likewise: the pinned release's table for this destination,
@@ -959,21 +934,6 @@ def _installed_price_table(cfg):
     except (OSError, ValueError):
         return None, None
     return rec.get("release_tag"), rec.get("destination")
-
-
-def _installed_catalog_release(cfg):
-    """The catalog release tag Stage 1 last installed, or None.
-
-    Read from the manifest Stage 1 writes beside the catalog. A catalog built
-    before Stage 1 downloaded releases has no manifest, and returns None.
-    """
-    import json
-    path = os.path.join(cfg.catalog.output_dir, cfg.catalog.manifest_filename)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh).get("release_tag")
-    except (OSError, ValueError):
-        return None
 
 
 def confirm_overwrite(cfg, stages) -> bool:
@@ -1108,7 +1068,7 @@ def main() -> int:
     # Before the banner: this is a question about the disk, not a run, and the
     # banner describes a run that is not going to happen.
     if args.check_inputs:
-        return report_inputs(cfg, stages)
+        return report_inputs(cfg)
 
     print_banner(args, settings, cfg, stages)
 

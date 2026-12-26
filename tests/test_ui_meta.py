@@ -3,6 +3,7 @@
 
     python -m pytest tests
 """
+import dataclasses
 import os
 import subprocess
 import sys
@@ -37,6 +38,44 @@ def test_the_dashboard_installs_what_it_reads_settings_from():
                          capture_output=True, text=True, timeout=120)
     assert ran.returncode == 0, ran.stderr[-600:]
     assert "calc" in ran.stdout
+
+
+def configs():
+    """The four stages' settings, by the names ui_meta calls them."""
+    import master
+    return {"catalog": master.CATALOG_CONFIG, "mineral": master.MINERAL_CONFIG,
+            "transport": master.TRANSPORT_CONFIG, "calc": master.CALC_CONFIG}
+
+
+def test_every_name_listed_is_a_setting():
+    """A renamed setting would lose its place, its limits or its choices, and say nothing."""
+    fields = {key: {f.name for f in dataclasses.fields(obj)} for key, obj in configs().items()}
+    somewhere = set().union(*fields.values())
+    for names in (ui_meta.PATH_FIELDS, ui_meta.BOUNDS, ui_meta.CHOICES,
+                  ui_meta.READONLY_FIELDS, ui_meta.SUPPRESSED_FIELDS):
+        assert set(names) <= somewhere, set(names) - somewhere
+    for section, names in ui_meta.SUPPRESSED_BY_SECTION.items():
+        assert names <= fields[section]
+    for _title, _blurb, listed in ui_meta.CURATED_GROUPS:
+        for section, name in listed:
+            assert name in fields.get(section, ui_meta.SUPPRESSED_FIELDS), (section, name)
+
+
+def test_the_front_page_is_the_pipelines_groups_around_the_models():
+    from spacemission import dials
+    titles = [title for title, _, _ in ui_meta.CURATED_GROUPS]
+    model = [title for title, _, _ in dials.GROUPS]
+    assert titles == ["Destination", model[0], "Catalog", *model[1:], "Data sources"]
+    assert model[0] == "Run size"
+
+
+def test_every_default_is_inside_the_limits_of_its_control():
+    """Streamlit refuses to draw one that is not."""
+    for section, obj in configs().items():
+        for spec in ui_meta.build_field_specs(obj, section):
+            if spec.bounds and spec.default is not None:
+                low, high, step = spec.bounds
+                assert low <= spec.default <= high and step > 0, (section, spec.name)
 
 
 def test_every_config_is_in_the_file_named_for_it():

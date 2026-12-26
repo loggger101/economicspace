@@ -38,8 +38,9 @@ try:
 except ImportError:                 # run as a script: modules/ is on sys.path
     import _runtime
 
-_REQUIRED_PKGS = ["pandas", "numpy", "spacevalue", "spacemission"]
+_REQUIRED_PKGS = ["pandas", "numpy", "spacemission"]
 _runtime.install(_REQUIRED_PKGS)
+_runtime.install_engine()
 
 import sys                                                         # noqa: E402
 

@@ -12,7 +12,9 @@ Two jobs:
     anyone remembering to list it here.
 
 2.  **Curate.** Decide what belongs on the front page, what is a path rather
-    than a dial, and which fields have a fixed set of legal values.
+    than a dial, and which fields have a fixed set of legal values.  For Stage 4
+    that is spacemission's own list (`spacemission.dials`), beside the settings
+    it describes; what is written here is the other three stages'.
 
 The help text shown in the UI is scraped straight out of the module sources,
 by samebytes' `source.field_docs` (the rule lived here until samebytes v0.5.0).
@@ -50,6 +52,7 @@ if _said.getvalue().replace("OK  All packages present\n", ""):
     print(_said.getvalue(), end="")
 
 from samebytes.source import field_docs  # noqa: E402
+from spacemission import dials as _stage_4  # noqa: E402
 
 # The sources each config's comments are scraped from, base class first: a
 # later source's help replaces an earlier one's for the fields it redefines.
@@ -57,17 +60,13 @@ from samebytes.source import field_docs  # noqa: E402
 # overridden here, so its help is the package's, read from wherever the package
 # is installed (`find_spec` imports `spacecost`, never master).  Stage 4's is
 # spacemission's, read the same way; that import is the package alone, not the
-# model.  It is in `calc.py` until spacemission 0.2.0 and in `settings.py` from
-# there on, and spacemission's own CI runs the second one through this file
-# before any release of it is pinned here.
-_STAGE_4 = (importlib.util.find_spec("spacemission.settings")
-            or importlib.util.find_spec("spacemission.calc"))
+# model.
 CONFIG_SOURCES: Dict[str, List[Tuple[str, str]]] = {
     "catalog":   [(os.path.join(_HERE, "modules", "catalog.py"),       "CatalogConfig")],
     "mineral":   [(os.path.join(_HERE, "modules", "mineral_value.py"), "MineralValueConfig")],
     "transport": [(importlib.util.find_spec("spacecost.config").origin, "SpacecostConfig"),
                   (os.path.join(_HERE, "modules", "transportation.py"), "TransportConfig")],
-    "calc":      [(_STAGE_4.origin, "CalcConfig")],
+    "calc":      [(importlib.util.find_spec("spacemission.settings").origin, "CalcConfig")],
 }
 
 SECTION_LABELS: Dict[str, str] = {
@@ -88,14 +87,10 @@ SECTION_LABELS: Dict[str, str] = {
 # overwrites every sub-config's copy from the master, so editing one here would
 # be silently discarded.
 PATH_FIELDS = {
-    "input_dir", "output_dir", "subdir", "transportation_subdir",
-    "catalog_filename", "rejected_filename", "output_filename",
-    "asteroid_catalog_file", "mineral_catalog_file",
-    "launch_vehicles_file", "propellants_file",
-    "delta_v_segments_file", "operational_costs_file",
-    "metals_api_url", "release_base_url",
-    "manifest_filename", "taxonomy_filename",
-}
+    "output_dir", "subdir",
+    "catalog_filename", "composition_filename", "rejected_filename",
+    "release_base_url", "manifest_filename", "taxonomy_filename",
+} | set(_stage_4.PATHS)
 
 # Shown read-only. `pipeline_version` is the stamp that tells you which code
 # produced a CSV. CLAUDE.md is explicit that it must be bumped in the source
@@ -126,69 +121,18 @@ SUPPRESSED_BY_SECTION: Dict[str, set] = {
 # metals.dev's key, left with Stage 2's pricing for spacevalue.
 SECRET_FIELDS: set = set()
 
-# Fixed value sets. `None` means "resolve at runtime from the loaded module".
-CHOICES: Dict[str, Optional[List[str]]] = {
-    "delivery_destination": None,          # from master.DELIVERY_DESTINATIONS
-    "market_model": None,                  # from master.MARKET_MODELS
-    "selection_objective": ["cost_revenue_ratio", "profit"],
-    # Only consulted when eval_row_cap > 0.  "stride" samples the whole
-    # catalog; "head" takes the innermost N bodies, which is what a cap did
-    # before calc v1.13.0 and is kept so an old run can be reproduced.
-    "eval_row_sampling": ["stride", "head"],
-    "candidate_vehicles": None,            # from transportation/launch_vehicles.csv
-    "candidate_propellants": None,         # from transportation/propellants.csv
-}
+# Fixed value sets, which only Stage 4 has. `None` means "resolve at runtime
+# from the loaded module": ui.py passes those in.
+CHOICES: Dict[str, Optional[List[str]]] = _stage_4.CHOICES
 
-# Explicit numeric bounds where the default heuristic would get them wrong, or
-# where a bad value wastes a 20-minute run. (min, max, step).
-BOUNDS: Dict[str, Tuple[float, float, float]] = {
-    # Must reach the full 1.55 M catalog, otherwise the slider itself becomes a
-    # cap the user cannot see past.
-    "eval_row_cap":                      (0, 2_000_000, 500),
-    # 0 = auto.  The upper bound is deliberately generous rather than
-    # os.cpu_count(): calc clamps to the real CPU count anyway, and pinning the
-    # slider to this machine would bake a host detail into a config the UI
-    # writes to ui_run_config.json and users copy between machines.
-    "parallel_workers":                  (0, 64, 1),
-    "request_timeout":                   (10, 900, 10),
-    "preview_rows":                      (1, 200, 1),
-    "top_n_preview":                     (1, 200, 1),
-    "top_n_spectral_types":              (1, 100, 1),
-
-    "mining_hardware_kg":                (0.0, 100_000.0, 100.0),
-    "return_vehicle_dry_kg":             (0.0, 50_000.0, 50.0),
-    "return_structure_frac_of_payload":  (0.0, 3.0, 0.01),
-    "max_mining_fraction":               (0.0, 1.0, 0.01),
-    "mining_rate_kg_per_day_per_kg_rig": (0.0, 10.0, 0.01),
-    "max_mining_duration_yr":            (0.0, 50.0, 0.25),
-    "station_keeping_floor_yr":          (0.0, 10.0, 0.05),
-
-    "beneficiation_recovery":            (0.0, 1.0, 0.01),
-    "max_concentration_ratio":           (1.0, 1_000.0, 1.0),
-    "concentration_search_steps":        (2, 40, 1),
-
-    "ep_target_thrust_yr":               (0.1, 30.0, 0.25),
-    "max_mission_duration_yr":           (1.0, 100.0, 1.0),
-    "learning_curve_rate":               (0.5, 1.0, 0.01),
-    "demand_elasticity":                 (0.05, 5.0, 0.05),
-    "surplus_price_fraction":            (0.0, 1.0, 0.05),
-
-    "max_dv_outbound_m_s":               (1_000.0, 60_000.0, 500.0),
-    "default_dv_outbound_m_s":           (0.0, 30_000.0, 100.0),
-    "default_dv_return_m_s":             (0.0, 30_000.0, 100.0),
-    "aerocapture_dv_savings_m_s":        (0.0, 15_000.0, 100.0),
-    "heat_shield_frac_of_payload":       (0.0, 2.0, 0.01),
-    "tps_reference_entry_km_s":          (5.0, 20.0, 0.1),
-    "tps_entry_speed_exponent":          (0.0, 5.0, 0.01),
-
-    "isru_processing_usd_per_kg":        (0.0, 100_000.0, 10.0),
-    "rtg_max_power_w":                   (0.0, 1_000_000.0, 500.0),
-    "nre_amortization_missions":         (1, 1_000, 1),
-    "max_fleet_ships":                   (1, 500, 1),
-    "programme_search_steps":            (2, 40, 1),
-    "nre_recurring_overlap_fraction":    (0.0, 1.0, 0.05),
-    "contingency_fraction":              (0.0, 2.0, 0.05),
-}
+# Explicit numeric bounds where the default heuristic would get them wrong.
+# (min, max, step).
+BOUNDS: Dict[str, Tuple[float, float, float]] = dict(
+    _stage_4.BOUNDS,
+    request_timeout=(10, 900, 10),
+    preview_rows=(1, 200, 1),
+    top_n_spectral_types=(1, 100, 1),
+)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # THE CURATED FRONT PAGE
@@ -198,261 +142,46 @@ BOUNDS: Dict[str, Tuple[float, float, float]] = {
 # these renders as the live control on the Common tab and as a read-only mirror
 # on its module tab.
 #
-# The grouping follows CLAUDE.md: the destination, the run-size dials, the
-# architecture search, and then "the twenty things the model stopped giving
-# away", which are corrections rather than options.
+# Stage 4's groups are its own, in its own order.  Around them go the three that
+# belong to the pipeline: where the material is sold, which catalog, and which
+# prices.
+
+_DESTINATION = (
+    "Destination",
+    "Where the material is sold. Sets Stage 2 pricing and Stage 4 "
+    "architecture together; they are meaningless apart.",
+    [("__master__", "delivery_destination")],
+)
+
+_CATALOG = (
+    "Catalog",
+    "Which asteroids exist at all. Stage 1 does not build the catalog; it "
+    "installs one published, frozen build of it, named by a release tag, "
+    "so every host runs on the same bodies. Changing the tag replaces the "
+    "catalog every stage reads and moves every result. About 90% of its "
+    "diameters are derived from absolute magnitude H and an ASSUMED "
+    "albedo, not measured, and mass scales as albedo^-1.5, so those rows "
+    "are much softer than their diameters look; `diameter_source` tags "
+    "every one.",
+    [("catalog", "catalog_release")],
+)
+
+_DATA_SOURCES = (
+    "Data sources",
+    "Which recorded prices the run uses. Stage 2 installs a published "
+    "spacevalue price release and Stage 3 prices fuel from a recorded "
+    "spacecost quote snapshot, so both give the same tables on every run. "
+    "Changing either is a repin that moves every number downstream. The "
+    "catalog's own sources are chosen when a catalog release is built, "
+    "not here.",
+    [("mineral", "price_release"), ("transport", "quote_snapshot")],
+)
+
+_run_size, *_the_model = [(title, blurb, [("calc", name) for name in names])
+                          for title, blurb, names in _stage_4.GROUPS]
 
 CURATED_GROUPS: List[Tuple[str, str, List[Tuple[str, str]]]] = [
-    (
-        "Destination",
-        "Where the material is sold. Sets Stage 2 pricing and Stage 4 "
-        "architecture together; they are meaningless apart.",
-        [("__master__", "delivery_destination")],
-    ),
-    (
-        "Run size",
-        "What this run costs you in wall-clock time. Every cap here means "
-        "UNLIMITED at 0. The catalog hands Stage 4 ~1.55 million asteroids, so "
-        "these are not minor dials: a full beneficiated destination goes from "
-        "minutes to hours. Cap the rows to sanity-check a config change first, "
-        "and note that calc v1.13.0 makes a capped run an evenly-spaced sample "
-        "of the whole belt rather than the innermost N bodies.",
-        [
-            ("calc", "eval_row_cap"),
-            ("calc", "eval_row_sampling"),
-            ("calc", "concentration_search_steps"),
-            ("calc", "parallel_workers"),
-        ],
-    ),
-    (
-        "Catalog",
-        "Which asteroids exist at all. Stage 1 does not build the catalog; it "
-        "installs one published, frozen build of it, named by a release tag, "
-        "so every host runs on the same bodies. Changing the tag replaces the "
-        "catalog every stage reads and moves every result. About 90% of its "
-        "diameters are derived from absolute magnitude H and an ASSUMED "
-        "albedo, not measured, and mass scales as albedo^-1.5, so those rows "
-        "are much softer than their diameters look; `diameter_source` tags "
-        "every one.",
-        [
-            ("catalog", "catalog_release"),
-        ],
-    ),
-    (
-        "The big levers",
-        "The five settings that change what question the run is answering. "
-        "`optimise_programme_scale` is the newest and the sharpest: OFF, a run "
-        "answers \"the best single mission to this rock at N missions\"; ON, it "
-        "answers \"the best programme built around it\", sizing the fleet, the "
-        "schedule and N together. Almost every figure in the older release "
-        "notes was measured OFF at N = 1, so turning it on does not make them "
-        "wrong; it changes the question. ⚠️  BOTH IT AND `use_beneficiation` "
-        "DEFAULT ON as of calc v1.17.0, so a default run is no longer any of "
-        "those figures; set both False to reproduce them. README's Results "
-        "has all four combinations as they are measured now. Programme size "
-        "is comparatively cheap because it touches nothing in the mass "
-        "cascade: the rocket equation, the power fixed point and the "
-        "concentration sweep are solved once per candidate and every "
-        "programme is priced off the result, but it is not free.",
-        [
-            ("calc", "use_beneficiation"),
-            ("calc", "nre_amortization_missions"),
-            ("calc", "optimise_programme_scale"),
-            ("calc", "selection_objective"),
-            ("calc", "optimise_architecture_per_asteroid"),
-        ],
-    ),
-    (
-        "Programme scale and fleet size",
-        "The dials behind `optimise_programme_scale` in the group above. One rig "
-        "serves `min(service life / stay, maximum trips)` missions back to back, "
-        "so a programme of N needs ceil(N / that) rigs and that many payloads "
-        "hit the market at once. Since v1.16.0 that is no longer the only thing "
-        "pushing back on scale: `model_programme_calendar` charges the calendar "
-        "the programme actually spans, and a programme that flies more campaigns "
-        "per ship carries its NRE and its rig for longer before they sell "
-        "anything. So the search is two-dimensional: a ladder over the FLEET, "
-        "and every campaigns-per-ship value enumerated exhaustively, because "
-        "there are at most a handful of them. "
-        "`max_fleet_ships` bounds the ladder, if rows pile up against it the "
-        "run says so, and it means those payloads have no finite market rather "
-        "than that bigger is better. `model_rig_trip_limit` and "
-        "`model_programme_calendar` are corrections rather than options, a rig "
-        "wears out on duty cycles as well as on a calendar, and a programme "
-        "takes years, and they sit here because between them they set the trip "
-        "life and the schedule this whole search is built on. Both are inert at "
-        "N = 1.",
-        [
-            ("calc", "max_fleet_ships"),
-            ("calc", "programme_search_steps"),
-            ("calc", "model_rig_trip_limit"),
-            ("calc", "model_programme_calendar"),
-        ],
-    ),
-    (
-        "Market model: what a kilogram sells for, and how much of it",
-        "⚠️  THE ONLY THING THAT PUSHES BACK ON PROGRAMME SIZE. N improves "
-        "several levers at once (NRE/N, autonomy NRE/N, the rig's share, and "
-        "-- when they are switched on -- the learning curve and reliability "
-        "growth) and this is the one that pushes the other way. Remove it and "
-        "the objective is monotone in N, so the search reports where the "
-        "ladder stopped rather than an optimum. "
-        "`capacity_cap` is the v1.21.0 default: prices are CONSTANT at any "
-        "volume and what bounds a programme is a hard kg/yr ceiling per "
-        "commodity, from Stage 2's `annual_market_kg`. Everything inside the "
-        "ceiling sells at full price, and the payload knapsack sees the "
-        "ceilings: a load that caps out on iron spends the freed hold space "
-        "on whatever is next most valuable. A bigger fleet delivers more "
-        "often, so each delivery gets a shorter accumulation window, and past "
-        "the point where the ceilings bind another ship adds its full cost "
-        "and only part of its revenue. "
-        "⚠️  WHAT HAPPENS PAST A CEILING IS THE TWO DIALS BELOW, and since "
-        "v1.22.0 the answer is that it SELLS, at half price. Set "
-        "`sell_surplus_at_discount` False for v1.21.0's hard wall, which is "
-        "what the whole 2026-09 campaign was measured on. It does not unbound "
-        "the programme: the marginal kilogram past a ceiling is worth "
-        "strictly less than the one before it, which is what makes the "
-        "objective turn over. In a CONCENTRATED load it also changes what the "
-        "ship carries, because every phase enters the knapsack twice, at full "
-        "price up to its ceiling and at the discount above it. "
-        "`single_mission` pins N = 1 with no ceiling at all, which is the "
-        "question almost every figure in the older release notes was "
-        "answering. `elasticity` is the v1.14.0 demand curve. It reproduced "
-        "every figure from v1.14.0 to v1.20.0 exactly until calc "
-        "v1.21.1 gave the composition residual the ceiling it was "
-        "already priced against and moved the two raw cells. "
-        "`demand_elasticity` is read only in that mode. `unbounded` is a "
-        "DIAGNOSTIC and the run says so. ⚠️  At `earth_surface` the ceilings "
-        "are terrestrial production (10¹²-10¹⁵ kg/yr) and never bind, so that "
-        "destination stays monotone in N whichever model is chosen.",
-        [
-            ("calc", "market_model"),
-            ("calc", "demand_elasticity"),
-            ("calc", "sell_surplus_at_discount"),
-            ("calc", "surplus_price_fraction"),
-        ],
-    ),
-    (
-        "Architecture availability",
-        "Since v1.10.0 these mean *available*, not *mandatory*. The "
-        "per-asteroid search decides whether to use them. "
-        "`operational_propellants_only` is the gate on Stage 3's 40-row "
-        "propellant table: leave it ON unless you specifically want the run to "
-        "consider hardware that has never flown.",
-        [
-            ("calc", "use_aerocapture_return"),
-            ("calc", "use_isru_return_propellant"),
-            ("calc", "use_per_asteroid_dv"),
-            ("calc", "operational_vehicles_only"),
-            ("calc", "operational_propellants_only"),
-            ("calc", "allow_rtg_power"),
-        ],
-    ),
-    (
-        "Hopeless candidates (v1.14.1)",
-        "⚠️  Leave this ON. Roughly **76% of the (vehicle × propellant × return "
-        "mode × propellant sourcing) candidates the search generates cannot "
-        "close their mass budget at all**; they are not bad missions, they are "
-        "not missions. Before v1.14.1 each one paid the full sizing prologue to "
-        "be told so, once per power source and once per point of the "
-        "concentration sweep: up to eighteen times for the same dead candidate. "
-        "Skipping them makes the search 1.5-1.7× faster and changes NO output, "
-        "because the test is the sizing loop's own first iteration in closed "
-        "form, and that iteration is the most optimistic one it will ever take. "
-        "Turn it OFF only to reproduce the v1.14.0 search, or to check the "
-        "pruner on a population nobody has tried, if an output ever moves, "
-        "that is a bug in the pre-filter, not a result. The run log prints how "
-        "much it is actually removing; a rate near 0% or near 100% is worth "
-        "investigating either way. Since v1.41.0 a second pruner skips the "
-        "candidates that can close but provably cannot beat the body's best "
-        "mission so far; it changes no output either, and leave it ON for "
-        "the same reason. Since v1.42.0 a third skips the market-capped sale "
-        "of a programme size that provably cannot beat the best size found "
-        "so far for that mission, with the same guarantee.",
-        [
-            ("calc", "prune_infeasible_combos"),
-            ("calc", "prune_dominated_combos"),
-            ("calc", "prune_dominated_rungs"),
-        ],
-    ),
-    (
-        "The corrections",
-        "⚠️  These default ON and each one moved every number. They are "
-        "corrections, not options: the flags exist to isolate an effect, not "
-        "to be left off. Switching them off makes the model more profitable "
-        "and less true. The list is the list; counting it in this sentence is "
-        "how the heading came to say \"sixteen\" above fifteen rows. "
-        "`model_market_saturation` was here until calc v1.21.0 and is now the "
-        "`market_model` selector in its own group above, because it stopped "
-        "being a flag and became a four-valued choice. Reliability, the "
-        "learning curve and the cost of capital were here until calc v1.22.0 "
-        "and are now in the group below, which is a different claim: not that "
-        "they were wrong, but that they are charges rather than corrections.",
-        [
-            ("calc", "model_low_thrust_time"),
-            ("calc", "model_launch_windows"),
-            ("calc", "model_water_liberation"),
-            ("calc", "model_rig_service_life"),
-            ("calc", "model_propellant_boiloff"),
-            ("calc", "model_tank_mass"),
-            ("calc", "model_eclipse_power"),
-            ("calc", "model_volatile_containment"),
-            ("calc", "charge_tanker_flights"),
-            ("calc", "return_structure_frac_of_payload"),
-        ],
-    ),
-    (
-        "Out of scope, default OFF (v1.20.0, v1.22.0)",
-        "⚠️  These are the mirror image of the group above, and the test that "
-        "separates the two is not \"is it on\". A correction is something the "
-        "model was getting FREE; each of these is a real charge that a real "
-        "programme really pays, and is off because it is not what this "
-        "pipeline asks. It prices the marginal physics and hardware of moving "
-        "a kilogram, on the same framing that makes the two surface delivery "
-        "prices LOWER BOUNDS. An insurance premium is priced off an "
-        "underwriter's book, a discount rate off whose money it is, a learning "
-        "curve off a factory that does not exist, and a reliability product "
-        "off a machine nobody has built. Turn any of them on to get the "
-        "invoice rather than the physics; turn all four on to reproduce "
-        "anything measured before calc v1.22.0. ⚠️  `apply_wacc_compounding` "
-        "also silences `model_programme_calendar`, whose multipliers are "
-        "exactly 1.0 at a zero rate.",
-        [
-            ("calc", "charge_insurance"),
-            ("calc", "apply_wacc_compounding"),
-            ("calc", "model_reliability"),
-            ("calc", "model_reliability_growth"),
-            ("calc", "model_learning_curve"),
-            ("calc", "learning_curve_rate"),
-        ],
-    ),
-    (
-        "Night-side power (v1.14.0)",
-        "A rig anchored to a rotating body is in shadow about half the time, so "
-        "the processing plant needs an oversized array AND a battery sized on "
-        "the body's own rotation period. `default_rotation_period_h` is used "
-        "only where the catalog has no measured period, about two thirds of "
-        "rows, and `max_dark_period_h` clamps the slow rotators, where a "
-        "chemical battery stops being the right answer at all.",
-        [
-            ("calc", "default_rotation_period_h"),
-            ("calc", "max_dark_period_h"),
-        ],
-    ),
-    (
-        "Data sources",
-        "Which recorded prices the run uses. Stage 2 installs a published "
-        "spacevalue price release and Stage 3 prices fuel from a recorded "
-        "spacecost quote snapshot, so both give the same tables on every run. "
-        "Changing either is a repin that moves every number downstream. The "
-        "catalog's own sources are chosen when a catalog release is built, "
-        "not here.",
-        [
-            ("mineral", "price_release"),
-            ("transport", "quote_snapshot"),
-        ],
-    ),
-]
+    _DESTINATION, _run_size, _CATALOG, *_the_model, _DATA_SOURCES]
 
 CURATED_KEYS = {
     f"{section}::{name}"

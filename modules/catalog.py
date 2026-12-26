@@ -14,7 +14,7 @@ and Stage 4 have always looked for it.
 WHY.  A build cannot be repeated: JPL adds bodies daily, so the catalog a
 build returns today is a different length from last week's, and comparable
 with nothing already measured.  While this stage built its own, re-running it
-was the most destructive thing a user could do here -- it replaced the 862 MB
+was the most destructive thing a user could do here -- it replaced the
 input every committed number was measured on, with no way back.  A pinned
 release is the same bytes every time, on every host: re-running Stage 1 is now
 a no-op when the pin has not moved, and a fresh clone gets the catalog the
@@ -23,6 +23,13 @@ committed numbers were measured on instead of today's.
 MOVING TO A NEWER CATALOG IS A DELIBERATE, ONE-LINE REPIN of
 `catalog_release`, and it moves every number downstream exactly as a rebuild
 did.  Record it in versions.md like any other input change.
+
+IT INSTALLS WHAT THE PIPELINE READS, WHICH IS A FIFTH OF WHAT IS PUBLISHED.  A
+release carries the catalog twice: whole, and as two files, one row a body with
+the columns something here reads, and one row a CLASS with what that class is
+made of, which the whole one writes out again for every body.  Stage 4 joins the
+two when it loads them, and a run on either gives the same bytes.
+`full_catalog` installs the whole one.
 
 WHAT THIS FILE STILL OWNS:
 
@@ -48,7 +55,9 @@ the download is refused before anything on disk is touched.
 
 Release assets used here:
     manifest.json               tag, build date, data contract, sha256s
-    asteroid_catalog.csv.gz     the catalog, decompressed to catalog_filename
+    working_catalog.csv.gz      the bodies, decompressed to catalog_filename
+    composition.csv             the classes, as composition_filename
+    asteroid_catalog.csv.gz     or the whole catalog, in place of both
     rejected_entries.csv        validation rejects
     taxonomy.json               the composition tables the build used
 
@@ -118,7 +127,13 @@ class CatalogConfig:
     # reads, and moves every number downstream: record a repin in versions.md.
     # The published tags are listed at
     # https://github.com/loggger101/AsteroidCatalog/releases
-    catalog_release: str = "data-2026-12-03"
+    catalog_release: str = "data-2026-12-03b"
+
+    # Whether to install every column the release publishes, five times the
+    # size, for work of your own on the catalog.  Off, Stage 1 installs what the
+    # pipeline reads: each body's orbit, size and class, and beside it one table
+    # of what each class is made of.  A run gives the same results on either.
+    full_catalog: bool = False
 
     # Where release assets are downloaded from; the tag and the asset name are
     # appended.  Plumbing: change it only to point at a mirror.
@@ -126,7 +141,7 @@ class CatalogConfig:
                              "/releases/download")
 
     # Seconds to wait on any one HTTP request before giving up.  The catalog
-    # asset is a few hundred MB, but this bounds a stall, not the transfer.
+    # asset is 140 MB, or 350, but this bounds a stall, not the transfer.
     request_timeout: int = 300
 
     # ─── OUTPUT  (where the CSVs land) ───────────────────────────────────────
@@ -135,6 +150,7 @@ class CatalogConfig:
     # ASTEROID_PIPELINE_OUTPUT_DIR when that is set.
     output_dir:       str = _runtime.DEFAULT_OUTPUT_DIR
     catalog_filename:  str = "asteroid_catalog.csv"
+    composition_filename: str = "catalog_composition.csv"
     rejected_filename: str = "rejected_entries.csv"
     manifest_filename: str = "catalog_manifest.json"
     taxonomy_filename: str = "catalog_taxonomy.json"
@@ -168,13 +184,15 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 # The asset names are the release's, fixed by asteroid_catalog's `release.py`.
 _ASSET_MANIFEST = "manifest.json"
 _ASSET_CATALOG = "asteroid_catalog.csv.gz"
+_ASSET_WORKING = "working_catalog.csv.gz"
+_ASSET_COMPOSITION = "composition.csv"
 _ASSET_REJECTED = "rejected_entries.csv"
 _ASSET_TAXONOMY = "taxonomy.json"
 
 
-# The download, the hash and the size check are modules/_release.py's, shared
-# with Stage 2.  What stays here is what is Stage 1's own: the assets, the
-# contract and the words, which name this stage's pin and releases page.
+# The download, the hash and the size check are modules/_release.py's.  What
+# stays here is what is Stage 1's own: the assets, the contract and the words,
+# which name this stage's pin and releases page.
 _catalog_sha256 = _release.sha256
 _check_asset = _release.check
 
@@ -229,6 +247,20 @@ def _check_contract(config: "CatalogConfig", manifest: dict) -> None:
                config.pipeline_version, config.pipeline_version))
 
 
+def catalog_files(config: "CatalogConfig", manifest: dict) -> list:
+    """[(asset, the installed file's name, its size and sha256)]: the catalog as
+    this config installs it out of this release.
+
+    A release from before `data-2026-12-03b` has only the whole one.  None in
+    place of a size and sha256 is a file the manifest should name and does not.
+    """
+    if manifest.get("working_csv") and not config.full_catalog:
+        return [(_ASSET_COMPOSITION, config.composition_filename,
+                 manifest["files"].get(_ASSET_COMPOSITION)),
+                (_ASSET_WORKING, config.catalog_filename, manifest["working_csv"])]
+    return [(_ASSET_CATALOG, config.catalog_filename, manifest["catalog_csv"])]
+
+
 def installed_manifest(config: "CatalogConfig" = CONFIG) -> Optional[dict]:
     """The manifest of the release on disk, or None when there is none.
 
@@ -249,21 +281,35 @@ def installed_manifest(config: "CatalogConfig" = CONFIG) -> Optional[dict]:
     return manifest if isinstance(manifest, dict) else None
 
 
+def _files_in_place(config: "CatalogConfig") -> Optional[list]:
+    """[(path, its size and sha256)] of the pinned release's catalog, in the form
+    asked for, when each is there at its size; else None."""
+    manifest = installed_manifest(config)
+    if manifest is None or manifest.get("release_tag") != config.catalog_release:
+        return None
+    files = [(os.path.join(config.output_dir, name), entry)
+             for _asset, name, entry in catalog_files(config, manifest)]
+    return files if all(entry is not None and os.path.isfile(path)
+                        and os.path.getsize(path) == entry["bytes"]
+                        for path, entry in files) else None
+
+
+def release_in_place(config: "CatalogConfig" = CONFIG) -> bool:
+    """Is the pinned release what is installed, in the form asked for, going by
+    the record and the sizes?  What can be asked before every run."""
+    return _files_in_place(config) is not None
+
+
 def release_on_disk(config: "CatalogConfig" = CONFIG) -> bool:
-    """Is the pinned release what is installed, byte for byte?
+    """Is the pinned release what is installed, byte for byte, in the form asked for?
 
     Reads the whole catalog to hash it (a few seconds), because a manifest
     beside a CSV that has since been edited or half-copied would otherwise
     vouch for bytes it never saw.
     """
-    manifest = installed_manifest(config)
-    catalog_path = os.path.join(config.output_dir, config.catalog_filename)
-    if (manifest is None or manifest.get("release_tag") != config.catalog_release
-            or not os.path.isfile(catalog_path)):
-        return False
-    entry = manifest["catalog_csv"]
-    return (os.path.getsize(catalog_path) == entry["bytes"]
-            and _catalog_sha256(catalog_path) == entry["sha256"])
+    files = _files_in_place(config)
+    return files is not None and all(_catalog_sha256(path) == entry["sha256"]
+                                     for path, entry in files)
 
 
 def _load_taxonomy(config: "CatalogConfig"):
@@ -289,8 +335,16 @@ def _load_taxonomy(config: "CatalogConfig"):
 TAXONOMY_COMPOSITION, PGM_ENRICHMENT_BY_TYPE, PHASE_GROUP = _load_taxonomy(CONFIG)
 
 
+def read_composition(config: "CatalogConfig" = CONFIG) -> Optional[pd.DataFrame]:
+    """What each class is made of, or None when the installed catalog has it on
+    every row."""
+    path = os.path.join(config.output_dir, config.composition_filename)
+    return pd.read_csv(path) if os.path.isfile(path) else None
+
+
 def read_catalog(config: "CatalogConfig" = CONFIG) -> pd.DataFrame:
-    """The installed catalog, read the way every reader must.
+    """The installed catalog, read the way every reader must: the file as it is,
+    so without the columns `read_composition` has.
 
     `designation` MUST be read as a string: a numbered asteroid's designation
     looks like an integer, so a slice in which every row happens to be numbered
@@ -325,6 +379,11 @@ def build_catalog(config: CatalogConfig = CONFIG) -> pd.DataFrame:
               % (manifest["release_tag"], manifest["catalog_date"],
                  manifest["pipeline_version"]))
         print("  Bodies    : {:,}".format(manifest["rows"]))
+        forms = catalog_files(config, manifest)
+        print("  Installs  : %s, %.0f MB"
+              % ("the columns the pipeline reads, and a table of the classes"
+                 if len(forms) > 1 else "every column",
+                 sum(entry["bytes"] for _a, _n, entry in forms if entry) / 1e6))
 
         # A FRESH staging directory per install, never a fixed name.  A fixed
         # `.catalog_download` was cleared with rmtree(ignore_errors=True) and
@@ -335,7 +394,8 @@ def build_catalog(config: CatalogConfig = CONFIG) -> pd.DataFrame:
         stage = tempfile.mkdtemp(prefix=".catalog_download-", dir=config.output_dir)
         try:
             files = manifest["files"]
-            for asset in (_ASSET_CATALOG, _ASSET_TAXONOMY, _ASSET_REJECTED):
+            for asset in [asset for asset, _name, _entry in forms] + [
+                    _ASSET_TAXONOMY, _ASSET_REJECTED]:
                 if asset not in files:
                     if asset == _ASSET_REJECTED:
                         continue          # a build with no rejects ships none
@@ -343,35 +403,37 @@ def build_catalog(config: CatalogConfig = CONFIG) -> pd.DataFrame:
                 _download_asset(config, asset, os.path.join(stage, asset))
                 _check_asset(os.path.join(stage, asset), files[asset], asset)
 
-            print("  Decompressing ...")
-            csv_stage = os.path.join(stage, config.catalog_filename)
-            with gzip.open(os.path.join(stage, _ASSET_CATALOG), "rb") as fin, \
-                    open(csv_stage, "wb") as fout:
-                shutil.copyfileobj(fin, fout, 1 << 20)
-            _check_asset(csv_stage, manifest["catalog_csv"], config.catalog_filename)
+            # {the name in the staging folder: the name it is installed under}
+            place = {_ASSET_TAXONOMY: config.taxonomy_filename}
+            if _ASSET_REJECTED in files:
+                place[_ASSET_REJECTED] = config.rejected_filename
+            for asset, name, entry in forms:
+                if asset.endswith(".gz"):
+                    print("  Decompressing ...")
+                    with gzip.open(os.path.join(stage, asset), "rb") as fin, \
+                            open(os.path.join(stage, name), "wb") as fout:
+                        shutil.copyfileobj(fin, fout, 1 << 20)
+                    _check_asset(os.path.join(stage, name), entry, name)
+                    asset = name
+                place[asset] = name
 
             # Every byte checked.  Install: the catalog last but one, and the
             # manifest LAST, so an interrupted install never leaves a manifest
             # vouching for files that are not there.
-            moves = [(os.path.join(stage, _ASSET_TAXONOMY),
-                      os.path.join(config.output_dir, config.taxonomy_filename))]
-            if _ASSET_REJECTED in files:
-                moves.append((os.path.join(stage, _ASSET_REJECTED),
-                              os.path.join(config.output_dir,
-                                           config.rejected_filename)))
-            moves.append((csv_stage, catalog_path))
             manifest_path = os.path.join(config.output_dir,
                                          config.manifest_filename)
             if os.path.exists(manifest_path):
                 os.remove(manifest_path)
-            # A release that ships no rejects file must not leave the previous
-            # release's beside it, looking like this one's.
-            rejected_path = os.path.join(config.output_dir,
-                                         config.rejected_filename)
-            if _ASSET_REJECTED not in files and os.path.exists(rejected_path):
-                os.remove(rejected_path)
-            for src, dst in moves:
-                os.replace(src, dst)
+            # A release that ships no rejects, or a catalog that has every
+            # class's composition on its rows, must not leave the previous one's
+            # file beside it, looking like its own.
+            for name in (config.rejected_filename, config.composition_filename):
+                left = os.path.join(config.output_dir, name)
+                if name not in place.values() and os.path.exists(left):
+                    os.remove(left)
+            for asset, name in place.items():
+                os.replace(os.path.join(stage, asset),
+                           os.path.join(config.output_dir, name))
             # Written in the staging directory and MOVED into place, so an
             # interrupted write can never leave a half-written manifest.
             manifest_stage = os.path.join(stage, config.manifest_filename)
@@ -421,8 +483,9 @@ if __name__ == "__main__":
     # Nothing is at risk when the pinned release is already installed: Stage 1
     # then downloads nothing, so the guard is handed no paths and passes.
     _at_risk = ([] if release_on_disk(CONFIG) else
-                [os.path.join(CONFIG.output_dir, CONFIG.catalog_filename),
-                 os.path.join(CONFIG.output_dir, CONFIG.rejected_filename)])
+                [os.path.join(CONFIG.output_dir, name) for name in
+                 (CONFIG.catalog_filename, CONFIG.composition_filename,
+                  CONFIG.rejected_filename)])
     if not _runtime.confirm_overwrite(
             _at_risk,
             "Stage 1 installs catalog release %s over the catalog on disk."
@@ -433,6 +496,13 @@ if __name__ == "__main__":
     catalog = build_catalog(CONFIG)
 
     if not catalog.empty:
+
+        # Said a body at a time below, and held a class at a time.
+        composition = read_composition(CONFIG)
+        if composition is not None:
+            told = composition.set_index("comp_class")
+            for column in ("comp_group", "comp_composition"):
+                catalog[column] = catalog["comp_class"].map(told[column])
 
         # ── Column preview ─────────────────────────────────────────────────────────
         PREVIEW_COLS = [

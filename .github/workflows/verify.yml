@@ -89,20 +89,32 @@ jobs:
       - name: Fetch the tags the older notes are at
         run: git fetch --depth=1 --no-tags origin 'refs/tags/notes-*:refs/tags/notes-*'
 
+      # The runner installs its own system's engine and no other, so a wrong
+      # checksum on another line would only be met by the person whose run it
+      # makes the slow one.
+      - name: Engine files are the ones their lines name
+        run: |
+          grep -o 'https://[^ ]*[.]whl#sha256=[0-9a-f]*' requirements-rust.txt |
+          while IFS='#' read -r url sum; do
+            echo "$url"
+            curl -sSfL --retry 3 "$url" | sha256sum | grep -q "^${sum#sha256=} "
+          done
+
       - name: Documentation checks
         run: python verify_docs.py
 
-      # The Stage 4 adapter on the installed engine, verify_stage2.py on a table
-      # built from spacevalue's recorded quotes, and verify_docs.py's checks of
-      # the pins and destinations, each fed a wrong answer.
+      # Stages 1 and 2 on small releases served from this machine, the Stage 4
+      # adapter on the installed engine, verify_stage2.py on a table built from
+      # spacevalue's recorded quotes, and verify_docs.py's checks of the pins and
+      # destinations, each fed a wrong answer.
       - name: Tests
         run: python -m pytest -q tests
 
-      # Check 1 is the seam: the pinned catalog release exists and is this
-      # pipeline's data contract.  It reads only the release's manifest, so it
-      # runs here and catches a pin that names nothing before anybody runs
-      # Stage 1.
-      # Checks 3, 4 and 8 need the installed catalog, which is
+      # Checks 1 and 8 are the seam: the pinned catalog release exists, is this
+      # pipeline's data contract, and has no provenance label its readers do not
+      # know.  They read only the release's manifest, so they run here and catch
+      # a wrong pin before anybody runs Stage 1.
+      # Checks 3 and 4 need the installed catalog, which is
       # gitignored, so they skip here and say so.
       - name: Stage 1 catalog release
         run: python verify_stage1.py

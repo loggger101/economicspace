@@ -31,6 +31,7 @@ not say is not to be used.
 - [How the version numbers work](#how-the-version-numbers-work)
 - [What "no number" claims rest on](#what-no-number-claims-rest-on)
 - [Releases](#releases)
+- [master v1.109.0](#master-v11090)
 - [master v1.108.3](#master-v11083)
 - [master v1.108.2](#master-v11082)
 - [master v1.108.1](#master-v11081)
@@ -57,7 +58,7 @@ not say is not to be used.
 | 2 | `modules/mineral_value.py` | **1.25.0** | v1.25.0, Stage 2 installs `prices-2026-12-02c`, built by spacevalue 0.10.1 on spacecost v0.24.0 from the same closes as `prices-2026-12-02b`: six reference prices and six world-production ceilings at USGS's 2026 figures; see [master v1.107.0 / mineral_value v1.25.0 / calc v1.50.1](#master-v11070--mineral_value-v1250--calc-v1501). v1.23.0, Stage 2 installs `prices-2026-12-02b`, built by spacevalue 0.9.0 on spacecost v0.23.0 from the `metals-2026-12-02` closes: Mars surface prices a quarter lower, the precious metals re-quoted; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.22.1, Stage 2 installs `prices-2026-11-20`, built by spacevalue 0.8.7 on spacecost v0.19.0 from the same closes, with the same prices as `prices-2026-11-12`; see [master v1.86.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.21.0, Stage 2 installs `prices-2026-11-12`, built by spacevalue 0.7.0 on spacecost v0.17.1 from the same closes as `prices-2026-10-07`: reference prices re-reviewed, world production revised, one market per in-space demand class (new column `market_id`), and the delivery chains' LOX and recovery; see [master v1.75.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.17.0, the pricing moved to [`spacevalue`](https://github.com/loggger101/spacevalue). The stamp is spacevalue's data contract, checked rather than stamped since master v1.59.0 |
 | 3 | `modules/transportation.py` | **1.32.0** | v1.32.0, spacecost v0.24.0: xenon's tank as Dawn flew it, two cells; see [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11000--transportation-v1320--calc-v14913). v1.31.1, spacecost v0.23.0: the Mars landing chain, LOX, iodine, the NTO blends, HTP, electrospray, FEEP and two launch prices; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.28.0, spacecost v0.19.0: bottled-gas densities from the reference equations of state, excavation 5.7 Wh/kg plus a handling row; see [master v1.86.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.26.1, spacecost v0.17.1: costs in 2026 dollars, LOX at DLA's price, recovery once per batch, a Henry Hub quote read as gross heat, revised propulsion, launch-vehicle, DSN and body rows; see [master v1.75.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.23.6, the config became spacecost's `SpacecostConfig` with two defaults overridden. The stamp follows [`spacecost`](https://github.com/loggger101/spacecost)'s data contract, which owns it since master v1.25.0 |
 | 4 | `modules/calc.py` | **1.50.1** | The stamp is [`spacemission`](https://github.com/loggger101/spacemission)'s, which owns the model since master v1.105.0. v1.50.1, no code moves: the prices under it do; see [master v1.107.0 / mineral_value v1.25.0 / calc v1.50.1](#master-v11070--mineral_value-v1250--calc-v1501). v1.50.0, the electric stage's layout is solved to the end each way and a last settle repair aims under its ceiling, so default numbers move; see [master v1.101.0 / calc v1.50.0](#master-v11010--calc-v1500). v1.49.17, a body's handle and its Delta-v options come from Rust, and no number moves; see [master v1.100.5 / calc v1.49.17](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11005--calc-v14917). v1.49.16, rows are read a column at a time and a winner is evaluated once, and no number moves; see [master v1.100.4 / calc v1.49.16](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11004--calc-v14916). v1.49.15, a run's combos are parsed once, and no number moves; see [master v1.100.2 / calc v1.49.15](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11002--calc-v14915). v1.49.14, the combo bound prices the cost at the payload flown, and no number moves; see [master v1.100.1 / calc v1.49.14](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11001--calc-v14914). v1.49.13, only its stamp, because the numbers under it move with the xenon tank; see [master v1.100.0 / transportation v1.32.0 / calc v1.49.13](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11000--transportation-v1320--calc-v14913). v1.49.12, the combo with the highest bound is searched first, and no number moves; see [master v1.99.16 / calc v1.49.12](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19916--calc-v14912). v1.49.11, Stage 4's result frame is built by es_core, the frame pandas builds, and no number moves; see [master v1.99.14 / calc v1.49.11](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19914--calc-v14911). v1.49.10, an opt-in cache of the parsed catalog, and no number moves; see [master v1.99.9 / calc v1.49.10](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1999--calc-v14910). v1.49.9, Stage 4's CSV is written by es_core, byte-identical, and no number moves; see [master v1.99.8 / calc v1.49.9](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1998--calc-v1499). v1.49.8, `evaluate_asteroid`'s combo loop runs in Rust, and no number moves; see [master v1.99.6 / calc v1.49.8](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1996--calc-v1498). v1.49.7, a body's handles after its first are derived from it rather than parsed whole, and no number moves; see [master v1.99.5 / calc v1.49.7](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1995--calc-v1497). v1.49.6, the pre-filter's second stage and the combo bound run in Rust, and no number moves; see [master v1.99.0 / calc v1.49.6](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1990--calc-v1496). v1.49.5, the ratio search runs in Rust, and no number moves; see [master v1.98.0 / calc v1.49.5](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1980--calc-v1495). v1.49.4, the search's candidates are evaluated in Rust whole, and no number moves; see [master v1.97.0 / calc v1.49.4](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1970--calc-v1494). v1.49.3, the Rust ladder computes the programme helpers itself, and no number moves; see [master v1.96.0 / calc v1.49.3](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1960--calc-v1493). v1.49.2, the Rust ladder sells a capped rung itself, and no number moves; see [master v1.91.0 / calc v1.49.2](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1910--calc-v1492). v1.49.1, the search ranks candidates by key and evaluates the winner in full once, and no number moves; see [master v1.90.0 / calc v1.49.1](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1900--calc-v1491). v1.49.0, no code here moves: the catalog, prices and tables under it do, so default numbers move; see [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490). v1.48.0, no code here moves: Stage 3's spacecost v0.19.0 tables lower dig energy and move the gas densities, so default numbers move; see [master v1.86.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1860--mineral_value-v1221--transportation-v1280--calc-v1480). v1.47.0, the heat shield scales with Earth entry speed and no electric stage that burns on the way home is left behind, so default numbers move; see [master v1.85.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1850--calc-v1470). v1.46.0, no code here moves: Stage 4 imports `spacevalue.cargo` from spacevalue 0.7.0, which pools a hold's sale by the Stage 2 table's `market_id`, so the commodities of one in-space demand class share one allowance; see [master v1.75.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1750--mineral_value-v1210--transportation-v1261--calc-v1460). v1.45.0, sixteen General_Research method flags become the default, so default numbers move; see [master v1.73.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1730--calc-v1450). v1.44.0, an opt-in FAA per-event fee, off by default, and no default number moves; see [master v1.72.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1720--calc-v1440). v1.43.0, the ladder's market pooling is built once per solve instead of once per rung, and no number moves; see [master v1.70.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1700--calc-v1430). v1.42.0, a programme rung whose market-capped sale cannot beat its ladder's best so far is not sold, and no number moves; see [master v1.69.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1690--calc-v1420). v1.41.0, a combo whose best possible result cannot beat the body's best so far is skipped, and no number moves; see [master v1.68.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1680--calc-v1410). v1.40.0, two opt-in flags finished and all of them run together, and no default number moves; see [master v1.67.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1670--calc-v1400). v1.39.0, four more opt-in changes, off by default, and no default number moves; see [master v1.66.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1660--calc-v1390). v1.38.0, seven more opt-in changes, off by default, and no default number moves; see [master v1.65.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1650--calc-v1380). v1.37.0, three more opt-in method changes, off by default, and no default number moves; see [master v1.64.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1640--calc-v1370). v1.36.0, five opt-in method changes, all off by default, and no default number moves; see [master v1.63.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1630--calc-v1360). v1.35.0, eight candidates on paths a default run never takes (fixed N, reliability, cost of capital, the off side of two flags, a release of the wrong contract) and the pre-filter line, and no default number moves; see [master v1.62.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1620--calc-v1350) |
-| - | `master.py` | **1.108.3** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
+| - | `master.py` | **1.109.0** | `MASTER_VERSION` in `master.py`, typed once: since v1.57.0 the file is a hand-written shim over the `modules` package, and `build_master.py` is gone |
 
 ⚠️  **The authority is the `pipeline_version` field in each module's config
 dataclass (in the package it comes from, for Stages 3 and 4), never a table.** This one has rotted before: the README's copy read
@@ -176,6 +177,7 @@ moved in that release.
 
 | release | date | what it was |
 |---|---|---|
+| [master v1.109.0](#master-v11090) | 2026-12-26 | **Smaller inputs, and each stage's package does its own work**: Stage 1 installs 490 MB instead of 2.5 GB, the same bodies; spacevalue installs its own price release; spacemission needs no spacevalue, brings a ready-made Rust engine, and says which inputs it needs and how the dashboard shows its settings; no stamp and no number moves |
 | [master v1.108.3](#master-v11083) | 2026-12-25 | **Every destination measured again on USGS's 2026 prices**: the same 6,851,808 rows close and every winner stands; a delivery to Earth's surface costs 0.77% less for what it earns, and nothing in space moves by a visible amount; no stamp moves |
 | [master v1.108.2](#master-v11082) | 2026-12-25 | **The dashboard finds Stage 4's settings in either file**: `ui_meta.py` reads their help from spacemission's `settings.py` where there is one; no stamp and no number moves |
 | [master v1.108.1](#master-v11081) | 2026-12-25 | **The measured run times live here**: `run_times.py` and the log it is held to, in `runtimes/`; the launcher menu's hours come from it; no stamp and no number moves |
@@ -330,6 +332,76 @@ fields and output columns the release added**; that is the schema history, and
 it lives in Module changelogs: [below](#module-changelogs) for the current
 stamps, and [at the tag](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#module-changelogs) for every stamp before them.
 
+## master v1.109.0
+
+*2026-12-26. No module stamp moves and no number moves.*
+
+Pins: the catalog release [`data-2026-12-03b`](https://github.com/loggger101/AsteroidCatalog/releases/tag/data-2026-12-03b),
+spacevalue [`0.11.0`](https://github.com/loggger101/spacevalue/blob/main/CHANGELOG.md),
+spacemission [`0.3.0`](https://github.com/loggger101/spacemission/blob/main/CHANGELOG.md).
+Their changelogs say what each changed and how it was measured; this is what
+changes here.
+
+- **Stage 1 downloads 140 MB where it downloaded 350, and leaves 490 MB on disk
+  where it left 2.5 GB.** The release is the same build as `data-2026-12-03`,
+  published again with its catalog also in two parts: the 36 columns this
+  pipeline reads of every body, and one row for each of the 32 classes with what
+  that class is made of, which the whole catalog writes out on every body.
+  `CatalogConfig.full_catalog = True` installs the whole one. Installing took
+  26 s from GitHub, preview included; a second run, which hashes what is there, 11 s.
+- **Stage 2 has spacevalue install the price release.** The download, the checks
+  and the cache were here, 150 lines of `modules/mineral_value.py`, for files
+  spacevalue publishes. The pin, the contract and the words a refusal is told in
+  stay.
+- **Stage 4 needs one package.** spacemission imported spacevalue for its cargo
+  valuation and refused every release but one, so a price package and the model
+  could only be repinned together. The valuation is the model's own now.
+- **Stage 4 fetches its Rust engine.** One ready-made file for each of Windows,
+  Linux on Intel or AMD, and Linux on ARM, named with its checksum in
+  `requirements-rust.txt`, is installed when Stage 4 first loads and after each
+  repin. It was a build from source that needed a Rust toolchain. Without a file
+  for the system, or without a network, the run is in Python and says so.
+- **A first run starts on a computer with nothing but Python and git.** Stage 1 imported
+  `requests` before it had installed anything, so without it no stage did:
+  the run stopped at `No module named '_release'`. From an empty environment,
+  `run_pipeline.py --preset quick` now installs its packages and the engine,
+  downloads the catalog and the prices, and has its results in 2 minutes.
+- **The dashboard and the launcher ask the model about the model.** Which of its
+  settings are paths, their choices, limits and groups are `spacemission.dials`,
+  and which files it needs and whether they are fit is `spacemission.ready`;
+  `ui_meta.py` goes from 621 lines to 350. Every control of the dashboard has the
+  label, choices, limits and default it had. The help of a few is reworded, and the
+  three fields added below are new.
+- **A run is refused for more, before it starts**: an input that has no rows, or
+  that cannot be read, or a composition table of another build than its catalog.
+  `--check-inputs` marks those `[BAD]` and says why. It lists every file now
+  whichever stages are named: with no `--stages` it listed none, and said
+  "All present" of an empty folder.
+- **The launcher's banner names the catalog the run reads.** Without Stage 1 it named
+  the pinned release, whatever was on disk.
+- **`verify_stage1.py` check 8 reads the labels from the release's manifest**, which
+  counts them since this release, so it runs in CI and no longer reads the catalog.
+- **This is the last of the [smaller pieces](https://github.com/loggger101/economicspace/blob/notes-v1.109.0/docs/superpowers/specs/2026-12-25-smaller-pieces-design.md)** begun with
+  [master v1.107.1](#master-v11071). Their design and plan leave
+  `docs/superpowers/` for the tag `notes-v1.109.0`.
+- **README's settings table keeps the settings that are the pipeline's**; the 42 of
+  the model are in [spacemission's](https://github.com/loggger101/spacemission#the-settings-that-move-the-answer).
+
+**No number moves.** The released pipeline (master v1.108.1, spacemission 0.1.2 on
+the whole catalog) and this one, each running Stage 4 on the same 4,000 bodies at
+`cislunar` with everything at its default, write the same file to the byte, in 64 s
+and 38 s. Stages 2 and 3 write the same tables. spacemission's changelog has the
+same comparison over all eight destinations.
+
+**When you update.** The catalog on disk goes on working, and gives the same results.
+The launcher's banner names it, with the pinned release beside it, until Stage 1 is
+run, and Stage 1 asks before it replaces one form of the catalog with the other. An engine
+built from source before this is replaced by itself. `spacevalue_cargo_rs`, which
+was built beside it, is read by nothing now: `pip uninstall spacevalue_cargo_rs`.
+
+New config fields, all Stage 1's but the last, which is Stage 4's:
+`full_catalog`, `composition_filename`, `composition_file`.
+
 ## master v1.108.3
 
 *2026-12-25. No module stamp moves. The results in README are measured again.*
@@ -430,7 +502,7 @@ flown by master v1.107.0), paired by body with the same cells at calc 1.50.0 on
 *2026-12-25. No module stamp moves and no number moves.*
 
 The first of the
-[smaller pieces](docs/superpowers/specs/2026-12-25-smaller-pieces-design.md).
+[smaller pieces](https://github.com/loggger101/economicspace/blob/notes-v1.109.0/docs/superpowers/specs/2026-12-25-smaller-pieces-design.md).
 
 - **`verify_stage2.py` reads the whole table.** Its recomputation compares two
   of the table's 27 columns, so three edits planted in the installed table each
@@ -844,6 +916,8 @@ releases that predate the notes and which modules moved together, is in
 start a third copy in the module.**
 
 ## Stage 1 changelog: `modules/catalog.py`
+
+**`1.13.0` still, `data-2026-12-03b` (master v1.109.0).** Full write-up: [master v1.109.0](#master-v11090). The same build as `data-2026-12-03`, installed as two files unless `full_catalog` is set: `asteroid_catalog.csv` with 36 of its 135 columns, `comp_class` among them, and `catalog_composition.csv` with one row a class and the twelve composition columns. A program that needs a column neither has (the `source_*` flags, the `gaia_*` values, the measurement uncertainties) wants `full_catalog`. New config fields: `full_catalog`, `composition_filename`.
 
 **`1.13.0` installed, `data-2026-12-03` (master v1.89.0).** Crosses AsteroidCatalog's contracts 1.12.0 (0.14.0: AKARI AcuA, a fifth source) and 1.13.0 (0.15.0: Gaia DR4, a sixth, under CC BY-NC 3.0 IGO). Schema: 104 to 135 columns; 1.12.0 adds `akari_n_detections` and `source_akari`, and 1.13.0 the `gaia_*` spin, pole, axis-ratio, proper-element, family, binary-candidate and class columns, `spectral_type_gaia_agrees` and `source_gaia`; none removed. **Two provenance labels are new**: `spectral_type_source = "gaia_placeholder"` (a four-class reading of a Gaia spectrum, filling a class only where no source gave one, inside 4.6 AU) and `diameter_source = "derived_h_gaia_class_albedo"`; `verify_stage1.py`, the worksheet and the dashboard's provenance panel know both. Stage 4 reads none of the new columns; it reads the classes, diameters and periods they changed. Full write-up: [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490).
 

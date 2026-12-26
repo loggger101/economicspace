@@ -41,6 +41,7 @@ exactly what produced them.
 from __future__ import annotations
 
 import contextlib
+import csv
 import dataclasses
 import io
 import json
@@ -60,6 +61,7 @@ import run_pipeline
 import run_times
 import ui_meta
 from ui_meta import FieldSpec
+from spacemission import ready
 
 st.set_page_config(
     page_title="Asteroid pipeline",
@@ -167,7 +169,9 @@ class Stage:
         """Files this stage writes, absolute, in the current output dir."""
         out = MASTER.output_dir
         if self.key == "catalog":
-            return [os.path.join(out, MASTER.catalog.catalog_filename)]
+            # Two files where the catalog keeps its compositions apart.
+            return [path for _setting, path, stage in ready.inputs(MASTER.calc)
+                    if stage == 1]
         if self.key == "mineral":
             return [os.path.join(out, MASTER.mineral.catalog_filename)]
         if self.key == "transport":
@@ -228,7 +232,7 @@ _UNMEASURED = [d for d in master.DELIVERY_DESTINATIONS
 STAGES = [
     Stage("catalog",   1, "Asteroid catalog",
           "Installs the pinned AsteroidCatalog release (JPL SBDB, SsODNet, "
-          "NEOWISE and MP3C, merged and gated upstream): a ~290 MB download, "
+          "NEOWISE and MP3C, merged and gated upstream): a ~140 MB download, "
           "sha256-checked, and nothing at all once that release is installed."),
     Stage("mineral",   2, "Mineral value",
           "Installs the pinned spacevalue price release's table FOR THE "
@@ -277,16 +281,10 @@ def cached_mineral_destination() -> Optional[str]:
     Stage 4's own `destination_check()` catches it and shouts into the log, but
     by then you have paid for the run.
     """
-    path = os.path.join(MASTER.output_dir, MASTER.mineral.catalog_filename)
-    if not os.path.exists(path):
-        return None
     try:
-        head = pd.read_csv(path, nrows=1, usecols=["delivery_destination"])
-    except Exception:
+        return ready.priced_for(MASTER.calc)
+    except (OSError, ValueError, csv.Error):    # none there, or not a table
         return None
-    if head.empty:
-        return None
-    return str(head["delivery_destination"].iloc[0]).strip().lower()
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -599,7 +597,7 @@ def _stage_minutes(key: str) -> float:
     _FULL_ROWS = run_times.MEASURED_CELL_ROWS
 
     if key == "catalog":
-        # Stage 1 installs a pinned release: a download of a few hundred MB,
+        # Stage 1 installs a pinned release: a download of 140 MB,
         # a decompress and two checksums the first time, and only a checksum
         # and the CSV read after that.  Neither depends on any dial, so this is
         # a flat prior for the cold case; the stage bar corrects it.
@@ -1206,7 +1204,8 @@ def render_sidebar() -> None:
     # not be the quieter of the two.
     _FETCHES = {
         "catalog":   "installs the pinned catalog release over the one on disk "
-                     "(a no-op when that release is already installed)",
+                     "(a no-op when that release is already installed "
+                     "with the same columns)",
         "mineral":   "installs the pinned price release's table for the "
                      "chosen destination over the one on disk",
         "transport": "rebuilds the reference tables from the recorded fuel "

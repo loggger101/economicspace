@@ -63,13 +63,16 @@ WORKDIR /work
 # manifest: a split joins by appearing in requirements.txt, as the third did.
 #
 # samebytes (requirements-verify.txt) is the toolkit the harnesses and
-# platform_check.py run on; installed here so `./run.sh platform` fetches
-# nothing inside the image.
-COPY requirements-lock.txt requirements.txt requirements-verify.txt ./
+# platform_check.py run on, and requirements-rust.txt is Stage 4's Rust engine,
+# a ready-made file for either architecture; installed here so that no container
+# has a package left to fetch.
+COPY requirements-lock.txt requirements.txt requirements-verify.txt \
+     requirements-rust.txt ./
 RUN python -m pip install --no-cache-dir --upgrade pip \
  && python -m pip install --no-cache-dir -r requirements-lock.txt \
                                          -r requirements.txt \
-                                         -r requirements-verify.txt
+                                         -r requirements-verify.txt \
+                                         -r requirements-rust.txt
 
 COPY . .
 
