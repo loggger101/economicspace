@@ -801,9 +801,9 @@ can only pass, which is why CI runs it, as the control that it still works.
 
 The check itself, the host probes behind `platform_check.py`, the exact reader
 `verify_stage2.py` uses, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12, and
-the comment scraper the dashboard reads its config help with live in [samebytes](https://github.com/loggger101/samebytes),
-split out of this repo with their history; the two files here are shims bound
-to this repository. The pin is the one line in `requirements-verify.txt`, and
+the comment scraper the dashboard reads its config help with live in
+[samebytes](https://github.com/loggger101/samebytes), split out of this repo
+with their history; the two files here are shims bound to this repository. The pin is the one line in `requirements-verify.txt`, and
 `modules/_runtime.py` installs that tag on first use and refuses an editable
 or shadowing copy, exactly as it does spacecost.
 

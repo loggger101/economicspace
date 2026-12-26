@@ -360,6 +360,11 @@ stamps, and [at the tag](https://github.com/loggger101/economicspace/blob/notes-
 `modules/` copied out of the repository without its requirements files no longer installs
 its packages: it stops and names the file.
 
+**No number moves.** A 300-body Stage 4 run at `cislunar`, concentrated and searched, gives
+the same result file as master v1.110.1 to the byte. In an empty environment
+`import master` installs the three at their tags, and moving one line to the release before
+reinstalls that package alone, for each of the three.
+
 ## master v1.110.1
 
 *2026-12-26. No module stamp moves and no number moves.*
