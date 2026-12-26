@@ -16,7 +16,7 @@ Three things it does:
                 so re-running Stage 4 alone against a cached catalog is the
                 normal working loop.
     Inspect     the profitability catalog ranked by cost/revenue, charted, and
-                drilled into one asteroid at a time (`results_view.py`).
+                drilled into one asteroid at a time (the spaceview package).
 
 DELIBERATELY NOT IN `modules/`, which holds the four stage modules and nothing
 else. This is a consumer of `master.py`, not a part of it.
@@ -43,6 +43,7 @@ from __future__ import annotations
 import contextlib
 import csv
 import dataclasses
+import inspect
 import io
 import json
 import os
@@ -56,12 +57,15 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 import streamlit as st
 
-import results_view
 import run_pipeline
 import run_times
 import ui_meta
 from ui_meta import FieldSpec
 from spacemission import ready
+
+# The Results page: spaceview, at the tag requirements-ui.txt pins.
+ui_meta.have_installed("spaceview")
+from spaceview.page import page as results_page  # noqa: E402
 
 st.set_page_config(
     page_title="Asteroid pipeline",
@@ -69,6 +73,11 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+if "width" not in inspect.signature(st.altair_chart).parameters:
+    st.error("This dashboard needs a newer Streamlit than %s. Close it, run "
+             "`pip install -r requirements-ui.txt`, and start it again." % st.__version__)
+    st.stop()
 
 RUN_CONFIG_FILENAME = "ui_run_config.json"
 NA = "n/a"
@@ -1112,7 +1121,7 @@ def render_sidebar() -> None:
     # which is a menu that hides which option you are choosing.
     for name in ("quick", "standard", "full"):
         if st.sidebar.button(PRESET_LABELS[name], key=f"preset::{name}",
-                             use_container_width=True,
+                             width="stretch",
                              help=run_pipeline.PRESETS[name]["blurb"]):
             # Deferred for the same reason the reset is: apply_run_preset
             # clears widget-bound session keys, which is only legal before the
@@ -1238,7 +1247,7 @@ def render_sidebar() -> None:
                          "cached: " + ", ".join(missing), icon="🚫")
 
     if st.sidebar.button("▶️  Run pipeline", type="primary",
-                         use_container_width=True,
+                         width="stretch",
                          disabled=not selected or bool(missing)):
         st.session_state["run_requested"] = list(selected)
     if selected:
@@ -1246,7 +1255,7 @@ def render_sidebar() -> None:
 
     st.sidebar.divider()
     st.sidebar.caption(f"Output dir\n\n`{MASTER.output_dir}`")
-    if st.sidebar.button("↺  Reset config to defaults", use_container_width=True):
+    if st.sidebar.button("↺  Reset config to defaults", width="stretch"):
         # Deferred: reset_config() deletes widget-bound keys, which is only
         # legal before those widgets exist. main() handles the flag on entry.
         st.session_state["reset_requested"] = True
@@ -1372,12 +1381,12 @@ def render_config_page() -> None:
 
 
 def render_results_page() -> None:
-    """The results on disk, drawn by `results_view.py`."""
+    """The results on disk, drawn by spaceview."""
     here = MASTER.output_dir
-    results_view.page(os.path.join(here, MASTER.calc.output_filename),
-                      os.path.join(here, MASTER.catalog.catalog_filename),
-                      os.path.join(here, RUN_CONFIG_FILENAME),
-                      st.session_state.get("results_token"))
+    results_page(os.path.join(here, MASTER.calc.output_filename),
+                 os.path.join(here, MASTER.catalog.catalog_filename),
+                 os.path.join(here, RUN_CONFIG_FILENAME),
+                 st.session_state.get("results_token"))
 
 
 def render_getting_started() -> None:
@@ -1472,24 +1481,17 @@ def main() -> None:
 
     render_getting_started()
 
-    # `segmented_control` when the installed Streamlit has it (1.40 and up),
-    # because two radio dots read as a question and a segmented control reads
-    # as a place you ARE. requirements-ui.txt only asks for >= 1.30, so the
-    # radio stays as the fallback rather than becoming a version bump.
+    # A segmented control rather than a radio, because two radio dots read as a
+    # question and a segmented control reads as a place you ARE.
     #
     # Seeded rather than passed as `default=`, because a widget given both a
     # default AND a session-state value warns about it on every run, and this
     # key is written by the deferred jump at the top of this function.
     st.session_state.setdefault("page", PAGE_CONFIGURE)
-    if hasattr(st, "segmented_control"):
-        # It returns None when nothing is selected, so the seeded value is the
-        # fallback rather than a crash on `page ==`.
-        page = st.segmented_control(
-            "Section", PAGES, key="page",
-            label_visibility="collapsed") or PAGE_CONFIGURE
-    else:
-        page = st.radio("Section", PAGES, key="page",
-                        horizontal=True, label_visibility="collapsed")
+    # It returns None when nothing is selected, so the seeded value is the
+    # fallback rather than a crash on `page ==`.
+    page = st.segmented_control("Section", PAGES, key="page",
+                                label_visibility="collapsed") or PAGE_CONFIGURE
 
     if requested := st.session_state.pop("run_requested", None):
         st.subheader("Running the pipeline")

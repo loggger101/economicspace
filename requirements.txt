@@ -34,4 +34,4 @@ numpy
 tqdm
 spacecost @ git+https://github.com/loggger101/spacecost@v0.24.0
 spacevalue @ git+https://github.com/loggger101/spacevalue@v0.11.0
-spacemission @ git+https://github.com/loggger101/spacemission@v0.3.0
+spacemission @ git+https://github.com/loggger101/spacemission@v0.4.0

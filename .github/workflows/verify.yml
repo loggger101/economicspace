@@ -51,6 +51,7 @@ jobs:
       # the loose list.  Installing both files in ONE resolve means the `==` pins
       # win and each package arrives at its pinned tag, with no version typed
       # here.  Stage 1 installs no package: it downloads a pinned catalog release.
+      # requirements-ui.txt is the dashboard's, which tests/test_ui.py opens.
       # requirements-verify.txt is samebytes, the toolkit tree_check.py,
       # platform_check.py and verify_stage2.py hand over to.  Installed here in
       # the same resolve, so the guard in modules/_runtime.py finds the pinned tag
@@ -58,7 +59,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --upgrade pip
           && python -m pip install -r requirements-lock.txt -r requirements.txt
-             -r requirements-verify.txt pytest
+             -r requirements-ui.txt -r requirements-verify.txt pytest
 
       # The control case for tree_check.py. On a plain clone this can only
       # pass, which is the point: it proves the check itself still works and
