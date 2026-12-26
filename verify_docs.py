@@ -26,7 +26,7 @@ counts-in-prose failure this file was written to catch:
                      _REQUIRED_PKGS,
                      README's list of the launcher's options vs menu.py, and
                      CLAUDE.md's alias table vs the aliases master.py binds;
-                     and every copy of each package's pinned tag
+                     and each package's pinned tag, typed on one line
     8. help          every config dial the dashboard renders carries the
                      comment it shows as help text
     9. runtime       run_times.py against the logs in runtimes/, and README's
@@ -137,6 +137,7 @@ import tree_check
 # shared with the other repositories that had each kept a drifting copy.
 # What they read is this repo's and stays below.  Imported after tree_check,
 # which has installed samebytes at the pinned tag and refused any other copy.
+from modules import _runtime  # noqa: E402
 from samebytes import docs as sb_docs, source as sb_source  # noqa: E402
 
 
@@ -181,7 +182,11 @@ CAMPAIGN_DOCS = [
                  # The citation authority.  It carries two attribution
                  # obligations that are conditions of use rather than
                  # courtesies, so it is prose that must not rot quietly.
-                 "CITATIONS.md"]
+                 "CITATIONS.md",
+                 # The two releases in hand.
+                 "docs/superpowers/specs/2026-12-26-pins-in-one-place-design.md",
+                 "docs/superpowers/specs/2026-12-26-engine-version-design.md",
+                 "docs/superpowers/plans/2026-12-26-pins-in-one-place.md"]
 # The design and plan of work in hand are listed here too, by name, while there
 # are any; finished ones go to a `notes-` tag with the older release notes.
 # The starred-repo audit (research/starred-repos/) was checked here too until
@@ -643,23 +648,6 @@ def check_dashes() -> bool:
 
 
 # ---------------------------------------------------------------- 7. manifests
-PIN_COUNT = re.compile(r"pin\s+is\s+typed\s+in\s+(\w+)\s+places|in\s+all\s+(\w+)\s+places",
-                       re.I)
-
-
-def spelled_pin_counts(text: str, package: str, packages: List[str]) -> List[str]:
-    """How many places `text` says type `package`'s pin, as the words it uses.
-
-    A count belongs to the package named nearest before it.
-    """
-    words = []
-    for m in PIN_COUNT.finditer(text):
-        before = text[:m.start()]
-        if max(packages, key=before.rfind) == package and package in before:
-            words.append(m.group(1) or m.group(2))
-    return words
-
-
 # The engine files a spacemission release carries: how a name ends, and the system
 # its line must be for.
 ENGINE_FILES = {
@@ -669,33 +657,35 @@ ENGINE_FILES = {
 }
 
 
-# THE PINS TYPED ONCE, the opposite arrangement on purpose.  spacecost's tag is
-# typed in several places and check 7 holds them together; samebytes (tree_check.py,
-# platform_check.py and verify_stage2.py's reader) and spaceview (the dashboard's
-# Results page) are one line each, which modules/_runtime.py READS.  So the check is
-# that there is exactly one copy, in that file: a second typed copy is where a repin
-# starts missing places.
-PINNED_ONCE = {"samebytes": "requirements-verify.txt", "spaceview": "requirements-ui.txt"}
+# A tag stated as what a pin IS.  One beside a measurement says what the number was
+# taken at, which is history and stays.
+STATED_PIN = re.compile(r"pinned\s+to\s+(?:a\s+)?(?:tagged\s+release|tag)\W+`?(v\d[^`\s]*)")
 
 
-def pinned_once_findings(root: str) -> list:
-    """What is wrong with the pins that have one line each."""
+def pinned_once_findings(root: str) -> List[str]:
+    """What is wrong with the pins of the packages split out of this repository.
+
+    Each has one line, in the file `_runtime.PINNED_IN` names, and that line is what
+    gets installed.  A second typed copy, in code or in a document, is where a repin
+    starts missing places: `1.0.6`, `1.1.4` and `1.3.6` each shipped as two different
+    things the last time this project ran two sources of one truth (versions.md).
+    """
     bad = []
-    for package, home in PINNED_ONCE.items():
-        ref_re = re.compile(r"github\.com/loggger101/%s@(\S+?)[\"'\s,)]" % package)
-        hits = []
-        for rel in sorted(set(FIRST_PARTY_PY + DOCS + CAMPAIGN_DOCS + [
-                "requirements.txt", "requirements-verify.txt", "requirements-ui.txt",
-                "requirements-lock.txt", "Dockerfile",
-                ".github/workflows/verify.yml", "run.bat", "run.sh"])):
-            path = os.path.join(root, rel)
-            if os.path.exists(path):
-                hits += [(rel, ref) for ref in ref_re.findall(read(path) + "\n")]
+    names = sorted(set(FIRST_PARTY_PY + DOCS + CAMPAIGN_DOCS + [
+        *_runtime.PINNED_IN.values(), "requirements-lock.txt", "Dockerfile",
+        ".github/workflows/verify.yml", "run.bat", "run.sh"]))
+    texts = {rel: read(os.path.join(root, rel)) for rel in names
+             if os.path.exists(os.path.join(root, rel))}
+    for package, home in _runtime.PINNED_IN.items():
+        ref_re = re.compile(r"github\.com/loggger101/%s@([^\s\"',)]+)" % package)
+        hits = [(rel, ref) for rel, text in texts.items() for ref in ref_re.findall(text)]
         if [rel for rel, _ in hits] != [home]:
             bad.append("%s must be pinned exactly once, in %s (modules/_runtime.py "
                        "reads it); found: %s" % (package, home, ", ".join(
                            "%s in %s" % (ref, rel) for rel, ref in hits) or "none"))
-    return bad
+    return bad + ["%s states a pinned tag, %s; name the requirements file instead, which "
+                  "is the pin" % (rel, tag) for rel in DOCS + CAMPAIGN_DOCS
+                  for tag in STATED_PIN.findall(texts.get(rel, ""))]
 
 
 def rust_pin_findings(root: str) -> List[str]:
@@ -703,8 +693,7 @@ def rust_pin_findings(root: str) -> List[str]:
 
     Each line installs `es_core`: a file of that release, held to a checksum, or
     a build of its source.  One of another release is an engine the model beside
-    it does not use, so every run would be the slow one.  `docs.pins` cannot read
-    these lines, because it takes the `#subdirectory=` for part of the tag.
+    it does not use, so every run would be the slow one.
     A checksum that is not its file's is CI's to find (verify.yml downloads each).
     """
     texts, bad = {}, []
@@ -858,84 +847,8 @@ def check_manifests() -> bool:
     n += 2
     bad += launcher_option_findings(REPO)
 
-    # The PINNED REF, which the name comparison above deliberately throws
-    # away. spacecost, spacevalue and spacemission are not on PyPI, so each
-    # installs from a tagged git URL.
-    #
-    # 🚨  A ONE-LINE REPIN OF ONE COPY ALONE IS THE PARALLEL-REPO DIVERGENCE.
-    # Two paths would install different revisions of the reference tables, both
-    # would report a `spacecost` that imports cleanly, and every stamp in this
-    # repo would still read the same contract version, because that stamp
-    # identifies the DATA CONTRACT and not the commit. `1.0.6`, `1.1.4` and
-    # `1.3.6` each shipped as two different things the last time this project
-    # ran two sources of one truth; see versions.md.
-    #
-    # The copies are FOUND, not listed: samebytes' `docs.pins` reads every
-    # `github.com/loggger101/<repo>@<ref>` in the first-party files and the live
-    # prose claims below, and reports a package pinned at more than one ref, a
-    # package pinned nowhere, and a prose file that no longer states one. This
-    # check was the rule's first copy, and it was widened three times after a
-    # copy it did not read went stale: two named files when there were four
-    # copies, prose read in one file of three, one package when there were two.
-    # samebytes v0.5.0 holds the general rule, so a third package joins by
-    # being listed.
-    #
-    # Only the LIVE prose form counts, the two phrasings that assert what the
-    # pin IS. A bare `v0.1.1` elsewhere in prose is history -- both documents
-    # tell the story of a checkout that sat two commits past it -- and pinning
-    # those to the live tag would rewrite an account of what happened. A claim
-    # belongs to the package named nearest before it (samebytes' CLAIM_WINDOW,
-    # 200 characters), so one sentence can carry both tags.
-    #
-    # Files that are not on disk are left out of the list: `absent()` already
-    # reports a missing first-party file, and `docs.pins` would report it again.
-    pin_pkgs = ["spacecost", "spacevalue", "spacemission"]
-    pin_claims = [(re.compile(r"pinned to (?:tag|a tagged release\*\*,) `(v[0-9][^`]*)`"),
-                   ["README.md", "CLAUDE.md", "CITATIONS.md"])]
-    pin_files = [rel for rel in sorted(set(FIRST_PARTY_PY + DOCS + ["requirements.txt"]))
-                 if os.path.exists(os.path.join(REPO, rel))]
-    bad += sb_docs.pins(REPO, pin_files, "loggger101", pin_pkgs, pin_claims)[0]
-    copies = sb_docs.pin_copies(REPO, pin_files, "loggger101", pin_pkgs, pin_claims)
-    for _pkg in pin_pkgs:
-        pins = copies.get(_pkg, {})
-        # One count per claim file and one for the comparison, as this check
-        # counted them before the rule moved, so its printed total holds.
-        n += len(pin_claims[0][1]) + 1
-
-        # THE SPELLED COUNT, held to the copies actually found.
-        #
-        # This repo's standing rule is that a count nothing checks is a number
-        # waiting to rot, and the fix is a checker or a deletion.  Here it rotted
-        # in the usual way: README said SEVEN while CLAUDE.md said FIVE and listed
-        # five, two current-claiming files disagreeing about one number.  Deleting
-        # the count is the wrong remedy for this one, because "how many places
-        # type the pin" is exactly what a repinner needs to know before starting.
-        # So it is enforced instead, which is the same exemption the version table
-        # gets from check 2.
-        total = sum(len(v) for v in pins.values())
-        words = {"three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
-                 "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
-        for rel in ("README.md", "CLAUDE.md"):
-            path = os.path.join(REPO, rel)
-            if not os.path.exists(path):
-                continue
-            hits = spelled_pin_counts(read(path), _pkg, pin_pkgs)
-            n += 1
-            if not hits:
-                bad.append("%s no longer spells how many places type the "
-                           "%s pin in a form check 7 can read" % (rel, _pkg))
-            for word in hits:
-                got = words.get(word.lower())
-                if got is None:
-                    bad.append("%s spells the pin count as %r, which is not a "
-                               "number word this check knows" % (rel, word))
-                elif got != total:
-                    bad.append("%s says the pin is typed in %s (%d) places and %d "
-                               "copies were found: %s"
-                               % (rel, word, got, total,
-                                  "; ".join(sorted(f for v in pins.values() for f in v))))
-
-    n += len(PINNED_ONCE)
+    # The PINNED TAG, which the name comparison above deliberately throws away.
+    n += len(_runtime.PINNED_IN) + len(DOCS + CAMPAIGN_DOCS)
     bad += pinned_once_findings(REPO)
 
     # Stage 4's engine against the Stage 4 pinned beside it.

@@ -48,7 +48,8 @@
 
 **Interfaces, consumed:** `_runtime.PINNED_IN`. **Produced:** `verify_docs.pinned_once_findings(root) -> list[str]`, which also reads the prose of `README.md`, `CLAUDE.md` and `CITATIONS.md`.
 
-- [ ] **Step 1: the failing tests**: for each of the five packages, a second copy in another requirements file is one finding that names both files, and no copy is one finding; for each of the three documents, "pinned to tag `v9.9.9`" and "pinned to a tagged release**, `v9.9.9`" are findings that name the document; README's "at calc 1.50.1 (spacecost `v0.24.0`" is not.
+- [ ] **Step 1: the failing tests**: for each of the five packages, a second copy in another requirements file is one finding that names both files, and no copy is one finding; for each of the three documents, the two old forms ("pinned to tag" and "pinned to a tagged release", each with the
+  tag) are findings that name the document; README's "at calc 1.50.1 (spacecost `v0.24.0`" is not.
 - [ ] **Step 2:** run them: they fail.
 - [ ] **Step 3:** implement, and delete `PINNED_ONCE`, `PIN_COUNT`, `spelled_pin_counts`, the comparison of copies and its word list, and the test of the spelled count.
 - [ ] **Step 4:** the tests pass; `python verify_docs.py` now fails, naming the three documents. That is the check seeing the real copies.
