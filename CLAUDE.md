@@ -97,7 +97,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.50.1`, master `1.107.1` (checked by `verify_docs.py` check 2; the master
+calc `1.50.1`, master `1.108.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -279,8 +279,8 @@ lists every file it touched.
    name they lack), its return legs in the per-asteroid Delta-v table, capture
    Delta-v, and MODEL.md's destination table; then a release and a repin.
 4. spacesheet, all three scripts: the return legs and their labels.
-5. `run.bat` and `run.sh` menus and README's `delivery_destination` row; check
-   17 holds all three. The entry points and dashboard derive from
+5. `menu.py`'s `DESTINATIONS` and README's `delivery_destination` row; check
+   17 holds both. The entry points and dashboard derive from
    `DELIVERY_DESTINATIONS`.
 6. Not until a cell is measured: `MEASURED_DEST_SECONDS`, in spacemission. A
    timing run's `record.json` is copied from spaceruns into its `runtimes/`.
@@ -405,8 +405,9 @@ repo on `sys.path`):
 |---|---|---|
 | `run_pipeline.py` | yes | headless CLI; `preflight()`, `check_defaults_preset()`, overwrite prompts |
 | `ui.py` | yes | Streamlit dashboard |
+| `results_view.py` | no | its Results page; given its paths, it imports nothing of the pipeline (`tests/test_results_view.py`), so it opens any archive: keep it that way |
 | `verify_stage1.py`, `verify_stage2.py` | no | the two installed releases |
-| `run.bat`, `run.sh` | no | launcher menus over the above; nothing may prompt once an argument is given (`set /p` hangs a scheduled job) |
+| `run.bat`, `run.sh` | no | find a Python and hand over to `menu.py`, the menu over the above; nothing may prompt once an argument is given (a scheduled job hangs on it) |
 | `_START HERE.vbs` | no | double-click entry; starts the dashboard with no console |
 | `launch_ui.py` | no | installs the pinned quietlaunch and hands it `ui.py`; imports nothing from this project, keep it that way |
 
@@ -420,8 +421,9 @@ Launcher and dashboard traps:
   WSH `Run` rather than `start`, so a redirected `run.bat ui` does not block.
 - `ui.py`: cached fetching stages default off; the destination selector seeds
   from the catalog on disk; presets come from `run_pipeline.apply_preset`;
-  search mode replaces the tabs (a widget key is its storage key); `usecols`
-  intersects the header first. Altair: no `mark_bar` on a log scale (draws
+  search mode replaces the tabs (a widget key is its storage key).
+  `results_view.py`: `usecols` intersects the header first; a blank name is
+  NaN, which is true, so read a cell through `_cell`. Altair: no `mark_bar` on a log scale (draws
   nothing), and a layered chart needs `resolve_scale(color="independent")`.
 - The dashboard may run on a different interpreter from `py`
   (`.claude/launch.json` spells one out and rots); check `sys.executable`
