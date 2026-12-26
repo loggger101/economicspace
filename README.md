@@ -176,10 +176,11 @@ the data and the config are single-sourced (Stage 3's config is spacecost's
 is held to the pinned tag at import. The invariants are in
 [CLAUDE.md](CLAUDE.md#the-stages-live-in-other-repositories).
 
-**spacecost is pinned to a tagged release**, `v0.24.0`, in all five places
-that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
-`modules/_runtime.py` (what Stage 3 installs from at import); and in prose
-here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md).
+**spacecost is pinned to one tagged release, by its line in
+[`requirements.txt`](requirements.txt).** `modules/_runtime.py` reads that line and
+Stage 3 installs what it says at import, so a repin is that line and nothing else. A
+line that cannot be read stops the run: without the tag, pip would look for the name
+on PyPI, where it is not this project's.
 
 ### Stage 1 downloads the catalog; it does not build it
 
@@ -260,11 +261,9 @@ factor or a reference price is a spacevalue change and a new `prices-*`
 release; this repository then moves `price_release` and records it in
 [versions.md](versions.md). It moves every number downstream.
 
-**spacevalue is pinned to a tagged release**, `v0.11.0`, in all five places
-that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
-`modules/_runtime.py` (what Stage 2 installs at import, for its installer and
-the names it re-exports); and in prose here, in [CLAUDE.md](CLAUDE.md) and in
-[CITATIONS.md](CITATIONS.md). It is not the release the prices were built by,
+**spacevalue is pinned the same way**, by its own line in
+[`requirements.txt`](requirements.txt). Stage 2 installs it at import, for its
+installer and the names it re-exports. It is not the release the prices were built by,
 and no number of a run comes from it: a run reads the installed table.
 
 ### Stage 4's model lives in another repository
@@ -290,16 +289,14 @@ pinned here.
 other three stages. Whether a number moved is argued there, with
 [`verify.py`](https://github.com/loggger101/spacemission#verifying-a-change).
 
-**spacemission is pinned to a tagged release**, `v0.4.1`, in all five places
-that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
-`modules/_runtime.py` (what Stage 4 installs from at import); and in prose
-here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md). It needs
-no other package of this project's.
+**spacemission is pinned the same way**, by its own line in
+[`requirements.txt`](requirements.txt), and Stage 4 installs it at import. It needs no
+other package of this project's.
 
 **Its Rust engine comes with it.** The same numbers many times faster, one
 ready-made file for each of Windows, Linux on Intel or AMD, and Linux on ARM.
-`requirements-rust.txt` names them, with their checksums, at the release pinned
-above; Stage 4 installs the one for this computer the first time it loads and
+`requirements-rust.txt` names them, with their checksums, at the same release;
+Stage 4 installs the one for this computer the first time it loads and
 after a repin. Where there is no file, or it cannot be fetched, Stage 4 runs in
 Python and says so. `ECONOMICSPACE_RUST=0` asks for that.
 
@@ -803,11 +800,10 @@ content, so the two can disagree while status says nothing. On a plain clone it
 can only pass, which is why CI runs it, as the control that it still works.
 
 The check itself, the host probes behind `platform_check.py`, the exact reader
-`verify_stage2.py` uses, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12, check
-7's pin comparison and the comment scraper the dashboard reads its config help
-with live in [samebytes](https://github.com/loggger101/samebytes),
-split out of this repo with their history; the two files here are shims bound
-to this repository. The pin is the one line in `requirements-verify.txt`, and
+`verify_stage2.py` uses, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12, and
+the comment scraper the dashboard reads its config help with live in
+[samebytes](https://github.com/loggger101/samebytes), split out of this repo
+with their history; the two files here are shims bound to this repository. The pin is the one line in `requirements-verify.txt`, and
 `modules/_runtime.py` installs that tag on first use and refuses an editable
 or shadowing copy, exactly as it does spacecost.
 
@@ -933,7 +929,7 @@ py verify_docs.py
 | 4 | links | a markdown link to a file that is not there, or an anchor that does not resolve |
 | 5 | structure | unbalanced fences, ragged tables, heading-level jumps, duplicate h1/h2, in every markdown file in the repo |
 | 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the tests, and comments in `modules/` |
-| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases and package tags against every document and requirements file that names them, the Rust engine's files against the spacemission pinned beside them, and the launcher's options above against `menu.py` |
+| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases against every document that names them, each package's tag typed on its one line and nowhere else, the Rust engine's files against the spacemission pinned beside them, and the launcher's options above against `menu.py` |
 | 8 | help | a config dial the dashboard renders with no help text, because the UI scrapes its help from the field's own comment |
 | 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) and every "N h at &lt;destination&gt;" in this file drifting from `run_times.py`, and any second there from the log of the run that took it |
 | 10 | transfer | a measurement dropped rather than moved during a reorganisation, `--before OLD.md NEW.md ...` |

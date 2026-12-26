@@ -85,57 +85,41 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 # -----------------------------------------------------------------------------
 # INSTALLATION
 # -----------------------------------------------------------------------------
-# spacecost, spacevalue and spacemission are not on PyPI, so they install from
-# TAGGED git refs, and a bare name in an install list would resolve to nothing.  This
-# maps import name to pip argument for every such package.  IF ONE IS EVER
-# PUBLISHED, replace its URL with a pinned version ("spacecost==0.1.0").  Each
-# tag is typed in several places in this repo; verify_docs check 7 finds and
-# holds them all.
-PIP_SPEC = {
-    "spacecost": "git+https://github.com/loggger101/spacecost@v0.24.0",
-    "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.11.0",
-    "spacemission": "git+https://github.com/loggger101/spacemission@v0.4.1",
-}
-
-# samebytes, the toolkit behind tree_check.py, platform_check.py and
-# verify_docs.py, is the opposite arrangement on purpose: typed ONCE, as the
-# one `samebytes @ git+...@vX.Y.Z` line in requirements-verify.txt, and read
-# from there.  Only the harnesses and the dashboard's ui_meta.py, whose config
-# help is samebytes' `source.field_docs`, install it
-# (`install(["samebytes"])`), never a stage module, so it is no part of
-# requirements.txt or of check 7's typed copies; check 7 holds it to that one
-# line instead.  No file, or no single such line, means it is not pinned here,
-# and the harness says so.
-#
-# spaceview, the dashboard's Results page, is arranged the same way, on its line
-# in requirements-ui.txt: ui.py alone installs it, since it brings Streamlit.
-_READ_PINS = {
-    "samebytes": os.path.join(_ROOT, "requirements-verify.txt"),
-    "spaceview": os.path.join(_ROOT, "requirements-ui.txt"),
+# The packages split out of this repository are not on PyPI, so each installs from
+# a TAGGED git ref.  Its one `NAME @ git+...@vX.Y.Z` line in the file named here IS
+# the pin: a repin is that line and nothing else, and verify_docs check 7 fails on
+# a second copy.  The first three are the stages' own.  samebytes is the harnesses'
+# and the dashboard's config help; spaceview is the dashboard's Results page, and
+# brings Streamlit.
+PINNED_IN = {
+    "spacecost": "requirements.txt",
+    "spacevalue": "requirements.txt",
+    "spacemission": "requirements.txt",
+    "samebytes": "requirements-verify.txt",
+    "spaceview": "requirements-ui.txt",
 }
 
 
-def _read_pin(path, pkg):
-    """The `git+...@vX.Y.Z` spec on `pkg`'s one requirement line in `path`, or None."""
+def _lines(name):
+    """The lines of a requirements file without their comments; none if there is
+    no file."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
+        with open(os.path.join(_ROOT, name), encoding="utf-8") as fh:
+            return [re.sub(r"(^|\s+)#.*", "", line.strip()) for line in fh]
     except OSError:
-        return None
-    found = []
-    for line in lines:
-        name, sep, spec = line.partition("@")
-        spec = spec.strip()
-        if (sep and name.strip() == pkg and spec.startswith("git+")
-                and spec.rsplit("@", 1)[-1].startswith("v")):
-            found.append(spec)
-    return found[0] if len(found) == 1 else None
+        return []
 
 
-for _pkg, _path in _READ_PINS.items():
-    _spec = _read_pin(_path, _pkg)
-    if _spec:
-        PIP_SPEC[_pkg] = _spec
+def _read_pin(name, pkg):
+    """The `git+...@vX.Y.Z` address on `pkg`'s one line in a file, or None."""
+    found = [line for line in _lines(name) if re.match(re.escape(pkg) + r"(?![\w.-])", line)]
+    pin = re.fullmatch(r"\S+\s*@\s*(git\+\S+@v\d[^\s#]*)", found[0]) if len(found) == 1 else None
+    return pin and pin.group(1)
+
+
+# Import name to pip argument.  None where the line cannot be read, which
+# `install()` refuses.
+PIP_SPEC = {pkg: _read_pin(name, pkg) for pkg, name in PINNED_IN.items()}
 
 
 def _requirement(pkg):
@@ -143,13 +127,8 @@ def _requirement(pkg):
 
     The bare name when the file or the line is not there.
     """
-    try:
-        with open(os.path.join(_ROOT, "requirements.txt"), encoding="utf-8") as fh:
-            lines = [line.strip() for line in fh]
-    except OSError:
-        return pkg
-    found = [line for line in lines
-             if re.match(re.escape(pkg) + r"\s*(?:[<>=!~]|$)", line)]
+    found = [line for line in _lines("requirements.txt")
+             if re.match(re.escape(pkg) + r"\s*(?:[<>=!~@]|$)", line)]
     return found[0] if len(found) == 1 else pkg
 
 
@@ -252,9 +231,19 @@ def install(required):
     """pip-install whichever of `required` (import names) will not import.
 
     Each module passes its own `_REQUIRED_PKGS`, which verify_docs check 7
-    holds to requirements.txt.  A package in PIP_SPEC is also held to its tag,
+    holds to requirements.txt.  A package in PINNED_IN is also held to its tag,
     but only for a module that lists it.
     """
+    # Before anything is imported or asked for.  Without its tag pip would look
+    # for the name on PyPI, where none of these is ours and anybody can take it;
+    # and a copy that imports is one nobody can say is the right one.
+    for pkg in required:
+        if pkg in PINNED_IN and not PIP_SPEC[pkg]:
+            raise RuntimeError(
+                f"{PINNED_IN[pkg]}, beside modules/, must have one line that says "
+                f"which {pkg} to use, and nothing after its tag but a comment:\n"
+                f"  {pkg} @ git+https://github.com/loggger101/{pkg}@vX.Y.Z")
+
     missing = []
     for pkg in required:
         try:
