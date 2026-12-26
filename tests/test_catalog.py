@@ -124,6 +124,18 @@ def test_the_same_release_is_not_fetched_twice(release, tmp_path):
     assert release.asked == [] and tables(cfg) == SPLIT
 
 
+def test_another_release_is_replaced(release, tmp_path):
+    """Whose files may be the same size: it is the record that says which it is."""
+    cfg = config(release, tmp_path)
+    catalog.build_catalog(cfg)
+    record = tmp_path / "out" / cfg.manifest_filename
+    record.write_text(record.read_text().replace(TAG, "data-2000-01-01"))
+    assert not catalog.release_in_place(cfg) and not catalog.release_on_disk(cfg)
+    del release.asked[:]
+    catalog.build_catalog(cfg)
+    assert "working_catalog.csv.gz" in release.asked and tables(cfg) == SPLIT
+
+
 @pytest.mark.parametrize("name", ["asteroid_catalog.csv", "catalog_composition.csv"])
 @pytest.mark.parametrize("damage", [
     lambda path: path.unlink(),
