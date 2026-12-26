@@ -57,6 +57,7 @@ import streamlit as st
 
 import results_view
 import run_pipeline
+import run_times
 import ui_meta
 from ui_meta import FieldSpec
 
@@ -191,19 +192,19 @@ def _cell_time(beneficiated, searched):
 
     ⚠️  DERIVED, NOT TYPED.  These four numbers were hand-written into five
     files at once and went stale together, and `MEASURED_CELL_SECONDS` in
-    calc.py is the single place they live now.  `_SECONDS_PER_ROW` further down
+    run_times.py is the single place they live now.  `_SECONDS_PER_ROW` further down
     this file already reads them; this blurb did not, which made ui.py the one
     file that both derived them and restated them.  Re-measure there and the
     sidebar moves with it.
     """
-    seconds = master.MEASURED_CELL_SECONDS[(beneficiated, searched)]
+    seconds = run_times.MEASURED_CELL_SECONDS[(beneficiated, searched)]
     if seconds < 3600:
         return "%d min" % round(seconds / 60.0)
     return "%.1f h" % (seconds / 3600.0)
 
 
 # The per-cell span between cislunar and the OTHER destinations, on the default
-# cell, derived from `MEASURED_DEST_SECONDS` in calc.py.
+# cell, derived from `MEASURED_DEST_SECONDS` in run_times.py.
 #
 # 🚨  THIS WAS THE LAST HAND-TYPED RATIO IN THE PROJECT AND IT WAS ALSO WRONG.
 # It read `(2.2, 3.0)` -- earth_surface and mars_orbit against cislunar -- under
@@ -213,15 +214,15 @@ def _cell_time(beneficiated, searched):
 # others do not all run longer, and one of the seven runs faster on all four
 # cells.  The comment here used to say "if that table is ever machine-read,
 # derive it"; it is machine-read now, so this derives.
-# Read from master, like `_cell_time` and `_SECONDS_PER_ROW` above it: one
+# Read from run_times, like `_cell_time` and `_SECONDS_PER_ROW`: one
 # definition with several readers is the whole point, and a private copy of the
 # span here would be the second copy of exactly the table this replaced.
-_DEST_LO, _DEST_HI = master.dest_cost_span(True, True)   # the default cell
+_DEST_LO, _DEST_HI = run_times.dest_cost_span(True, True)   # the default cell
 # Counted rather than typed, and the destinations never run named: the picker
 # offers every destination, and `gto` has no measured cell to quote.
-_N_MEASURED = len(master.MEASURED_DEST_SECONDS)
+_N_MEASURED = len(run_times.MEASURED_DEST_SECONDS)
 _UNMEASURED = [d for d in master.DELIVERY_DESTINATIONS
-               if d not in master.MEASURED_DEST_SECONDS]
+               if d not in run_times.MEASURED_DEST_SECONDS]
 
 
 STAGES = [
@@ -254,17 +255,17 @@ STAGES = [
           "measurement of every destination at one release: read it as the "
           "shape of the difference, and re-measure before trusting a level "
           "at a newer release."
-          % (master.MEASURED_CELL_CALC,
+          % (run_times.MEASURED_CELL_CALC,
              _cell_time(False, False), _cell_time(False, True),
              _cell_time(True, False), _cell_time(True, True),
              _cell_time(True, True),
              _N_MEASURED - 1,
              _DEST_LO[0], _DEST_HI[0], _DEST_LO[1], _DEST_HI[1],
-             master.MEASURED_CELL_SECONDS[(True, True)] * _DEST_LO[0] / 3600.0,
-             master.MEASURED_CELL_SECONDS[(True, True)] * _DEST_HI[0] / 3600.0,
+             run_times.MEASURED_CELL_SECONDS[(True, True)] * _DEST_LO[0] / 3600.0,
+             run_times.MEASURED_CELL_SECONDS[(True, True)] * _DEST_HI[0] / 3600.0,
              (" (%s: never run on the full catalog, so no figure)"
               % ", ".join(_UNMEASURED)) if _UNMEASURED else "",
-             _N_MEASURED, master.MEASURED_DEST_CALC)),
+             _N_MEASURED, run_times.MEASURED_DEST_CALC)),
 ]
 
 
@@ -593,9 +594,9 @@ def _stage_minutes(key: str) -> float:
     # What an uncapped Stage 4 (`eval_row_cap = 0`, "every row") is costed as:
     # the catalog the measured cells below ran over, so a full run's estimate
     # IS the measured wall clock.  This used to be a typed 1_554_321 (JPL's
-    # table on 2026-08-08), a second copy of a count `master` carries.  Never
+    # table on 2026-08-08), a second copy of a count `run_times` carries.  Never
     # `or 50_000`: that estimates the largest possible run as the smallest.
-    _FULL_ROWS = master.MEASURED_CELL_ROWS
+    _FULL_ROWS = run_times.MEASURED_CELL_ROWS
 
     if key == "catalog":
         # Stage 1 installs a pinned release: a download of a few hundred MB,
@@ -622,17 +623,17 @@ def _stage_minutes(key: str) -> float:
     # already carried the right figure. A stale estimate beside a correct
     # sentence is the exact failure CLAUDE.md is written to catch. (Both
     # numbers are calc 1.16.0; the blurb and _SECONDS_PER_ROW now read the
-    # measured cells off master rather than carrying a figure.)
+    # measured cells off run_times rather than carrying a figure.)
     search = st.session_state.get("cfg::calc::optimise_programme_scale",
                                   MASTER.calc.optimise_programme_scale)
 
-    # Seconds per row, read straight off `master.MEASURED_CELL_SECONDS` --
+    # Seconds per row, read straight off `run_times.MEASURED_CELL_SECONDS` --
     # the four cislunar cells at the newest release that measured them
-    # (calc.MEASURED_CELL_CALC; the banner names it when it is behind),
+    # (run_times.MEASURED_CELL_CALC; the banner names it when it is behind),
     # not README's campaign table, which is `MEASURED_DEST_SECONDS`.  The two
     # agree about this cell only while one campaign measured both; see the
     # block above the constant.  12 workers, over
-    # master.MEASURED_CELL_ROWS (the 1,596,882-row catalog those cells were
+    # run_times.MEASURED_CELL_ROWS (the 1,596,882-row catalog those cells were
     # measured on; 1,596,878 of them carry positive mass, a 0.0003% difference
     # that does not matter to an estimate the stage bar replaces within a
     # minute).
@@ -654,19 +655,19 @@ def _stage_minutes(key: str) -> float:
     # performance-only releases had landed with no full-catalog run on any of
     # them; the 20-cell campaign supplied one, and they were worth 1.78x to
     # 4.32x -- so the default estimate was reading 4.3x high, not slightly.
-    # Read from master rather than restated here. These four numbers used to
-    # be typed into five files at once and went stale together; calc.py's
+    # Read from there rather than restated here. These four numbers used to
+    # be typed into five files at once and went stale together; run_times.py's
     # MEASURED_CELL_SECONDS is the one place they live now.
-    _CELL_ROWS = master.MEASURED_CELL_ROWS
+    _CELL_ROWS = run_times.MEASURED_CELL_ROWS
     _SECONDS_PER_ROW = {k: v / _CELL_ROWS
-                        for k, v in master.MEASURED_CELL_SECONDS.items()}
+                        for k, v in run_times.MEASURED_CELL_SECONDS.items()}
     # Measured at CISLUNAR, which is the second-cheapest destination to RUN and
     # not the cheapest: in the campaign at calc 1.49.10 `lunar_surface` takes
     # 0.73-0.88x these figures and every other destination 1.20-2.40x, so this
     # prior reads HIGH at lunar_surface and LOW at the other six rather than low
     # everywhere.  It does not try to model that, because it is a prior and the
     # stage bar replaces it with measured progress within the first minute; the
-    # span itself is derived by `master.dest_cost_span` for the sidebar blurb,
+    # span itself is derived by `run_times.dest_cost_span` for the sidebar blurb,
     # where a user actually budgets.
     return rows * _SECONDS_PER_ROW[(bool(benef), bool(search))] / 60.0
 

@@ -29,9 +29,8 @@ counts-in-prose failure this file was written to catch:
                      and every copy of each package's pinned tag
     8. help          every config dial the dashboard renders carries the
                      comment it shows as help text
-    9. runtime       README's wall-clock table and the menu's hours,
-                     against MEASURED_CELL_SECONDS / MEASURED_DEST_SECONDS
-                     (spacemission's `check_docs.py` holds those to the logs)
+    9. runtime       run_times.py against the logs in runtimes/, and README's
+                     wall-clock table and hours against run_times.py
    10. transfer      every distinctive number in a --before snapshot still
                      appears somewhere in the docs afterwards
    11. docstrings    every module, class and function in the repo's own Python
@@ -194,7 +193,8 @@ CAMPAIGN_DOCS = [
 # The tests.  Prose a reader sees like the root scripts', and each reads
 # `master` by name, so checks 6 and 18 read them.
 TEST_PY = ["tests/test_decimals.py", "tests/test_menu.py",
-           "tests/test_results_view.py", "tests/test_stage4_adapter.py", "tests/test_ui_meta.py",
+           "tests/test_results_view.py", "tests/test_run_times.py",
+           "tests/test_stage4_adapter.py", "tests/test_ui_meta.py",
            "tests/test_verify_docs.py", "tests/test_verify_stage2.py"]
 
 MODULES = {
@@ -604,7 +604,7 @@ def check_structure() -> bool:
 
 # -------------------------------------------------------------------- 6. dashes
 ROOT_PY = ["ui.py", "results_view.py", "ui_meta.py", "orbital.py",
-           "run_pipeline.py", "menu.py",
+           "run_pipeline.py", "run_times.py", "menu.py",
            "master.py", "modules/__init__.py", "modules/_runtime.py",
            "launch_ui.py", "platform_check.py",
            "verify_stage1.py", "verify_stage2.py", "tree_check.py",
@@ -1109,120 +1109,105 @@ DEST_ROW = re.compile(
     r"\s*\*{0,2}([\d,]+)\s*s\*{0,2}[^|]*\|"
     r"\s*\*{0,2}([\d,]+)\s*s\*{0,2}[^|]*\|", re.M)
 
-# The menu quotes the default cell in HOURS before starting a multi-hour run.
-# menu.py imports nothing of the pipeline, so the menu comes up before anything
-# is installed and the figure is typed, and therefore checked: every "N h at
-# <destination>" must round-trip through MEASURED_DEST_SECONDS.  Both launchers
-# read 1.6 h at cislunar and 3.8 h at earth_surface until 2026-09-15 -- calc
-# 1.17.7 figures under a 1.21.2 base, in the one string a user reads before
-# committing an afternoon.
-LAUNCHER_HOURS = re.compile(r"([\d.]+) h at ([a-z_]+)")
+# README quotes the default cell in HOURS beside the launcher's options.  The
+# menu itself derives them; this copy is typed, so it is checked: every "N h at
+# <destination>" must round-trip through run_times.py.  Both launchers read
+# 1.6 h at cislunar and 3.8 h at earth_surface until 2026-09-15 -- calc 1.17.7
+# figures under a 1.21.2 base, in the one string a user reads before committing
+# an afternoon.
+QUOTED_HOURS = re.compile(r"([\d.]+) h at ([a-z_]+)")
 
 
-def check_runtime() -> bool:
-    """README's whole wall-clock table, against `MEASURED_DEST_SECONDS`.
+def _logged(root: str, times: Dict[str, Any]) -> Tuple[List[str], int]:
+    """The seconds run_times.py quotes, each against the log of its run.
 
-    Every user-facing quote of the beneficiation and programme-search cost
-    ratios DERIVES from spacemission's constants, so the banners cannot go
-    stale on their own.  What can still drift is what is typed here: README
-    tabulates every cell in prose, and the menu quotes the default cell in
-    hours.
-
-    Whether the constants are what a run took is not asked here.  They are
-    spacemission's, and since 2026-12-24 its `check_docs.py` holds them to the
-    log of that run, which moved there with them; read from here, a wrong one
-    showed only after a repin.
-
-    ⚠️  THIS CHECKED ONE ROW OF SEVEN UNTIL 2026-09-15, and the six it did not
-    read are where the rot was: `lunar_surface` runs the default cell FASTER
-    than cislunar, and five files said "cislunar is the cheapest destination"
-    anyway, because the only row anybody had pinned was cislunar's own.  A
-    check that reads one row of a table is a check on that row, not on the
-    table.
+    Every banner derives from these, and a wrong one is printed to a user on
+    every run.  A cell with no log at the release it is stamped with is a
+    finding: nobody could say where its figure came from.
     """
-    try:
-        sys.path.insert(0, REPO)
-        with contextlib.redirect_stdout(io.StringIO()):
-            import master as _m
-    except SyntaxError as exc:
-        # See check 8: this repo's own source failing to parse is a failure.
-        print("9. runtime     FAILED (%s in this repo's own source: %s)"
-              % (type(exc).__name__, exc))
-        return False
-    except Exception as exc:                       # noqa: BLE001
-        print("9. runtime     SKIPPED (%s: %s)" % (type(exc).__name__, exc))
-        return True
+    folder = os.path.join(root, "runtimes")
+    took = times["timed_cells"](sorted(
+        os.path.join(folder, name) for name in
+        (os.listdir(folder) if os.path.isdir(folder) else ()) if name.endswith(".json")))
+    quoted = {("MEASURED_CELL_SECONDS", times["MEASURED_CELL_CALC"], "cislunar") + cell: s
+              for cell, s in times["MEASURED_CELL_SECONDS"].items()}
+    for place, row in times["MEASURED_DEST_SECONDS"].items():
+        for at, seconds in enumerate(row):
+            quoted["MEASURED_DEST_SECONDS", times["MEASURED_DEST_CALC"], place,
+                   at > 1, at % 2 == 1] = seconds
+    bad = []
+    for (name, stamp, place, ore, search), seconds in quoted.items():
+        cell = "%s, %s, %s at calc %s" % (place, "concentrate" if ore else "raw ore",
+                                          "searched" if search else "one mission", stamp)
+        wall = took.get((stamp, place, ore, search))
+        if wall is None:
+            bad.append("%s has %s, and no log in runtimes/ timed it" % (name, cell))
+        # The logs carry tenths; the constants are whole seconds.
+        elif abs(seconds - wall) > 0.5:
+            bad.append("%s says %d s for %s, and the log says %.1f"
+                       % (name, seconds, cell, wall))
+    return bad, len(quoted)
 
-    dests = getattr(_m, "MEASURED_DEST_SECONDS", None)
-    if not dests:
-        print("9. runtime     SKIPPED (no MEASURED_DEST_SECONDS in master)")
-        return True
 
-    bad: List[str] = []
-    n = 0
-    labels = ["raw N=1", "raw searched", "benef N=1", "benef+searched"]
+def runtime_findings(root: str) -> Tuple[List[str], int]:
+    """(what is wrong, how many figures were read) of the measured run times.
 
-    # -- README's table, every row --------------------------------------------
-    readme = read(os.path.join(REPO, "README.md"))
+    run_times.py against the logs, then README's table and its hours against
+    run_times.py.  Nothing here imports the pipeline, so it is never skipped.
+
+    README's table is read whole.  This checked one row of seven until
+    2026-09-15, and the six it did not read are where the rot was:
+    `lunar_surface` runs the default cell FASTER than cislunar, and five files
+    said "cislunar is the cheapest destination" anyway, because the only row
+    anybody had pinned was cislunar's own.
+    """
+    times = runpy.run_path(os.path.join(root, "run_times.py"))
+    bad, n = _logged(root, times)
+    dests = times["MEASURED_DEST_SECONDS"]
+    readme = read(os.path.join(root, "README.md"))
     rows = {m.group(1): m.groups()[1:] for m in DEST_ROW.finditer(readme)}
     missing = set(dests) - set(rows)
     if missing:
-        bad.append("README's wall-clock table has no row for %s"
-                   % ", ".join(sorted(missing)))
+        bad.append("README's wall-clock table has no row for %s" % ", ".join(sorted(missing)))
     for dest, got in sorted(rows.items()):
         if dest not in dests:
-            bad.append("README's wall-clock table has a row for %r, which is "
-                       "not in MEASURED_DEST_SECONDS" % dest)
+            bad.append("README's wall-clock table has a row for %r, which is not in "
+                       "MEASURED_DEST_SECONDS" % dest)
             continue
-        for got_s, exp, lab in zip(got, dests[dest], labels):
+        for said, exp, cell in zip(got, dests[dest], (
+                "raw N=1", "raw searched", "benef N=1", "benef+searched")):
             n += 1
-            if int(got_s.replace(",", "")) != exp:
-                bad.append("README %-14s %-15s says %s s, "
-                           "MEASURED_DEST_SECONDS says %d s"
-                           % (dest, lab, got_s, exp))
+            if int(said.replace(",", "")) != exp:
+                bad.append("README %-14s %-15s says %s s, MEASURED_DEST_SECONDS says %d s"
+                           % (dest, cell, said, exp))
+    hours = QUOTED_HOURS.findall(readme)
+    if not hours:
+        bad.append("README no longer says how many hours the launcher's full run takes")
+    for said, dest in hours:
+        n += 1
+        # `expected_cell_seconds`, not the campaign table: a reader wants the
+        # newest figure the destination has.  It is a LEVEL per row and never a
+        # ratio between rows, which is what that function refuses to be for.
+        secs = times["expected_cell_seconds"](dest)
+        if secs is None:
+            bad.append("README says %s h at %s, which has no measured time" % (said, dest))
+        elif abs(float(said) - round(secs / 3600.0, 1)) > 0.05:
+            bad.append("README says %s h at %s, expected_cell_seconds says %.1f h"
+                       % (said, dest, secs / 3600.0))
+    return bad, n
 
-    # -- the menu and README's copy of it ------------------------------------
-    # README lists the options, hours included, and that copy is the one a
-    # reader meets first.
-    for fn in ("menu.py", "README.md"):
-        path = os.path.join(REPO, fn)
-        if not os.path.exists(path):
-            bad.append("%s quotes a launcher runtime and is not on disk" % fn)
-            continue
-        for got_s, dest in LAUNCHER_HOURS.findall(read(path)):
-            # The model's destination list, not `dests`: that is the measured
-            # ones, and an unmeasured destination (`gto`) is a destination
-            # with no figure, which `expected_cell_seconds` says below.
-            if dest not in getattr(_m, "DELIVERY_DESTINATIONS", dests):
-                bad.append("%s quotes a runtime for %r, which is not a "
-                           "destination" % (fn, dest))
-                continue
-            n += 1
-            # `expected_cell_seconds`, not the campaign table: cislunar has
-            # been re-measured since and a menu quoting hours should quote the
-            # newest figure the destination has.  It is a LEVEL per row and
-            # never a ratio between rows, which is the one thing that accessor
-            # refuses to be used for.
-            secs = _m.expected_cell_seconds(dest, True, True)
-            if secs is None:
-                bad.append("%s says %s h at %s, which has never been run on "
-                           "the full catalog" % (fn, got_s, dest))
-                continue
-            want = round(secs / 3600.0, 1)
-            if abs(float(got_s) - want) > 0.05:
-                bad.append("%s says %s h at %s, expected_cell_seconds says "
-                           "%.1f h" % (fn, got_s, dest, want))
 
-    print("9. runtime     %d cells checked, %d mismatched" % (n, len(bad)))
-    for b in bad:
-        print("     ! " + b)
+def check_runtime() -> bool:
+    """Every quoted run time is what a run took (`runtime_findings`)."""
+    bad, n = runtime_findings(REPO)
+    _report("9. runtime     %d figures checked, %d wrong" % (n, len(bad)), bad, limit=40)
     return not bad
 
 
 # ---------------------------------------------------------------- 11. docstrings
 # Every .py this repo owns.
 FIRST_PARTY_PY = (["master.py", "modules/__init__.py", "modules/_runtime.py",
-                   "run_pipeline.py", "menu.py", "ui.py", "results_view.py",
+                   "run_pipeline.py", "run_times.py", "menu.py", "ui.py", "results_view.py",
                    "ui_meta.py", "orbital.py",
                    "verify_stage1.py", "verify_stage2.py",
                    "tree_check.py",
