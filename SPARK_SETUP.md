@@ -161,19 +161,13 @@ refuse exactly that install. Inside `.venv` the question does not arise, and
 
 ### Rust, which the campaign needs
 
-`setup` installs Python only, and without es_core Stage 4 runs its Python
-path, which the measured campaigns ran many times slower. es_core and
-spacevalue's knapsack binding build from source (no wheel is published), so
-install a Rust toolchain (`rustup`, stable; a C compiler for mimalloc) and
-then follow `requirements-rust.txt`'s own header:
+`setup` installs Stage 4's Rust engine too: a ready-made file for arm64 Linux
+from spacemission's release, held to its checksum, so there is nothing to
+compile. Without it Stage 4 runs its Python path, which the measured campaigns
+ran many times slower.
 
-```bash
-.venv/bin/python -m pip install maturin==1.9.6
-.venv/bin/python -m pip install -r requirements-rust.txt
-```
-
-spacemission's `rust` workflow builds both on an arm64
-runner and holds them to calc's Python there, so a failure to build or to
+spacemission's `rust` workflow builds that file on an arm64
+runner and holds it to calc's Python there, so a failure to
 agree on aarch64 shows in CI first. Confirm on the Spark with
 `ECONOMICSPACE_RUST=1 .venv/bin/python -c "import master"`, which refuses
 to start without a working build.
@@ -241,7 +235,8 @@ actually reads**:
 
 | file | stage that writes it | size |
 |---|---|---|
-| `asteroid_catalog.csv` | 1 | 2.5 GB on `data-2026-12-03` |
+| `asteroid_catalog.csv` | 1 | 490 MB on `data-2026-12-03b` (2.5 GB with `full_catalog`) |
+| `catalog_composition.csv` | 1 | tens of KB; not with `full_catalog` |
 | `mineral_value_catalog.csv` | 2 | tens of KB |
 | `transportation/launch_vehicles.csv` | 3 | tens of KB |
 | `transportation/propellants.csv` | 3 | tens of KB |
@@ -254,7 +249,7 @@ Ask before you queue anything:
 ./run.sh inputs
 ```
 
-It prints each file with its size or `[MISSING]`, exits 2 if any is absent, and
+It prints each file with its size, `[MISSING]` or `[BAD]`, exits 2 if any is, and
 runs no stage and fetches nothing. The list is `preflight`'s own, not a second
 copy of it.
 
@@ -317,7 +312,7 @@ and is the part that is easy to miss:
 
 | | size |
 |---|---|
-| the inputs Stage 4 reads | 2.5 GB on `data-2026-12-03`, nearly all of it the catalog; `run_pipeline.py --check-inputs` prints each file |
+| the inputs Stage 4 reads | 490 MB on `data-2026-12-03b`, nearly all of it the catalog; `run_pipeline.py --check-inputs` prints each file |
 | `profitability_catalog.csv`, rewritten per cell | 350-500 MB |
 | `campaign/cells/`, one gzipped archive per cell | 20 GB for the 28 cells of 2026-09; 8.1 GB for the twenty of 2026-08 |
 
