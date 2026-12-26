@@ -290,7 +290,7 @@ pinned here.
 other three stages. Whether a number moved is argued there, with
 [`verify.py`](https://github.com/loggger101/spacemission#verifying-a-change).
 
-**spacemission is pinned to a tagged release**, `v0.4.0`, in all five places
+**spacemission is pinned to a tagged release**, `v0.4.1`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stage 4 installs from at import); and in prose
 here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md). It needs

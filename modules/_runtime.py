@@ -94,7 +94,7 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 PIP_SPEC = {
     "spacecost": "git+https://github.com/loggger101/spacecost@v0.24.0",
     "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.11.0",
-    "spacemission": "git+https://github.com/loggger101/spacemission@v0.4.0",
+    "spacemission": "git+https://github.com/loggger101/spacemission@v0.4.1",
 }
 
 # samebytes, the toolkit behind tree_check.py, platform_check.py and

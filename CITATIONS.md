@@ -262,7 +262,7 @@ this repository's statement of what it owes them.
 
 ⚠️  **spacevalue** is this project's own as well, extracted from Stage 2 and MIT licensed; it is pinned to tag `v0.11.0` and carries the mineral reference table, the destinations, the in-space utility and demand tables and the recorded metal quotes, with the citations for them. Stage 2 installs one of its published price releases, pinned by `MineralValueConfig.price_release`.
 
-⚠️  **spacemission** is this project's own too, split out of Stage 4 and MIT licensed; it is pinned to tag `v0.4.0` and carries the model, in Python and in Rust, with the works behind its constants and assumptions in its own `CITATIONS.md`.
+⚠️  **spacemission** is this project's own too, split out of Stage 4 and MIT licensed; it is pinned to tag `v0.4.1` and carries the model, in Python and in Rust, with the works behind its constants and assumptions in its own `CITATIONS.md`.
 
 Runtime, from `requirements.txt`: **requests**, **pandas**, **numpy**,
 **tqdm**, **spacecost**, **spacevalue** and **spacemission**. Dashboard, from `requirements-ui.txt`:
