@@ -70,51 +70,68 @@ Conditions the design implies and a person would meet first:
 
 ## D. spacemission, without a number moving
 
-- [ ] **D1.** `settings.py`: `CalcConfig` and `CONFIG`; `calc.CalcConfig is
+- [x] **D1.** `settings.py`: `CalcConfig` and `CONFIG`; `calc.CalcConfig is
   settings.CalcConfig`.
-- [ ] **D2.** `trajectory.py`: the transfer delta-v, needing only `math`.
-- [ ] **D3.** README's settings table, held by a `defaults` check with plants.
-- [ ] **D4.** The dashboard's groups, limits and choices as data beside the
+- [x] **D2.** `trajectory.py`: the transfer delta-v, needing only `math`.
+- [x] **D3.** README's settings table, held by a `defaults` check with plants.
+- [x] **D4.** The dashboard's groups, limits and choices as data beside the
   settings; every widget of the dashboard is the same before and after.
 - [x] **D5.** Run timings and their estimates to economicspace, with the check
   that holds them to the log of the run.
-- [ ] **D6.** `ready.py`: `problems(...)` (refuse) and `gaps(...)` (warn), read by
+- [x] **D6.** `ready.py`: `problems(...)` (refuse) and `gaps(...)` (warn), read by
   `stage4.py` and `run_pipeline.preflight`. Test: each of the 72 columns the
   model names, dropped one at a time, is named.
-- [ ] **D7.** Every warning goes through one function and into
+- [x] **D7.** Every warning goes through one function and into
   `profitability_catalog.manifest.json`, which also names the price and catalog
   releases it read.
 
 ## E. The packages
 
-- [ ] **E1.** `cargo.py`, its codec, tests and both crates into spacemission;
+- [x] **E1.** `cargo.py`, its codec, tests and both crates into spacemission;
   spacemission imports no spacevalue at run time.
-- [ ] **E2.** spacevalue `install.py`: Stage 2's download, checks and install.
-- [ ] **E3.** spacevalue holds spacecost by the freight costs it reads.
+- [x] **E2.** spacevalue `install.py`: Stage 2's download, checks and install.
+- [x] **E3.** spacevalue holds spacecost by the freight costs it reads.
 
 ## F. The engine as a download
 
-- [ ] **F1.** One file for each of Windows x86-64, Linux x86-64 and Linux arm64,
+- [x] **F1.** One file for each of Windows x86-64, Linux x86-64 and Linux arm64,
   for Python 3.12 and later, built, tested and attached to spacemission's
   release by CI with a checksum; economicspace installs it and falls back to
   Python as now.
 
 ## G. Archives
 
-- [ ] **G1.** spaceruns writes the comparison's columns beside each new archive
+- [x] **G1.** spaceruns writes the comparison's columns beside each new archive
   and a comparison reads them when they are there. The archive is unchanged.
 
 ## H. The catalog
 
-- [ ] **H1.** Label counts in the release's manifest; `verify_stage1.py` reads
+- [x] **H1.** Label counts in the release's manifest; `verify_stage1.py` reads
   them.
-- [ ] **H2.** The composition table and the model's columns as release assets
+- [x] **H2.** The composition table and the model's columns as release assets
   cut from `data-2026-12-03`; Stage 4 reads them; the full file stays for
   everything else.
 
 ## I. Adopt and close
 
-- [ ] **I1.** spacesheet and spaceruns follow the new homes.
-- [ ] **I2.** spacemission's `verify.py` and the whole Rust gate, once run15 is
+- [x] **I1.** spacesheet and spaceruns follow the new homes.
+- [x] **I2.** spacemission's `verify.py` and the whole Rust gate, once run15 is
   done; then the releases, in order, and economicspace's repin.
-- [ ] **I3.** This plan and its design go to a tag, like the ones before them.
+- [x] **I3.** This plan and its design go to a tag, like the ones before them.
+
+## As built, where that is not as planned
+
+- **D1.** `CONFIG` stays in `calc.py`; `settings.py` has the class.
+- **D6.** What refuses a run is `ready.unusable`, and it covers what is in a file as
+  well as whether it is there.
+- **E1.** The two crates became modules of `es_core`, so there is one engine to
+  build and to publish.
+- **E3.** spacecost is an extra of spacevalue, `spacevalue[freight]`, since neither
+  is on PyPI.
+- **H2.** `data-2026-12-03b` keeps 36 of the 135 columns, not the 22 the model
+  reads: the dashboard and the worksheet read the rest.
+- **I2.** The whole gate ran on spacemission 0.3.0 after its tag, not before it, and
+  before economicspace took it.
+- **Found on the way.** Stage 1 imported `requests` before installing it, so no
+  first run on a computer without it could start. The launcher replaced a catalog with
+  every column by the split one, and the reverse, without asking.
