@@ -57,13 +57,17 @@ from samebytes.source import field_docs  # noqa: E402
 # overridden here, so its help is the package's, read from wherever the package
 # is installed (`find_spec` imports `spacecost`, never master).  Stage 4's is
 # spacemission's, read the same way; that import is the package alone, not the
-# model.
+# model.  It is in `calc.py` until spacemission 0.2.0 and in `settings.py` from
+# there on, and spacemission's own CI runs the second one through this file
+# before any release of it is pinned here.
+_STAGE_4 = (importlib.util.find_spec("spacemission.settings")
+            or importlib.util.find_spec("spacemission.calc"))
 CONFIG_SOURCES: Dict[str, List[Tuple[str, str]]] = {
     "catalog":   [(os.path.join(_HERE, "modules", "catalog.py"),       "CatalogConfig")],
     "mineral":   [(os.path.join(_HERE, "modules", "mineral_value.py"), "MineralValueConfig")],
     "transport": [(importlib.util.find_spec("spacecost.config").origin, "SpacecostConfig"),
                   (os.path.join(_HERE, "modules", "transportation.py"), "TransportConfig")],
-    "calc":      [(importlib.util.find_spec("spacemission.calc").origin, "CalcConfig")],
+    "calc":      [(_STAGE_4.origin, "CalcConfig")],
 }
 
 SECTION_LABELS: Dict[str, str] = {
