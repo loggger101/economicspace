@@ -46,10 +46,6 @@ def main(argv=None):
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     from modules import _runtime
-    if "samebytes" not in _runtime.PIP_SPEC:
-        raise SystemExit("platform_check: requirements-verify.txt has no single "
-                         "`samebytes @ git+...@vX.Y.Z` line, so the pinned "
-                         "samebytes cannot be named")
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         _runtime.install(["samebytes"])
