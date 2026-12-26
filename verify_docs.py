@@ -186,7 +186,8 @@ CAMPAIGN_DOCS = [
                  # The two releases in hand.
                  "docs/superpowers/specs/2026-12-26-pins-in-one-place-design.md",
                  "docs/superpowers/specs/2026-12-26-engine-version-design.md",
-                 "docs/superpowers/plans/2026-12-26-pins-in-one-place.md"]
+                 "docs/superpowers/plans/2026-12-26-pins-in-one-place.md",
+                 "docs/superpowers/plans/2026-12-26-engine-version.md"]
 # The design and plan of work in hand are listed here too, by name, while there
 # are any; finished ones go to a `notes-` tag with the older release notes.
 # The starred-repo audit (research/starred-repos/) was checked here too until
