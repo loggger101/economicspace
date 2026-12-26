@@ -18,11 +18,12 @@ Stage 1's job.
 
 TWO CLASSES OF CHECK.
 
-    1        THE SEAM.  The pinned release exists, names itself, and is the
-             data contract this pipeline is written against.  Run first,
-             because every other check describes whatever release it names.
-             No catalog needed, so it runs on CI too.
-    3, 4, 8  AGAINST THE CATALOG ON DISK.  These skip, loudly and with a
+    1, 8     AGAINST THE RELEASE.  The pinned release exists, names itself, and
+             is the data contract this pipeline is written against; and every
+             provenance label its catalog carries is one the readers here know,
+             by the counts in its manifest.  No catalog needed, so both run on
+             CI too, before anybody installs it.
+    3, 4     AGAINST THE CATALOG ON DISK.  These skip, loudly and with a
              reason, when no release is installed -- which on CI is always,
              because `asteroid_pipeline/` is gitignored in full.
 
@@ -54,6 +55,12 @@ row, and its `test_the_taxonomy_ships_exactly` holds the shipped
 `taxonomy.json` to those tables; check 3 proves the bytes on disk are that
 file.
 
+⚠️  CHECK 8 HELD A CENSUS HERE UNTIL master v1.109.0: seven builds' counts of
+every label, typed by hand at each repin, to notice a catalog that was not the
+build it said.  Check 3 proves that by the bytes, and since `data-2026-12-03b`
+the release counts its own labels, so what is left is the question that is
+ours: whether a label is one this pipeline can read.
+
 ⚠️  A CATALOG BUILT BEFORE STAGE 1 DOWNLOADED RELEASES HAS NO MANIFEST, and
 check 3 fails on it by design: nothing says which build it is, so nothing can
 say it is the pinned one.  Run Stage 1 to install the pin.
@@ -62,6 +69,8 @@ say it is the pinned one.  Run Stage 1 to install the pin.
 from __future__ import annotations
 
 import contextlib
+import csv
+import dataclasses
 import hashlib
 import io
 import json
@@ -83,161 +92,17 @@ PIPELINE_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
                 or os.path.join(REPO, "asteroid_pipeline"))
 
 
-# The catalog every Stage 4 run reads.  Not regenerated here under any
-# circumstance; see the module docstring.
-CATALOG = os.path.join(PIPELINE_DIR, "asteroid_catalog.csv")
-
-# The provenance census, pinned to the catalog IDENTITY that produced it.
-#
-# 🚨  PINNED BY IDENTITY RATHER THAN ASSERTED OUTRIGHT, and that is the
-# difference between a check and a nuisance.  These counts are properties of
-# one build of one catalog; Stage 1 is allowed to be re-run, and the day it is,
-# every number here changes legitimately.  A check that went red on a correct
-# action would be the cry-wolf shape CLAUDE.md records twice.  So the census is
-# compared only when the file says it is that build, and merely REPORTED
-# otherwise.
-#
-# 149,590 and 105,905 are the figures the older release notes quote, from
-# `diameter_source` while its third figure, 171,007, comes from
-# `spectral_type_source`.  Reading all three off one column is the obvious
-# misreading and it is why they are written out per column here.
-CENSUS = {
-    # data contract 1.13.0, `data-2026-12-03` (master v1.89.0).  Crosses 1.12.0
-    # (AKARI AcuA, which supplied one albedo and no diameter) and 1.13.0 (Gaia
-    # DR4): 23,904 bodies typed `gaia_placeholder` where no source gave a class,
-    # 9,145 of them re-sized `derived_h_gaia_class_albedo`, and the 16,557
-    # bodies JPL added since `data-2026-11-13`.
-    ("1.13.0", "2026-12-03"): {
-        "rows": 1596882,
-        "diameter_source": {
-            "measured":                    149717,
-            "derived_h_taxonomy_albedo":   105885,
-            "derived_h_orbit_albedo":     1332087,
-            "derived_h_gaia_class_albedo":   9145,
-            "derived_h_measured_albedo":       32,
-            "derived_mass":                    16,
-        },
-        "spectral_type_source": {
-            "source":           171109,
-            "albedo":            68647,
-            "albedo_assumed":  1308251,
-            "orbit":             24971,
-            "gaia_placeholder":  23904,
-        },
-    },
-    # data contract 1.11.0, `data-2026-11-13` (master v1.76.0).  1.11.0 adds
-    # `orbit_provider` and `element_epoch_timescale` and no provenance label,
-    # so the counts are 1.10.0's plus the 4,436 bodies JPL added since, every
-    # one sized `derived_h_orbit_albedo` and typed `albedo_assumed` (3,311) or
-    # `orbit` (1,125).
-    ("1.11.0", "2026-11-13"): {
-        "rows": 1580325,
-        "diameter_source": {
-            "measured":                  149718,
-            "derived_h_taxonomy_albedo": 105885,
-            "derived_h_orbit_albedo":   1324675,
-            "derived_h_measured_albedo":     31,
-            "derived_mass":                  16,
-        },
-        "spectral_type_source": {
-            "source":         171109,
-            "albedo":          83405,
-            "albedo_assumed": 1301323,
-            "orbit":           24488,
-        },
-    },
-    # data contract 1.10.0, `data-2026-10-21b` (master v1.56.0).  1.7.0 to
-    # 1.10.0 added the phase columns and moved composition, PGM factors and
-    # three bodies' diameters, never a provenance label, so the counts are
-    # 1.6.0's plus the 7,248 bodies JPL added since, every one of them sized
-    # `derived_h_orbit_albedo`.
-    ("1.10.0", "2026-10-21"): {
-        "rows": 1575889,
-        "diameter_source": {
-            "measured":                  149718,
-            "derived_h_taxonomy_albedo": 105885,
-            "derived_h_orbit_albedo":   1320239,
-            "derived_h_measured_albedo":     31,
-            "derived_mass":                  16,
-        },
-        "spectral_type_source": {
-            "source":         171109,
-            "albedo":          83405,
-            "albedo_assumed": 1298012,
-            "orbit":           23363,
-        },
-    },
-    # data contract 1.6.0 (master v1.37.0).  1.5.0 and 1.6.0 moved densities,
-    # masses and composition, never a provenance label, so the diameter census
-    # is 2026-09-25's plus the bodies JPL added since.
-    ("1.6.0", "2026-09-27"): {
-        "rows": 1568641,
-        "diameter_source": {
-            "measured":                  149718,
-            "derived_h_taxonomy_albedo": 105885,
-            "derived_h_orbit_albedo":   1312991,
-            "derived_h_measured_albedo":     31,
-            "derived_mass":                  16,
-        },
-        "spectral_type_source": {
-            "source":         171109,
-            "albedo":          83405,
-            "albedo_assumed": 1290813,
-            "orbit":           23314,
-        },
-    },
-    # The first release at data contract 1.4.0.  `derived_mass` and `orbit`
-    # are that contract's two new labels.
-    ("1.4.0", "2026-09-25"): {
-        "rows": 1567469,
-        "diameter_source": {
-            "measured":                  149718,
-            "derived_h_taxonomy_albedo": 105885,
-            "derived_h_orbit_albedo":   1311819,
-            "derived_h_measured_albedo":     31,
-            "derived_mass":                  16,
-        },
-        "spectral_type_source": {
-            "source":         171109,
-            "albedo":          83405,
-            "albedo_assumed": 1289645,
-            "orbit":           23310,
-        },
-    },
-    # The first published release, `data-2026-09-23`, as installed from GitHub.
-    ("1.3.0", "2026-09-23"): {
-        "rows": 1566618,
-        "diameter_source": {
-            "measured":                  149740,
-            "derived_h_taxonomy_albedo": 105873,
-            "derived_h_orbit_albedo":   1310985,
-            "derived_h_measured_albedo":     20,
-        },
-        "spectral_type_source": {
-            "source":         171108,
-            "albedo":          84501,
-            "albedo_assumed": 1310972,
-            "unknown":            37,
-        },
-    },
-    ("1.1.0", "2026-08-11"): {
-        "rows": 1555667,
-        "diameter_source": {
-            "measured":                  149590,
-            "derived_h_taxonomy_albedo": 105905,
-            "derived_h_orbit_albedo":   1300152,
-            # The v1.1.0 note that NEOWISE recovers IR albedo "for 132,691
-            # bodies that had none" is about COLUMNS.  Twenty rows are sized
-            # off it, which is what this row is here to keep true.
-            "derived_h_measured_albedo":     20,
-        },
-        "spectral_type_source": {
-            "source":         171007,
-            "albedo":          84508,
-            "albedo_assumed": 1300139,
-            "unknown":            13,
-        },
-    },
+# Every provenance label a reader here branches on.  The worked calculation
+# takes `diameter_source` to decide which derivation to print, and the
+# dashboard sorts `spectral_type_source` into measured and inferred, so a label
+# neither knows is a body both would describe wrongly.  Teach them a new one
+# first, then add it here.
+KNOWN_LABELS = {
+    "diameter_source": {"measured", "derived_h_measured_albedo",
+                        "derived_h_taxonomy_albedo", "derived_h_orbit_albedo",
+                        "derived_mass", "derived_h_gaia_class_albedo", "none"},
+    "spectral_type_source": {"source", "tholen", "albedo", "albedo_assumed",
+                             "orbit", "unknown", "gaia_placeholder"},
 }
 
 
@@ -327,7 +192,7 @@ def check_release(c, manifest, why) -> bool:
 
 
 # -----------------------------------------------------------------------------
-# 3, 4 and 8: AGAINST THE CATALOG ON DISK.
+# 3 and 4: AGAINST THE CATALOG ON DISK.
 # -----------------------------------------------------------------------------
 def check_bytes(c, manifest) -> bool:
     """What Stage 1 installed is the pinned release, byte for byte.
@@ -348,7 +213,13 @@ def check_bytes(c, manifest) -> bool:
     if manifest.get("release_tag") != cfg.catalog_release:
         bad.append("installed release is %s; the pin is %s -- run Stage 1"
                    % (manifest.get("release_tag"), cfg.catalog_release))
-    want = [(installed(c, "catalog_filename"), manifest["catalog_csv"])]
+    # Stage 1 installs a release in either of two forms, and which one was asked
+    # for is not on record, so the size says: they differ five to one.
+    path = installed(c, "catalog_filename")
+    whole = (not manifest.get("working_csv") or os.path.isfile(path)
+             and os.path.getsize(path) == manifest["catalog_csv"]["bytes"])
+    want = [(os.path.join(PIPELINE_DIR, name), entry) for _asset, name, entry in
+            c.catalog_files(dataclasses.replace(c.CONFIG, full_catalog=whole), manifest)]
     tax_entry = (manifest.get("files") or {}).get("taxonomy.json")
     if tax_entry:
         want.append((installed(c, "taxonomy_filename"), tax_entry))
@@ -361,162 +232,81 @@ def check_bytes(c, manifest) -> bool:
                        % (name, os.path.getsize(path), entry["bytes"]))
         elif _sha256_file(path) != entry["sha256"]:
             bad.append("%s does not match the manifest's sha256" % name)
-    print("3. bytes         %s, %d files hashed, %d wrong"
-          % (manifest.get("release_tag"), len(want), len(bad)))
+    print("3. bytes         %s, %s, %d files hashed, %d wrong"
+          % (manifest.get("release_tag"),
+             "every column" if whole else "the columns the pipeline reads",
+             len(want), len(bad)))
     for b in bad:
         print("     ! " + b)
     return not bad
 
 
-def check_stamps(df, manifest) -> bool:
+def check_stamps(c, manifest) -> bool:
     """The rows say what the manifest says: one build date, one contract.
 
     Stage 4's stamp check reads these columns, not the manifest, so they are
     what has to agree with it.
     """
-    stamp, date = catalog_identity(df)
-    bad = []
-    if stamp != manifest.get("pipeline_version"):
-        bad.append("pipeline_version %r; the manifest says %r"
-                   % (stamp, manifest.get("pipeline_version")))
-    if date != manifest.get("catalog_date"):
-        bad.append("catalog_date %r; the manifest says %r"
-                   % (date, manifest.get("catalog_date")))
-    if len(df) != manifest.get("rows"):
-        bad.append("%d rows; the manifest says %s" % (len(df), manifest.get("rows")))
-    print("4. stamps        catalog %s / %s, %s rows, %d wrong"
-          % (stamp, date, "{:,}".format(len(df)), len(bad)))
+    rows, seen = 0, {"pipeline_version": set(), "catalog_date": set()}
+    with open(installed(c, "catalog_filename"), encoding="utf-8", newline="") as fh:
+        reader = csv.reader(fh)
+        header = next(reader, [])
+        at = {name: header.index(name) for name in seen if name in header}
+        for row in reader:
+            rows += 1
+            for name, k in at.items():
+                seen[name].add(row[k])
+    bad = ["%s %s; the manifest says %r"
+           % (name, ", ".join(map(repr, sorted(found))) or "is missing", manifest.get(name))
+           for name, found in seen.items() if found != {manifest.get(name)}]
+    if rows != manifest.get("rows"):
+        bad.append("%d rows; the manifest says %s" % (rows, manifest.get("rows")))
+    print("4. stamps        %s rows, %d wrong" % ("{:,}".format(rows), len(bad)))
     for b in bad:
         print("     ! " + b)
     return not bad
 
 
-def read_catalog():
-    """The columns checks 4 and 8 need, or None when the catalog is absent.
-
-    ⚠️  `usecols` RAISES on a column the file does not have, which matters the
-    moment this reads anything a recent Stage 1 added: no catalog built before
-    catalog 1.2.0 carries `orbit_condition_code`, and the same will be true of
-    the next column somebody adds.  So the header is taken first and the
-    request intersected with it, and what could not be read is REPORTED rather
-    than silently dropped, because a silent gap reads as a clean bill of
-    health.
-
-    `float_precision="round_trip"` because the default CSV float parser is fast
-    rather than correctly rounded; it is the fourth entry in the table of
-    harness bugs in spacemission's `verify.py`, and it belongs in a COMPARISON
-    like this one and never in Stage 4's loader.
-    """
-    import pandas as pd
-
-    if not os.path.isfile(CATALOG):
-        return None, []
-    want = ["diameter_source", "spectral_type_source", "pipeline_version",
-            "catalog_date"]
-    header = pd.read_csv(CATALOG, nrows=0).columns
-    have = [col for col in want if col in header]
-    missing = [col for col in want if col not in header]
-    from samebytes.frames import read_exact
-    df = read_exact(CATALOG, usecols=have, dtype={"designation": str})
-    return df, missing
-
-
-def catalog_identity(df):
-    """The (pipeline_version, catalog_date) this catalog was built as."""
-    def one(col):
-        """The single stamp value a provenance column should carry."""
-        if col not in df.columns:
-            return None
-        vals = df[col].dropna().unique()
-        return str(vals[0]) if len(vals) == 1 else None
-    return one("pipeline_version"), one("catalog_date")
-
-
-def check_provenance(df) -> bool:
-    """The provenance columns' domains are closed, and the census still holds.
+def check_provenance(manifest) -> bool:
+    """Every provenance label in the pinned release is one the readers here know.
 
     WHY THIS ONE SURVIVED WHEN 6 AND 7 DID NOT.  Whether the build is right is
     AsteroidCatalog's question, gated before it publishes.  Whether THIS
-    pipeline can read what the build wrote is ours: the worked calculation
-    branches on `diameter_source` to decide which derivation to print, and the
-    dashboard's provenance panel sorts `spectral_type_source` into measured
-    and inferred.  A label neither knows is a body both would describe wrongly,
-    and nothing else here would notice.  Data contract 1.4.0 added two:
-    `derived_mass` and `orbit`; 1.13.0 two more, `derived_h_gaia_class_albedo`
-    and `gaia_placeholder`, which the worksheet and the dashboard learned in
-    master v1.89.0.
+    pipeline can read what the build wrote is ours: see KNOWN_LABELS.  Data
+    contract 1.4.0 added two labels and 1.13.0 two more, and nothing else here
+    would have noticed.
 
-    The counts are compared only against the catalog identity they were taken
-    from; see `CENSUS`.  A different build is reported, not failed, because
-    re-running Stage 1 is a legitimate act that necessarily moves every one of
-    them.
+    The release counts them in its manifest (since `data-2026-12-03b`), so this
+    is known before anything is installed.  One that does not say, or whose
+    counts leave bodies out, has not been checked, and that is a failure.
     """
-    domains = {
-        "diameter_source": {"measured", "derived_h_measured_albedo",
-                            "derived_h_taxonomy_albedo",
-                            "derived_h_orbit_albedo", "derived_mass",
-                            # data contract 1.13.0: H and the albedo of
-                            # a Gaia DR4 placeholder class
-                            "derived_h_gaia_class_albedo",
-                            "none"},
-        "spectral_type_source": {"source", "tholen", "albedo",
-                                 "albedo_assumed", "orbit", "unknown",
-                                 # 1.13.0: AsteroidCatalog's four-class
-                                 # reading of a Gaia DR4 spectrum
-                                 "gaia_placeholder"},
-    }
-    bad = []
-    for col, allowed in domains.items():
-        if col not in df.columns:
+    labels, bad = manifest.get("labels") or {}, []
+    for col, known in KNOWN_LABELS.items():
+        counts = labels.get(col)
+        if not counts:
+            bad.append("the manifest does not count %s" % col)
             continue
-        seen = set(df[col].dropna().astype(str).unique())
-        for extra in sorted(seen - allowed):
-            bad.append("%s carries %r, which is outside its documented domain"
-                       % (col, extra))
-
-    stamp, date = catalog_identity(df)
-    expect = CENSUS.get((stamp, date))
-    if expect is None:
-        # 🚨  The domain findings are printed HERE too.  This branch used to
-        # announce "domains clean" whatever `bad` held and return the failure
-        # silently, so a new label failed the run without saying why.
-        print("8. provenance    domains %s; census NOT compared, this is "
-              "catalog %s / %s"
-              % ("clean" if not bad else "%d wrong" % len(bad), stamp, date))
-        for b in bad:
-            print("     ! " + b)
-        for col in domains:
-            if col in df.columns:
-                counts = df[col].value_counts(dropna=False)
-                print("     %s: %s" % (col, ", ".join(
-                    "%s %d" % (k, v) for k, v in counts.items())))
-        return not bad
-
-    if len(df) != expect["rows"]:
-        bad.append("row count %d, the census for %s / %s says %d"
-                   % (len(df), stamp, date, expect["rows"]))
-    for col, wanted in expect.items():
-        if col == "rows" or col not in df.columns:
-            continue
-        counts = df[col].value_counts(dropna=False).to_dict()
-        for label, n in wanted.items():
-            got = int(counts.get(label, 0))
-            if got != n:
-                bad.append("%s[%s] = %d, census says %d" % (col, label, got, n))
-    print("8. provenance    domains closed and the census reproduces "
-          "(catalog %s / %s), %d wrong" % (stamp, date, len(bad)))
+        bad += ["%s carries %r on %d bodies, and nothing here knows it"
+                % (col, label, counts[label]) for label in sorted(set(counts) - known)]
+        if sum(counts.values()) != manifest.get("rows"):
+            bad.append("%s is counted for %s of %s bodies"
+                       % (col, sum(counts.values()), manifest.get("rows")))
+    print("8. provenance    %d labels, %d wrong"
+          % (sum(len(v) for v in labels.values()), len(bad)))
     for b in bad:
         print("     ! " + b)
+    for col, counts in labels.items():
+        print("     %s: %s" % (col, ", ".join(
+            "%s %d" % (k, n) for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))))
     return not bad
 
 
 def main() -> int:
     """Run every check and return the process exit code.
 
-    Check 1 always runs; it needs the network, not the catalog.
-    Checks 3, 4 and 8 need an installed catalog and say what would make
-    them run when it is absent, which on CI is always, because
-    `asteroid_pipeline/` is gitignored in full.
+    Checks 1 and 8 need the network and not the catalog.  3 and 4 need an
+    installed catalog and say what would make them run when it is absent,
+    which on CI is always, because `asteroid_pipeline/` is gitignored in full.
     """
     print("=" * 70)
     print("  STAGE 1 VERIFICATION  -  the pinned catalog release, installed")
@@ -530,9 +320,10 @@ def main() -> int:
     manifest, why = fetch_release(c)
     results = [tree_ok, check_release(c, manifest, why)]
 
-    if not os.path.isfile(CATALOG):
-        print("3,4,8. catalog   SKIPPED, no catalog at")
-        print("       %s" % CATALOG)
+    catalog = installed(c, "catalog_filename")
+    if not os.path.isfile(catalog):
+        print("3,4. catalog     SKIPPED, no catalog at")
+        print("       %s" % catalog)
         print("     These read the catalog Stage 1 installs.  Install it with")
         print("       py run_pipeline.py --stages 1")
         print("     which downloads the pinned release and checks its sha256.")
@@ -543,13 +334,10 @@ def main() -> int:
             with io.open(mpath, encoding="utf-8") as fh:
                 local = json.load(fh)
         results.append(check_bytes(c, local))
-        df, missing = read_catalog()
-        if missing:
-            print("     (catalog predates %d column(s): %s)"
-                  % (len(missing), ", ".join(missing)))
         if local is not None:
-            results.append(check_stamps(df, local))
-        results.append(check_provenance(df))
+            results.append(check_stamps(c, local))
+    if manifest is not None:
+        results.append(check_provenance(manifest))
 
     print("-" * 70)
     if all(results):
@@ -558,8 +346,8 @@ def main() -> int:
         # count leaves out results[0], the tree check, which has no number:
         # it read "7 checks" over six numbered ones.
         print("  OK  STAGE 1 VERIFIED - %d checks%s"
-              % (len(results) - 1, "" if os.path.isfile(CATALOG) else
-                 "; 3, 4 and 8 SKIPPED (no installed catalog)"))
+              % (len(results) - 1, "" if os.path.isfile(catalog) else
+                 "; 3 and 4 SKIPPED (no installed catalog)"))
         return 0
     print("  *** NOT VERIFIED *** - see the failing check above")
     return 1

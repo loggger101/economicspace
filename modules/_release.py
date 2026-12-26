@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """Installing a published release: download, check every byte, then install.
 
-Two stages here install someone else's published output rather than building
-their own.  Stage 1 installs an AsteroidCatalog `data-*` release, Stage 2 a
-spacevalue `prices-*` release, and both follow one rule: nothing on disk
-changes until every downloaded byte has matched the release's manifest.  The
-pieces of that rule both of them use live here, once.
+Stage 1 installs an AsteroidCatalog `data-*` release rather than building its
+own catalog, by one rule: nothing on disk changes until every downloaded byte
+has matched the release's manifest.  The pieces of that rule that know nothing
+of catalogs live here.  Stage 2 follows the same rule through spacevalue's
+installer (`spacevalue.install_release`), and used these until it had one.
 
-What each stage keeps for itself is what differs: which assets it needs, the
-contract it checks the manifest against, and the words it fails with, which
-name its own config field and its own releases page.
+What Stage 1 keeps for itself: which assets it needs, the contract it checks
+the manifest against, and the words it fails with, which name its own config
+field and its own releases page.
 """
 
 import hashlib
