@@ -8,6 +8,8 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO)
+import ui_meta                                     # noqa: E402
 
 # An interpreter without the engine, as every one is on the day it pulls the
 # version that needs it: the package appears when it is asked for.
@@ -35,3 +37,11 @@ def test_the_dashboard_installs_what_it_reads_settings_from():
                          capture_output=True, text=True, timeout=120)
     assert ran.returncode == 0, ran.stderr[-600:]
     assert "calc" in ran.stdout
+
+
+def test_every_config_is_in_the_file_named_for_it():
+    """The help comes back empty, and says nothing, from a file without the class."""
+    for sources in ui_meta.CONFIG_SOURCES.values():
+        for path, name in sources:
+            with open(path, encoding="utf-8") as fh:
+                assert "\nclass %s" % name in fh.read(), (path, name)
