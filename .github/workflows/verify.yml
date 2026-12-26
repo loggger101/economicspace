@@ -89,6 +89,17 @@ jobs:
       - name: Fetch the tags the older notes are at
         run: git fetch --depth=1 --no-tags origin 'refs/tags/notes-*:refs/tags/notes-*'
 
+      # The runner installs its own system's engine and no other, so a wrong
+      # checksum on another line would only be met by the person whose run it
+      # makes the slow one.
+      - name: Engine files are the ones their lines name
+        run: |
+          grep -o 'https://[^ ]*[.]whl#sha256=[0-9a-f]*' requirements-rust.txt |
+          while IFS='#' read -r url sum; do
+            echo "$url"
+            curl -sSfL --retry 3 "$url" | sha256sum | grep -q "^${sum#sha256=} "
+          done
+
       - name: Documentation checks
         run: python verify_docs.py
 

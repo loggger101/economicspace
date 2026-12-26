@@ -64,8 +64,8 @@ WORKDIR /work
 #
 # samebytes (requirements-verify.txt) is the toolkit the harnesses and
 # platform_check.py run on, and requirements-rust.txt is Stage 4's Rust engine,
-# a ready-made file for either architecture; installed here so that neither
-# `./run.sh platform` nor the first run fetches anything inside the image.
+# a ready-made file for either architecture; installed here so that no container
+# has a package left to fetch.
 COPY requirements-lock.txt requirements.txt requirements-verify.txt \
      requirements-rust.txt ./
 RUN python -m pip install --no-cache-dir --upgrade pip \

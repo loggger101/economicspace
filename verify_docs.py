@@ -661,6 +661,15 @@ def spelled_pin_counts(text: str, package: str, packages: List[str]) -> List[str
     return words
 
 
+# The engine files a spacemission release carries: how a name ends, and the system
+# its line must be for.
+ENGINE_FILES = {
+    "win_amd64": 'sys_platform == "win32" and platform_machine == "AMD64"',
+    "manylinux_2_28_x86_64": 'sys_platform == "linux" and platform_machine == "x86_64"',
+    "manylinux_2_28_aarch64": 'sys_platform == "linux" and platform_machine == "aarch64"',
+}
+
+
 def rust_pin_findings(root: str) -> List[str]:
     """requirements-rust.txt's engines, against the spacemission pinned here.
 
@@ -668,6 +677,7 @@ def rust_pin_findings(root: str) -> List[str]:
     a build of its source.  One of another release is an engine the model beside
     it does not use, so every run would be the slow one.  `docs.pins` cannot read
     these lines, because it takes the `#subdirectory=` for part of the tag.
+    A checksum that is not its file's is CI's to find (verify.yml downloads each).
     """
     texts, bad = {}, []
     for rel in ("requirements.txt", "requirements-rust.txt"):
@@ -684,13 +694,23 @@ def rust_pin_findings(root: str) -> List[str]:
         return ["requirements.txt must pin spacemission once; found %d" % len(tags)]
     repo, tag = "https://github.com/loggger101/spacemission", re.escape(tags[0])
     good = re.compile(
-        r"es_core @ (?:%s/releases/download/%s/es_core-%s-[\w-]+\.whl#sha256=[0-9a-f]{64}"
-        r"|git\+%s@%s#subdirectory=rust/es_core) ; \S" % (repo, tag, tag[1:], repo, tag))
+        r"es_core @ (?:%s/releases/download/%s/es_core-%s-cp\d+-abi3-(\w+)\.whl"
+        r"#sha256=([0-9a-f]{64})"
+        r"|git\+%s@%s#subdirectory=rust/es_core) ; (\S.*)" % (repo, tag, tag[1:], repo, tag))
     lines = [line for line in texts["requirements-rust.txt"].splitlines()
              if line.strip() and not line.startswith("#")]
     bad = ["requirements-rust.txt: not es_core at %s, by a file with its sha256 or from "
            "source: %s" % (tags[0], line) for line in lines if not good.match(line)]
-    return bad or ([] if lines else ["requirements-rust.txt installs no engine"])
+    if bad or not lines:
+        return bad or ["requirements-rust.txt installs no engine"]
+    files = [found.groups() for found in map(good.match, lines) if found.group(1)]
+    bad = ["requirements-rust.txt: the file for %s is offered to another system: %s"
+           % (name, marker) for name, _sha, marker in files if marker != ENGINE_FILES.get(name)]
+    bad += ["requirements-rust.txt has no file for %s" % name
+            for name in ENGINE_FILES if name not in [found[0] for found in files]]
+    sums = [found[1] for found in files]
+    return bad + ["requirements-rust.txt: two files have the sha256 %s" % one
+                  for one in sorted(set(sums)) if sums.count(one) > 1]
 
 
 def launcher_option_findings(root: str) -> List[str]:

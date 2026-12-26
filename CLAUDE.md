@@ -269,12 +269,13 @@ checkout; its own CLAUDE.md has the rules for editing it.
 lists every file it touched.
 
 1. spacecost: `DELIVERY_CHAINS`, `DOWNLEG_DEPARTURE_DV_M_S`, the `TYPED`
-   register for any typed burn, tests; release and repin.
-2. spacevalue: `_DESTINATION_NOTES`, a decided `IN_SPACE_UTILITY_BY_DESTINATION`
-   row (an omission silently means the base profile), and an
-   `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space destinations); then a
-   package release (its tests hold PRICING.md's tables to the code)
-   and a `prices-*` release, and repins of both here.
+   register for any typed burn, tests; then a release, repinned here only with
+   step 2's, because spacevalue refuses a spacecost whose destinations are not its own.
+2. spacevalue: `_DESTINATION_NOTES`, `_FREIGHT_USD_PER_KG`, a decided
+   `IN_SPACE_UTILITY_BY_DESTINATION` row (an omission silently means the base
+   profile), and an `IN_SPACE_ANNUAL_DEMAND_KG` row (asserted for in-space
+   destinations); then a package release (its tests hold PRICING.md's tables to
+   the code) and a `prices-*` release, and repins of both here.
 3. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
    check 17 holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a
    name they lack), its return legs in the per-asteroid Delta-v table, capture

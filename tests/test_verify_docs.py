@@ -6,6 +6,7 @@ whole, on every push, by CI.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -71,6 +72,33 @@ def test_a_line_that_is_neither_a_checked_file_nor_the_pinned_build_is_named(roo
     path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
     found = verify_docs.rust_pin_findings(str(root))
     assert len(found) == 1 and "from source" in found[0]
+
+
+@pytest.mark.parametrize("old, new", [
+    ('"win32" and platform_machine == "AMD64"', '"linux" and platform_machine == "x86_64"'),
+    ('platform_machine == "aarch64"', 'platform_machine == "arm64"')])
+def test_a_file_offered_to_another_system_is_named(root, old, new):
+    edit(root / "requirements-rust.txt", old, new)
+    found = verify_docs.rust_pin_findings(str(root))
+    assert len(found) == 1 and "another system" in found[0]
+
+
+@pytest.mark.parametrize("ending", ["win_amd64", "manylinux_2_28_x86_64", "manylinux_2_28_aarch64"])
+def test_a_system_whose_file_is_not_listed_is_named(root, ending):
+    path = root / "requirements-rust.txt"
+    path.write_text("".join(line for line in path.read_text(encoding="utf-8").splitlines(True)
+                            if ending + ".whl" not in line), encoding="utf-8")
+    found = verify_docs.rust_pin_findings(str(root))
+    assert len(found) == 1 and ending in found[0]
+
+
+def test_one_checksum_on_two_files_is_named(root):
+    path = root / "requirements-rust.txt"
+    text = path.read_text(encoding="utf-8")
+    first, second = re.findall("sha256=([0-9a-f]{64})", text)[:2]
+    path.write_text(text.replace(first, second), encoding="utf-8")
+    found = verify_docs.rust_pin_findings(str(root))
+    assert len(found) == 1 and second in found[0]
 
 
 def test_an_engine_nobody_can_install_is_named(root):

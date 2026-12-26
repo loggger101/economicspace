@@ -361,7 +361,7 @@ changes here.
   `requirements-rust.txt`, is installed when Stage 4 first loads and after each
   repin. It was a build from source that needed a Rust toolchain. Without a file
   for the system, or without a network, the run is in Python and says so.
-- **A first run starts on a computer with nothing but Python.** Stage 1 imported
+- **A first run starts on a computer with nothing but Python and git.** Stage 1 imported
   `requests` before it had installed anything, so without it no stage did:
   the run stopped at `No module named '_release'`. From an empty environment,
   `run_pipeline.py --preset quick` now installs its packages and the engine,
@@ -374,7 +374,11 @@ changes here.
   three fields added below are new.
 - **A run is refused for more, before it starts**: an input that has no rows, or
   that cannot be read, or a composition table of another build than its catalog.
-  `--check-inputs` marks those `[BAD]` and says why.
+  `--check-inputs` marks those `[BAD]` and says why. It lists every file now
+  whichever stages are named: with no `--stages` it listed none, and said
+  "All present" of an empty folder.
+- **The launcher's banner names the catalog the run reads.** Without Stage 1 it named
+  the pinned release, whatever was on disk.
 - **`verify_stage1.py` check 8 reads the labels from the release's manifest**, which
   counts them since this release, so it runs in CI and no longer reads the catalog.
 - **README's settings table keeps the settings that are the pipeline's**; the 42 of
@@ -386,8 +390,9 @@ the whole catalog) and this one, each running Stage 4 on the same 4,000 bodies a
 and 38 s. Stages 2 and 3 write the same tables. spacemission's changelog has the
 same comparison over all eight destinations.
 
-**When you update.** Stage 1 says that another release is on disk until it is run
-once; the catalog there goes on working, and gives the same results. An engine
+**When you update.** The catalog on disk goes on working, and gives the same results.
+The launcher's banner names it, with the pinned release beside it, until Stage 1 is
+run, and Stage 1 asks before it replaces one form of the catalog with the other. An engine
 built from source before this is replaced by itself. `spacevalue_cargo_rs`, which
 was built beside it, is read by nothing now: `pip uninstall spacevalue_cargo_rs`.
 

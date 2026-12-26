@@ -141,7 +141,7 @@ class CatalogConfig:
                              "/releases/download")
 
     # Seconds to wait on any one HTTP request before giving up.  The catalog
-    # asset is a few hundred MB, but this bounds a stall, not the transfer.
+    # asset is 140 MB, or 350, but this bounds a stall, not the transfer.
     request_timeout: int = 300
 
     # ─── OUTPUT  (where the CSVs land) ───────────────────────────────────────
@@ -281,6 +281,25 @@ def installed_manifest(config: "CatalogConfig" = CONFIG) -> Optional[dict]:
     return manifest if isinstance(manifest, dict) else None
 
 
+def _files_in_place(config: "CatalogConfig") -> Optional[list]:
+    """[(path, its size and sha256)] of the pinned release's catalog, in the form
+    asked for, when each is there at its size; else None."""
+    manifest = installed_manifest(config)
+    if manifest is None or manifest.get("release_tag") != config.catalog_release:
+        return None
+    files = [(os.path.join(config.output_dir, name), entry)
+             for _asset, name, entry in catalog_files(config, manifest)]
+    return files if all(entry is not None and os.path.isfile(path)
+                        and os.path.getsize(path) == entry["bytes"]
+                        for path, entry in files) else None
+
+
+def release_in_place(config: "CatalogConfig" = CONFIG) -> bool:
+    """Is the pinned release what is installed, in the form asked for, going by
+    the record and the sizes?  What can be asked before every run."""
+    return _files_in_place(config) is not None
+
+
 def release_on_disk(config: "CatalogConfig" = CONFIG) -> bool:
     """Is the pinned release what is installed, byte for byte, in the form asked for?
 
@@ -288,16 +307,9 @@ def release_on_disk(config: "CatalogConfig" = CONFIG) -> bool:
     beside a CSV that has since been edited or half-copied would otherwise
     vouch for bytes it never saw.
     """
-    manifest = installed_manifest(config)
-    if manifest is None or manifest.get("release_tag") != config.catalog_release:
-        return False
-    for _asset, name, entry in catalog_files(config, manifest):
-        path = os.path.join(config.output_dir, name)
-        if (entry is None or not os.path.isfile(path)
-                or os.path.getsize(path) != entry["bytes"]
-                or _catalog_sha256(path) != entry["sha256"]):
-            return False
-    return True
+    files = _files_in_place(config)
+    return files is not None and all(_catalog_sha256(path) == entry["sha256"]
+                                     for path, entry in files)
 
 
 def _load_taxonomy(config: "CatalogConfig"):

@@ -597,7 +597,7 @@ def _stage_minutes(key: str) -> float:
     _FULL_ROWS = run_times.MEASURED_CELL_ROWS
 
     if key == "catalog":
-        # Stage 1 installs a pinned release: a download of a few hundred MB,
+        # Stage 1 installs a pinned release: a download of 140 MB,
         # a decompress and two checksums the first time, and only a checksum
         # and the CSV read after that.  Neither depends on any dial, so this is
         # a flat prior for the cold case; the stage bar corrects it.
@@ -1204,7 +1204,8 @@ def render_sidebar() -> None:
     # not be the quieter of the two.
     _FETCHES = {
         "catalog":   "installs the pinned catalog release over the one on disk "
-                     "(a no-op when that release is already installed)",
+                     "(a no-op when that release is already installed "
+                     "with the same columns)",
         "mineral":   "installs the pinned price release's table for the "
                      "chosen destination over the one on disk",
         "transport": "rebuilds the reference tables from the recorded fuel "

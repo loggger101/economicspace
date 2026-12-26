@@ -148,7 +148,7 @@ PRESETS = {
 PIPELINE_DEFAULTS_PRESET = "full"
 
 STAGE_NAMES = {
-    1: "catalog (installs the pinned release; a few hundred MB the first time)",
+    1: "catalog (installs the pinned release; 140 MB the first time)",
     2: "mineral value",
     3: "transportation costs",
     4: "profitability (the long one)",
@@ -522,6 +522,14 @@ def check_defaults_preset(cfg) -> None:
           "run_pipeline.py.")
 
 
+def _catalog_read(cfg) -> str:
+    """The release of the catalog Stage 4 reads, by the record beside it."""
+    from modules import catalog
+    here = dataclasses.replace(cfg.catalog, output_dir=cfg.calc.input_dir)
+    return ((catalog.installed_manifest(here) or {}).get("release_tag")
+            or "one that names no release")
+
+
 def _unusable_inputs(cfg, stages) -> list:
     """[(path, stage, why)]: the tables this run would stop on, as the model says.
 
@@ -532,7 +540,7 @@ def _unusable_inputs(cfg, stages) -> list:
     return ready.unusable(cfg.calc, stages) if 4 in stages else []
 
 
-def report_inputs(cfg, stages) -> int:
+def report_inputs(cfg) -> int:
     """Print what Stage 4 needs, whether it is here, and how big it is.
 
     `--check-inputs`.  It exists because NONE of these files is in git: the
@@ -552,13 +560,11 @@ def report_inputs(cfg, stages) -> int:
     or unusable.
     """
     from spacemission import ready
-    why = {path: said for path, _stage, said in _unusable_inputs(cfg, stages)}
+    why = {path: said for path, _stage, said in _unusable_inputs(cfg, [4])}
     print()
     print("  Stage 4 reads these, and none of them is in git:")
     print()
     for _setting, path, stage in ready.inputs(cfg.calc):
-        if stage in stages:
-            continue
         name = os.path.basename(path)
         if path in why:
             print("    %-9s %-28s Stage %d   %s" % (
@@ -786,11 +792,13 @@ def print_banner(args, settings, cfg, stages) -> None:
             return "[default]"
         return "[default: %s]" % fmt(default)
 
+    # What the run reads: the release Stage 1 is about to install, or the one here.
+    catalog_read = cfg.catalog.catalog_release if 1 in stages else _catalog_read(cfg)
+
     lines = [
         ("Destination",  cfg.delivery_destination,
          mark(cfg.delivery_destination, d_dest, str)),
-        ("Catalog",      cfg.catalog.catalog_release,
-         mark(cfg.catalog.catalog_release, d_rel, str)),
+        ("Catalog",      catalog_read, mark(catalog_read, d_rel, str)),
         ("Stage 4 rows", fmt_rows(rows),
          mark(rows, d_rows, fmt_rows)),
         ("Ore",          fmt_ore(settings["raw"]),
@@ -868,11 +876,15 @@ def overwrite_warning(cfg, stages) -> list:
             continue
         what, attr = _FETCHING_STAGES[stage]
         # Stage 1 downloads a pinned release: when that release is already
-        # installed it changes nothing, so there is nothing to ask about.
+        # installed, in the form asked for, it changes nothing, so there is
+        # nothing to ask about.
         if stage == 1:
-            installed = _installed_catalog_release(cfg)
-            if installed == cfg.catalog.catalog_release:
+            from modules import catalog
+            if catalog.release_in_place(cfg.catalog):
                 continue
+            installed = (catalog.installed_manifest(cfg.catalog) or {}).get("release_tag")
+            if installed == cfg.catalog.catalog_release:
+                installed += ", in another form or since changed"
             what = "%s %s (installed: %s)" % (what, cfg.catalog.catalog_release,
                                               installed or "no manifest")
         # Stage 2 likewise: the pinned release's table for this destination,
@@ -922,21 +934,6 @@ def _installed_price_table(cfg):
     except (OSError, ValueError):
         return None, None
     return rec.get("release_tag"), rec.get("destination")
-
-
-def _installed_catalog_release(cfg):
-    """The catalog release tag Stage 1 last installed, or None.
-
-    Read from the manifest Stage 1 writes beside the catalog. A catalog built
-    before Stage 1 downloaded releases has no manifest, and returns None.
-    """
-    import json
-    path = os.path.join(cfg.catalog.output_dir, cfg.catalog.manifest_filename)
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh).get("release_tag")
-    except (OSError, ValueError):
-        return None
 
 
 def confirm_overwrite(cfg, stages) -> bool:
@@ -1071,7 +1068,7 @@ def main() -> int:
     # Before the banner: this is a question about the disk, not a run, and the
     # banner describes a run that is not going to happen.
     if args.check_inputs:
-        return report_inputs(cfg, stages)
+        return report_inputs(cfg)
 
     print_banner(args, settings, cfg, stages)
 

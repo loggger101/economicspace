@@ -29,6 +29,9 @@ where every older note is, are in [versions.md](versions.md); the editing traps 
 
 ## Start here
 
+It needs [Python](https://www.python.org/downloads/) 3.12 or later and
+[git](https://git-scm.com/downloads), both on the PATH, and installs the rest itself.
+
 **Double-click `_START HERE.vbs`.** That is the whole answer on Windows: it
 opens the dashboard in your browser with no terminal window, and the small
 control panel it puts up is what you close when you are done.
@@ -486,7 +489,8 @@ wasted run.
 
 ### From source
 
-Python 3.12 or later, which Stage 4 needs (currently run on 3.14). Then:
+Python 3.12 or later, which Stage 4 needs (currently run on 3.14), and git, which
+pip installs the pinned packages with. Then:
 
 ```bash
 pip install -r requirements.txt
@@ -657,8 +661,8 @@ separate session, the raw ones gaining most because the native CSV writer
 ([master v1.99.8](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1998--calc-v1499)) and the catalog
 cache ([master v1.99.9](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1999--calc-v14910)) shortened
 the serial work in the parent process, which is a fixed cost per cell. With
-the cache set to a local directory (never a synced one: an entry is 1.6 GB
-or more, and it is unpickled), every run after the first loads a pickle of
+the cache set to a local directory (never a synced one: an entry is 0.6 GB,
+or 1.6 GB and more for a catalog with every column, and it is unpickled), every run after the first loads a pickle of
 the parsed catalog instead of parsing it, trusted only while the CSV's and
 the pickle's sha256 still match; every run12 cell loaded it.
 

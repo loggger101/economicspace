@@ -312,7 +312,7 @@ and is the part that is easy to miss:
 
 | | size |
 |---|---|
-| the inputs Stage 4 reads | 490 MB on `data-2026-12-03b`, nearly all of it the catalog; `run_pipeline.py --check-inputs` prints each file |
+| the inputs Stage 4 reads | 490 MB on `data-2026-12-03b`, nearly all of it the catalog; `./run.sh inputs` prints each file |
 | `profitability_catalog.csv`, rewritten per cell | 350-500 MB |
 | `campaign/cells/`, one gzipped archive per cell | 20 GB for the 28 cells of 2026-09; 8.1 GB for the twenty of 2026-08 |
 

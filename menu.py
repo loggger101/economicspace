@@ -41,7 +41,7 @@ HOURS = "%s; %s" % (run_times.cell_hours("cislunar"), run_times.cell_hours("eart
 MENU = (
     ("ui", "Dashboard", "open it in a browser  (recommended)"),
     ("quick", "Quick run", "all four stages, 400-row sample\n"
-     "(the first run downloads a few hundred MB)"),
+     "(the first run downloads 140 MB)"),
     ("rerun", "Quick re-run", "Stage 4 only, reuses the catalogs on disk"),
     ("standard", "Standard run", "Stage 4 only, 20,000-row sample"),
     ("full", "Full run", "THE PIPELINE DEFAULTS on every row:\n"
