@@ -353,8 +353,8 @@ here. Their changelogs say what each changed and how it was measured.
   file was ever affected.
 - **The eight full runs behind README's numbers can be downloaded** from
   [spaceruns](https://github.com/loggger101/spaceruns/releases/tag/results-run15): each
-  destination whole, about 500 MB, and as a small copy that opens in the browser. They
-  were on one machine only.
+  destination whole, 365 to 557 MB, and as a small copy, 93 to 140 MB, which is all
+  spaceview needs. They were on one machine only.
 - **`calc.py` in spacemission is the model and its search.** Reading the tables, checking
   them and writing the result are in files beside it.
 - **The dashboard works on a Streamlit after `use_container_width`.** Streamlit is
@@ -367,6 +367,11 @@ here. Their changelogs say what each changed and how it was measured.
 - **CITATIONS.md named the wrong authors for SsODNet's article**, which has to be cited
   as a condition of use. It is Berthier, Carry, Mahlke and Normand (2023), as
   AsteroidCatalog has it.
+
+**No number moves.** Stage 4 of master v1.109.0 and of this one write the same file to the
+byte for the same 4,000 bodies at `cislunar`; spacemission's changelog has the comparison
+over all eight destinations. From an empty environment, `run_pipeline.py --preset quick`
+has its results in 2 minutes, as before.
 
 **When you update**, the dashboard installs spaceview the first time it opens.
 
