@@ -46,37 +46,53 @@ def test_the_rust_pins_agree(root):
     assert verify_docs.rust_pin_findings(str(root)) == []
 
 
-@pytest.mark.parametrize("line, package", [
-    ("spacevalue@%s#subdirectory=rust/cargo_py", "spacevalue"),
-    ("spacemission@%s#subdirectory=rust/es_core", "spacemission")])
-def test_a_rust_build_from_another_tag_is_named(root, line, package):
-    tag = tag_of(package)
-    edit(root / "requirements-rust.txt", line % tag, line % "v0.0.1")
+@pytest.mark.parametrize("line, other", [
+    ("spacemission@%s#subdirectory=rust/es_core", "v0.0.1"),
+    ("/%s/es_core-{0}-cp312-abi3-win_amd64.whl", "v0.0.1"),
+    ("/{1}/es_core-%s-cp312-abi3-win_amd64.whl", "0.0.1"),
+    ("/%s/es_core-{0}-cp312-abi3-manylinux_2_28_aarch64.whl", "v0.0.1")])
+def test_an_engine_of_another_release_is_named(root, line, other):
+    tag = tag_of("spacemission")
+    line = line.format(tag[1:], tag)
+    edit(root / "requirements-rust.txt",
+         line % (tag if other[0] == "v" else tag[1:]), line % other)
     found = verify_docs.rust_pin_findings(str(root))
-    assert len(found) == 1 and "v0.0.1" in found[0] and tag in found[0]
+    assert len(found) == 1 and "0.0.1" in found[0] and tag in found[0]
 
 
-def test_an_engine_built_from_a_folder_is_named(root):
-    """`./rust/es_core` is what the line said while the engine lived here."""
+@pytest.mark.parametrize("old, new", [
+    ("#sha256=", "#md5="),                       # pip would take any file
+    ("es_core @ git+", "./rust/es_core #"),      # what it said while the engine was here
+    ("es_core @ git+", "another @ git+"),
+    ("-cp312-abi3-win", "0-cp312-abi3-win"),     # 0.3.00 is not 0.3.0
+    (" ; ", " # ")])                             # installed everywhere, so nowhere else
+def test_a_line_that_is_neither_a_checked_file_nor_the_pinned_build_is_named(root, old, new):
     path = root / "requirements-rust.txt"
-    lines = [l for l in path.read_text(encoding="utf-8").splitlines()
-             if not l.startswith("es_core ")]
-    path.write_text("\n".join(lines + ["./rust/es_core"]) + "\n", encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
     found = verify_docs.rust_pin_findings(str(root))
-    assert len(found) == 1 and "es_core" in found[0]
+    assert len(found) == 1 and "from source" in found[0]
+
+
+def test_an_engine_nobody_can_install_is_named(root):
+    path = root / "requirements-rust.txt"
+    path.write_text("".join(l for l in path.read_text(encoding="utf-8").splitlines(True)
+                            if l.startswith("#")), encoding="utf-8")
+    assert len(verify_docs.rust_pin_findings(str(root))) == 1
+
+
+@pytest.mark.parametrize("pins", [0, 2])
+def test_an_engine_needs_one_model_to_be_the_engine_of(root, pins):
+    path = root / "requirements.txt"
+    path.write_text("".join(line * (pins if line.startswith("spacemission @") else 1)
+                            for line in path.read_text(encoding="utf-8").splitlines(True)),
+                    encoding="utf-8")
+    found = verify_docs.rust_pin_findings(str(root))
+    assert len(found) == 1 and "found %d" % pins in found[0]
 
 
 def test_a_missing_file_is_a_finding(root):
     (root / "requirements-rust.txt").unlink()
     assert verify_docs.rust_pin_findings(str(root)) == ["requirements-rust.txt is missing"]
-
-
-def test_the_spacevalue_stage_4_needs_is_the_one_pinned_here(root, monkeypatch):
-    from spacemission import _runtime as engines
-    assert verify_docs.engine_pin_findings(str(root)) == []
-    monkeypatch.setattr(engines, "SPACEVALUE_TAG", "v0.0.1")
-    found = verify_docs.engine_pin_findings(str(root))
-    assert len(found) == 1 and "v0.0.1" in found[0] and tag_of("spacevalue") in found[0]
 
 
 def test_a_pin_count_is_read_across_a_line_break_and_for_its_own_package():

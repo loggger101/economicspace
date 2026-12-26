@@ -113,6 +113,9 @@ cmd_setup() {
       echo "  on.  ./run.sh platform says whether it still reproduces them."
     fi
   fi
+  # Stage 4's Rust engine, where there is a ready-made file for this machine.
+  # The first run would fetch it; and it never stops a setup, as it stops no run.
+  "$vpy" -c 'from modules import _runtime; _runtime.install_engine()'
   echo
   echo "  Done.  Two checks before anything long, in this order:"
   echo "      ./run.sh platform      can this host reproduce the arithmetic"

@@ -1,11 +1,15 @@
-# Rust for Stage 4 (the spacemission repository's rust/es_core/README.md).
-# Once both lines are installed, Stage 4 uses them by default (ECONOMICSPACE_RUST unset or auto);
-# ECONOMICSPACE_RUST=0 forces the Python path and =1 refuses to start without
-# Rust.  Never auto-installed: both lines build Rust, so they need a Rust
-# toolchain (rustup stable, and on Windows the MSVC Build Tools) and maturin.
-# Without them nothing changes: Stage 4 runs the Python path and says so.
-# After a repin of either, reinstall with --force-reinstall: a build whose
-# sizing-loop state no longer matches the installed spacemission is not used.
+# Stage 4's Rust engine (spacemission's rust/es_core/README.md): the same numbers
+# as the Python, many times faster, and used wherever it is installed.
+#
+# Nobody has to install it by hand.  Stage 4 fetches the file for this system the
+# first time it loads, and after a repin (modules/_runtime.py, install_engine),
+# and pip holds the file to the checksum on its line.  ECONOMICSPACE_RUST=0 runs
+# the Python and fetches nothing; =1 refuses to start without the engine.
+#
+# The first three lines are the files spacemission's release carries, each built
+# and tested by its CI on that system.  The last is for any other system, such as a
+# Mac: it builds from source, so it is only done when this file is asked for by
+# name, with a Rust toolchain (rustup) and maturin installed first:
 #
 #   pip install maturin==1.9.6
 #   CARGO_TARGET_DIR=$HOME/.cargo-target/es_core pip install -r requirements-rust.txt
@@ -13,7 +17,9 @@
 # (inside a synced folder the build fails with "output path is not a writable
 # directory" unless CARGO_TARGET_DIR points outside it.)
 #
-# Each line's tag is the one requirements.txt pins its repository at;
-# verify_docs.py check 7 holds them together.
-spacevalue_cargo_rs @ git+https://github.com/loggger101/spacevalue@v0.10.1#subdirectory=rust/cargo_py
-es_core @ git+https://github.com/loggger101/spacemission@v0.1.2#subdirectory=rust/es_core
+# Every line is the release requirements.txt pins spacemission at; verify_docs.py
+# check 7 holds them together.  The checksums are the release's own SHA256SUMS.
+es_core @ https://github.com/loggger101/spacemission/releases/download/v0.3.0/es_core-0.3.0-cp312-abi3-win_amd64.whl#sha256=cd462bcb42c441318ba70fe006f18dc8caf0b6b40c97127c00cf8eafb3268bb0 ; sys_platform == "win32" and platform_machine == "AMD64"
+es_core @ https://github.com/loggger101/spacemission/releases/download/v0.3.0/es_core-0.3.0-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=755e55d4640d79a442977eada09378362e5c387e2c6e485dc797912c7f901fab ; sys_platform == "linux" and platform_machine == "x86_64"
+es_core @ https://github.com/loggger101/spacemission/releases/download/v0.3.0/es_core-0.3.0-cp312-abi3-manylinux_2_28_aarch64.whl#sha256=c2b2775f5dd94b8320d918193021a5397a26709bd4c8737ac90f7d2a5f47062c ; sys_platform == "linux" and platform_machine == "aarch64"
+es_core @ git+https://github.com/loggger101/spacemission@v0.3.0#subdirectory=rust/es_core ; (sys_platform != "win32" or platform_machine != "AMD64") and (sys_platform != "linux" or platform_machine not in "x86_64 aarch64")

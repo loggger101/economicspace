@@ -110,8 +110,9 @@ def test_a_worker_imports_the_engine_and_not_this_repository(tmp_path):
                             capture_output=True, text=True, timeout=120)
     assert answer.returncode == 0, answer.stderr
     names = json.loads(answer.stdout.splitlines()[-1])
-    assert "spacemission.calc" in names and "spacevalue.cargo" in names
-    assert not [n for n in names if n.split(".")[0] in ("master", "modules", "ui", "spacecost")]
+    assert "spacemission.calc" in names
+    assert not [n for n in names
+                if n.split(".")[0] in ("master", "modules", "ui", "spacecost", "spacevalue")]
 
 
 def test_another_tag_is_reinstalled_or_named(monkeypatch):

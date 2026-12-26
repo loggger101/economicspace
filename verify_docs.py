@@ -192,10 +192,14 @@ CAMPAIGN_DOCS = [
 
 # The tests.  Prose a reader sees like the root scripts', and each reads
 # `master` by name, so checks 6 and 18 read them.
-TEST_PY = ["tests/test_decimals.py", "tests/test_menu.py",
-           "tests/test_results_view.py", "tests/test_run_times.py",
-           "tests/test_stage4_adapter.py", "tests/test_ui_meta.py",
-           "tests/test_verify_docs.py", "tests/test_verify_stage2.py"]
+TEST_PY = ["tests/conftest.py", "tests/test_catalog.py",
+           "tests/test_decimals.py", "tests/test_engine.py",
+           "tests/test_first_run.py",
+           "tests/test_menu.py", "tests/test_mineral_value.py",
+           "tests/test_results_view.py", "tests/test_run_pipeline.py",
+           "tests/test_run_times.py", "tests/test_stage4_adapter.py",
+           "tests/test_ui_meta.py", "tests/test_verify_docs.py",
+           "tests/test_verify_stage2.py"]
 
 MODULES = {
     "catalog":   "modules/catalog.py",
@@ -640,15 +644,6 @@ def check_dashes() -> bool:
 
 
 # ---------------------------------------------------------------- 7. manifests
-_REQ = r"^%s\s*@\s*git\+https://github\.com/loggger101/%s@([^#\s]+)%s\s*$"
-
-
-def _tags(text: str, name: str, repo: str, folder: str = "") -> List[str]:
-    """The tags a requirements file installs `name` at, from `repo`'s git URL."""
-    where = re.escape("#subdirectory=" + folder) if folder else ""
-    return re.findall(_REQ % (re.escape(name), re.escape(repo), where), text, re.M)
-
-
 PIN_COUNT = re.compile(r"pin\s+is\s+typed\s+in\s+(\w+)\s+places|in\s+all\s+(\w+)\s+places",
                        re.I)
 
@@ -667,13 +662,12 @@ def spelled_pin_counts(text: str, package: str, packages: List[str]) -> List[str
 
 
 def rust_pin_findings(root: str) -> List[str]:
-    """requirements-rust.txt's two builds, against requirements.txt's tags.
+    """requirements-rust.txt's engines, against the spacemission pinned here.
 
-    `spacevalue_cargo_rs` is a folder of spacevalue and `es_core` a folder of
-    spacemission, so each must be built from the tag its repository is pinned
-    at: another one is a knapsack or a solver other than the Python beside it,
-    and nothing on the Python side would say so.  `docs.pins` cannot read
-    either line, because it takes the `#subdirectory=` for part of the tag.
+    Each line installs `es_core`: a file of that release, held to a checksum, or
+    a build of its source.  One of another release is an engine the model beside
+    it does not use, so every run would be the slow one.  `docs.pins` cannot read
+    these lines, because it takes the `#subdirectory=` for part of the tag.
     """
     texts, bad = {}, []
     for rel in ("requirements.txt", "requirements-rust.txt"):
@@ -684,34 +678,19 @@ def rust_pin_findings(root: str) -> List[str]:
             bad.append("%s is missing" % rel)
     if bad:
         return bad
-    for name, repo, folder in (("spacevalue_cargo_rs", "spacevalue", "rust/cargo_py"),
-                               ("es_core", "spacemission", "rust/es_core")):
-        want = _tags(texts["requirements.txt"], repo, repo)
-        got = _tags(texts["requirements-rust.txt"], name, repo, folder)
-        if len(want) != 1 or len(got) != 1:
-            bad.append("%s: requirements.txt must pin %s once and requirements-rust.txt "
-                       "install this once, from that repository's git URL with "
-                       "#subdirectory=%s; found %d and %d"
-                       % (name, repo, folder, len(want), len(got)))
-        elif got != want:
-            bad.append("requirements-rust.txt builds %s at %s; requirements.txt pins "
-                       "%s at %s" % (name, got[0], repo, want[0]))
-    return bad
-
-
-def engine_pin_findings(root: str) -> List[str]:
-    """The spacevalue Stage 4 was measured with, against the one pinned here.
-
-    spacemission refuses to import beside any other, so a repin of spacevalue
-    alone would stop every run at its first line.  Here it is a line in a
-    checker instead: spacemission moves first, and this repository repins both.
-    """
-    from spacemission import _runtime as engine
-    pinned = _tags(read(os.path.join(root, "requirements.txt")), "spacevalue", "spacevalue")
-    if pinned == [engine.SPACEVALUE_TAG]:
-        return []
-    return ["requirements.txt pins spacevalue at %s and the installed spacemission "
-            "needs %s" % (", ".join(pinned) or "no tag", engine.SPACEVALUE_TAG)]
+    tags = re.findall(r"^spacemission @ git\+https://github\.com/loggger101/spacemission"
+                      r"@(\S+)$", texts["requirements.txt"], re.M)
+    if len(tags) != 1:
+        return ["requirements.txt must pin spacemission once; found %d" % len(tags)]
+    repo, tag = "https://github.com/loggger101/spacemission", re.escape(tags[0])
+    good = re.compile(
+        r"es_core @ (?:%s/releases/download/%s/es_core-%s-[\w-]+\.whl#sha256=[0-9a-f]{64}"
+        r"|git\+%s@%s#subdirectory=rust/es_core) ; \S" % (repo, tag, tag[1:], repo, tag))
+    lines = [line for line in texts["requirements-rust.txt"].splitlines()
+             if line.strip() and not line.startswith("#")]
+    bad = ["requirements-rust.txt: not es_core at %s, by a file with its sha256 or from "
+           "source: %s" % (tags[0], line) for line in lines if not good.match(line)]
+    return bad or ([] if lines else ["requirements-rust.txt installs no engine"])
 
 
 def launcher_option_findings(root: str) -> List[str]:
@@ -931,10 +910,9 @@ def check_manifests() -> bool:
                    "found: %s" % (", ".join("%s in %s" % (ref, rel)
                                            for rel, ref in sb_hits) or "none"))
 
-    # THE PINS BETWEEN PACKAGES: the Rust builds against the Python beside
-    # them, and Stage 4's own spacevalue against ours.
-    n += 2
-    bad += rust_pin_findings(REPO) + engine_pin_findings(REPO)
+    # Stage 4's engine against the Stage 4 pinned beside it.
+    n += 1
+    bad += rust_pin_findings(REPO)
 
     # THE CATALOG RELEASE PIN, `CatalogConfig.catalog_release`.  Typed once in
     # code, and stated in prose wherever a reader is told which catalog the

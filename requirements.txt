@@ -6,11 +6,11 @@
 # `spacecost` holds Stage 3's reference tables, which used to live in
 # modules/transportation.py, and the recorded fuel quotes Stage 3 prices from.
 # `spacevalue` is Stage 2's pricing, which used to be modules/mineral_value.py:
-# Stage 2 installs its published price releases and re-exports its tables, and
-# Stage 4 imports its cargo valuation (`spacevalue.cargo`, calc 1.33.0 on).
+# Stage 2 has it install one of its published price releases, and re-exports its
+# tables.
 # `spacemission` is Stage 4 itself, the mission search and the cost cascade,
-# which used to be modules/calc.py; it needs the spacevalue pinned here and
-# refuses any other.
+# which used to be modules/calc.py.  It needs none of the others.  Its Rust
+# engine is a file of its own: requirements-rust.txt.
 # None is on PyPI yet, so each is pinned to a TAGGED git ref; an untagged
 # URL would change what a fresh install gets without anything here moving.
 # Their table sizes are not spelled here: the stage banners print them.
@@ -33,5 +33,5 @@ pandas<3.1
 numpy
 tqdm
 spacecost @ git+https://github.com/loggger101/spacecost@v0.24.0
-spacevalue @ git+https://github.com/loggger101/spacevalue@v0.10.1
-spacemission @ git+https://github.com/loggger101/spacemission@v0.1.2
+spacevalue @ git+https://github.com/loggger101/spacevalue@v0.11.0
+spacemission @ git+https://github.com/loggger101/spacemission@v0.3.0

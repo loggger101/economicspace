@@ -6,6 +6,8 @@
     DEFAULT_OUTPUT_DIR   where every stage reads and writes unless told not to
     install()            pip-installs what a module is missing, and holds a
                          git-pinned package to its tag
+    install_engine()     Stage 4's Rust, where there is a ready-made file of it
+                         for this system; a run needs none
     decimals_problem()   whether this pandas reads a CSV's decimals as the one
                          behind the recorded numbers did
     confirm_overwrite()  what a fetching stage asks before it overwrites the
@@ -30,6 +32,9 @@ import os
 import re
 import subprocess
 import sys
+import sysconfig
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # -----------------------------------------------------------------------------
 # CONSOLE ENCODING
@@ -88,8 +93,8 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 # holds them all.
 PIP_SPEC = {
     "spacecost": "git+https://github.com/loggger101/spacecost@v0.24.0",
-    "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.10.1",
-    "spacemission": "git+https://github.com/loggger101/spacemission@v0.1.2",
+    "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.11.0",
+    "spacemission": "git+https://github.com/loggger101/spacemission@v0.3.0",
 }
 
 # samebytes, the toolkit behind tree_check.py, platform_check.py and
@@ -101,9 +106,7 @@ PIP_SPEC = {
 # requirements.txt or of check 7's typed copies; check 7 holds it to that one
 # line instead.  No file, or no single such line, means it is not pinned here,
 # and the harness says so.
-_VERIFY_REQUIREMENTS = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "requirements-verify.txt")
+_VERIFY_REQUIREMENTS = os.path.join(_ROOT, "requirements-verify.txt")
 
 
 def _read_pin(path, pkg):
@@ -133,9 +136,8 @@ def _requirement(pkg):
 
     The bare name when the file or the line is not there.
     """
-    path = os.path.join(os.path.dirname(_VERIFY_REQUIREMENTS), "requirements.txt")
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(os.path.join(_ROOT, "requirements.txt"), encoding="utf-8") as fh:
             lines = [line.strip() for line in fh]
     except OSError:
         return pkg
@@ -326,6 +328,61 @@ def install(required):
 
 
 # -----------------------------------------------------------------------------
+# THE RUST ENGINE
+# -----------------------------------------------------------------------------
+# Stage 4 gives the same numbers without `es_core`, many times slower, so this
+# is the one package nothing here insists on.  It is fetched all the same: a
+# spacemission uses the engine of its own release and no other, so without this
+# every repin would leave a machine on the slow path until somebody read why.
+# requirements-rust.txt has a line for each system there is a ready-made file
+# for, and a file's name says which system that is.
+
+_ENGINE_FILE = re.compile(
+    r"^es_core @ (https://\S+/es_core-([^-/]+)-cp\d+-abi3-(?:many)?(win|linux)_"
+    r"(?:\d+_\d+_)?(\w+)\.whl#sha256=[0-9a-f]{64}) ;", re.M)
+
+
+def _engine_file():
+    """(address, version) of the engine that is ready made for this system, or None."""
+    try:
+        with open(os.path.join(_ROOT, "requirements-rust.txt"), encoding="utf-8") as fh:
+            files = _ENGINE_FILE.findall(fh.read())
+    except OSError:
+        return None
+    here = tuple(sysconfig.get_platform().split("-", 1))
+    return next((found[:2] for found in files if found[2:] == here), None)
+
+
+def install_engine():
+    """Install the pinned spacemission's own engine, if there is a file for this system.
+
+    Never fatal.  A worker has nothing to fetch: its parent has been here.
+    """
+    found = _engine_file()
+    if (found is None or os.environ.get("ECONOMICSPACE_RUST", "").strip() == "0"
+            or os.environ.get("ASTEROID_PIPELINE_WORKER")):
+        return
+    address, want = found
+    try:
+        if metadata.version("es_core") == want:
+            return
+    except metadata.PackageNotFoundError:
+        pass
+    print(f"PKG  Installing Stage 4's Rust engine, es_core {want} ...")
+    try:
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "-q", "--no-deps",
+             "--force-reinstall", "--retries", "1", "--timeout", "15", address])
+    except (OSError, subprocess.CalledProcessError):
+        print("WARNING  It could not be installed, so Stage 4 runs in Python: the same\n"
+              "  numbers, many times slower.  To try by hand:\n"
+              "      pip install -r requirements-rust.txt")
+        return
+    importlib.invalidate_caches()
+    print(f"OK  es_core {want} installed")
+
+
+# -----------------------------------------------------------------------------
 # OVERWRITE GUARD
 # -----------------------------------------------------------------------------
 # Stages 1-3 write over the inputs every Stage 4 baseline and every
@@ -386,11 +443,9 @@ def source_commit():
     `dirty` is True when tracked files differ from the commit, since a result
     from uncommitted code is not reproduced by checking the commit out.
     """
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
     def git(*args):
         """One git command in this checkout; its stdout, stripped."""
-        return subprocess.run(["git", "-C", root] + list(args),
+        return subprocess.run(["git", "-C", _ROOT] + list(args),
                               capture_output=True, text=True, timeout=20,
                               check=True).stdout.strip()
 
