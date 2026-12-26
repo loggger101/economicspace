@@ -94,7 +94,7 @@ DEFAULT_OUTPUT_DIR = (os.environ.get("ASTEROID_PIPELINE_OUTPUT_DIR")
 PIP_SPEC = {
     "spacecost": "git+https://github.com/loggger101/spacecost@v0.24.0",
     "spacevalue": "git+https://github.com/loggger101/spacevalue@v0.11.0",
-    "spacemission": "git+https://github.com/loggger101/spacemission@v0.3.0",
+    "spacemission": "git+https://github.com/loggger101/spacemission@v0.4.0",
 }
 
 # samebytes, the toolkit behind tree_check.py, platform_check.py and
@@ -106,7 +106,13 @@ PIP_SPEC = {
 # requirements.txt or of check 7's typed copies; check 7 holds it to that one
 # line instead.  No file, or no single such line, means it is not pinned here,
 # and the harness says so.
-_VERIFY_REQUIREMENTS = os.path.join(_ROOT, "requirements-verify.txt")
+#
+# spaceview, the dashboard's Results page, is arranged the same way, on its line
+# in requirements-ui.txt: ui.py alone installs it, since it brings Streamlit.
+_READ_PINS = {
+    "samebytes": os.path.join(_ROOT, "requirements-verify.txt"),
+    "spaceview": os.path.join(_ROOT, "requirements-ui.txt"),
+}
 
 
 def _read_pin(path, pkg):
@@ -126,9 +132,10 @@ def _read_pin(path, pkg):
     return found[0] if len(found) == 1 else None
 
 
-_SAMEBYTES_SPEC = _read_pin(_VERIFY_REQUIREMENTS, "samebytes")
-if _SAMEBYTES_SPEC:
-    PIP_SPEC["samebytes"] = _SAMEBYTES_SPEC
+for _pkg, _path in _READ_PINS.items():
+    _spec = _read_pin(_path, _pkg)
+    if _spec:
+        PIP_SPEC[_pkg] = _spec
 
 
 def _requirement(pkg):

@@ -20,9 +20,10 @@ under a heading of the same name (frozen 2026-10-17, read on demand at the tag
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
 | [`samebytes`](https://github.com/loggger101/samebytes) | the tree and host-parity checks the shims `tree_check.py` and `platform_check.py` hand over to, `verify_stage2.py`'s exact reader, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
 | [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and spacemission's CI runs its `--check` |
-| [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; it queues them on [`quietqueue`](https://github.com/loggger101/quietqueue), and the archives themselves stay in `campaign/cells/` |
+| [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; it queues them on [`quietqueue`](https://github.com/loggger101/quietqueue). The archives stay in `campaign/cells/`, and a published run's are on its release too |
 | [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) | builds and publishes the Stage 1 catalog |
-| [`starred-repos`](https://github.com/loggger101/starred-repos) | the audit of 17 external repos and its probes; `orbital.py` was taken from it |
+| [`starred-repos`](https://github.com/loggger101/starred-repos) | the audit of 17 external repos and its probes; spaceview's `orbital.py` was taken from it |
+| [`spaceview`](https://github.com/loggger101/spaceview) | the dashboard's Results page, which also opens any results file alone, and the small copy of one that spaceruns publishes; pinned by the one line in `requirements-ui.txt`, which `_runtime.install()` reads |
 
 **Keeping this file small is a rule, not a preference.** It quotes no
 measurement README carries (`verify_docs.py` check 12 fails on a
@@ -99,7 +100,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.50.1`, master `1.109.0` (checked by `verify_docs.py` check 2; the master
+calc `1.50.1`, master `1.110.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -320,7 +321,7 @@ lists every file it touched.
   first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
   `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
   Check 7 holds every package's copies together.
-- **Stage 4 is an adapter over spacemission, pinned to tag `v0.3.0`.** The pin is typed in
+- **Stage 4 is an adapter over spacemission, pinned to tag `v0.4.0`.** The pin is typed in
   five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
   prose in README, CITATIONS.md and this sentence. `requirements-rust.txt`
   names its engine's files at the same tag, each by the sha256 in that
@@ -415,7 +416,6 @@ repo on `sys.path`):
 |---|---|---|
 | `run_pipeline.py` | yes | headless CLI; `preflight()`, `check_defaults_preset()`, overwrite prompts |
 | `ui.py` | yes | Streamlit dashboard |
-| `results_view.py` | no | its Results page; given its paths, it imports nothing of the pipeline (`tests/test_results_view.py`), so it opens any archive: keep it that way |
 | `verify_stage1.py`, `verify_stage2.py` | no | the two installed releases |
 | `run.bat`, `run.sh` | no | find a Python and hand over to `menu.py`, the menu over the above; nothing may prompt once an argument is given (a scheduled job hangs on it) |
 | `_START HERE.vbs` | no | double-click entry; starts the dashboard with no console |
@@ -432,9 +432,8 @@ Launcher and dashboard traps:
 - `ui.py`: cached fetching stages default off; the destination selector seeds
   from the catalog on disk; presets come from `run_pipeline.apply_preset`;
   search mode replaces the tabs (a widget key is its storage key).
-  `results_view.py`: `usecols` intersects the header first; a blank name is
-  NaN, which is true, so read a cell through `_cell`. Altair: no `mark_bar` on a log scale (draws
-  nothing), and a layered chart needs `resolve_scale(color="independent")`.
+  `requirements-ui.txt`'s limits on Streamlit are the `width=` settings: 1.51 is
+  the first with all of them, and spaceview asks for the same.
 - The dashboard may run on a different interpreter from `py`
   (`.claude/launch.json` spells one out and rots); check `sys.executable`
   before concluding a package is missing.

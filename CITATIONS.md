@@ -53,8 +53,9 @@ Stage 3 reads. None is vendored here.
 Best-of-literature compilation: diameter, albedo, mass, density, rotation and
 taxonomy, and since catalog data contract 1.4.0 the first source for mass.
 
-> Berthier, J., Carry, B., Vachier, F., et al. (2023). *Astronomy &
-> Astrophysics.* SsODNet: Solar system Open Database Network.
+> Berthier, J., Carry, B., Mahlke, M., and Normand, J. (2023). SsODNet: Solar
+> system Open Database Network. *Astronomy & Astrophysics*, 671, A151.
+> https://doi.org/10.1051/0004-6361/202244878
 
 **The service asks explicitly**: "For any use of the table, we ask the citation
 of the article: Berthier et al., 2023." It further asks that, where possible,
@@ -202,20 +203,12 @@ and its citation, a condition of use, is section 2 of
 
 ### skyfield, MIT
 
-`orbital.py`'s one function, `elements_to_state`, is adapted from
-`skyfield/keplerlib.py`.
-
-```
-Copyright (c) 2013-2018 Brandon Rhodes
-MIT License
-```
-
-What changed: `elements_to_state` is `ele_to_vec` restricted to the elliptical case and re-expressed in terms of the semi-major
-axis rather than the semi-latus rectum, because that is the column this catalog
-stores.
-
-**Obligation: the copyright notice and the MIT permission notice must travel
-with any distribution.** This section satisfies that.
+None is here any more. The one routine there was, `elements_to_state`, adapted from
+`skyfield/keplerlib.py` (MIT, Copyright (c) 2013-2018 Brandon Rhodes), left with the
+Results page at master v1.110.0 and is in
+[spaceview](https://github.com/loggger101/spaceview), whose `NOTICE` carries the
+copyright and permission notices it has to. This repository's history up to then has it
+as `orbital.py`, under the same terms.
 
 - `https://github.com/skyfielders/python-skyfield`
 
@@ -244,10 +237,9 @@ published figures it sets beside a value, are listed in
 The survey of 17 repositories, and the licence position for every one of them,
 is section 5 of
 [starred-repos' `CITATIONS.md`](https://github.com/loggger101/starred-repos/blob/main/CITATIONS.md).
-What reached this repository from them is one thing: skyfield's code, adapted
-into `orbital.py` and credited in section 3. typpo/spacekit's per-body Kepler
-solve is the technique behind the Results page's orbit diagram, but no line of it was
-read into this repository.
+What reached this repository from them is one thing: skyfield's code, now in spaceview
+and credited in section 3. typpo/spacekit's per-body Kepler solve is the technique
+behind that page's orbit diagram, but no line of it was read into either.
 
 🚨  **Nothing here is derived from any of the four copyleft projects** the
 survey read (julie-dujardin/space-map and nyx-space/nyx, AGPL-3.0;
@@ -270,7 +262,7 @@ this repository's statement of what it owes them.
 
 ⚠️  **spacevalue** is this project's own as well, extracted from Stage 2 and MIT licensed; it is pinned to tag `v0.11.0` and carries the mineral reference table, the destinations, the in-space utility and demand tables and the recorded metal quotes, with the citations for them. Stage 2 installs one of its published price releases, pinned by `MineralValueConfig.price_release`.
 
-⚠️  **spacemission** is this project's own too, split out of Stage 4 and MIT licensed; it is pinned to tag `v0.3.0` and carries the model, in Python and in Rust, with the works behind its constants and assumptions in its own `CITATIONS.md`.
+⚠️  **spacemission** is this project's own too, split out of Stage 4 and MIT licensed; it is pinned to tag `v0.4.0` and carries the model, in Python and in Rust, with the works behind its constants and assumptions in its own `CITATIONS.md`.
 
 Runtime, from `requirements.txt`: **requests**, **pandas**, **numpy**,
 **tqdm**, **spacecost**, **spacevalue** and **spacemission**. Dashboard, from `requirements-ui.txt`:

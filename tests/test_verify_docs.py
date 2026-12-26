@@ -123,6 +123,23 @@ def test_a_missing_file_is_a_finding(root):
     assert verify_docs.rust_pin_findings(str(root)) == ["requirements-rust.txt is missing"]
 
 
+def test_a_pin_of_one_line_is_held_to_it(root):
+    """A second copy, or none, is where a repin starts missing places."""
+    for name in verify_docs.PINNED_ONCE.values():
+        shutil.copy(os.path.join(REPO, name), root)
+    assert verify_docs.pinned_once_findings(str(root)) == []
+    line = next(l for l in (root / "requirements-ui.txt").read_text(encoding="utf-8").splitlines()
+                if l.startswith("spaceview @"))
+    with open(root / "requirements.txt", "a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+    found = verify_docs.pinned_once_findings(str(root))
+    assert len(found) == 1 and "requirements.txt" in found[0] and "spaceview" in found[0]
+    edit(root / "requirements-ui.txt", line, "")
+    edit(root / "requirements.txt", line, "")
+    found = verify_docs.pinned_once_findings(str(root))
+    assert len(found) == 1 and found[0].endswith("found: none")
+
+
 def test_a_pin_count_is_read_across_a_line_break_and_for_its_own_package():
     """Both faults this had: a wrapped sentence was not read, and a package
     whose own count was not read was credited with its neighbour's."""

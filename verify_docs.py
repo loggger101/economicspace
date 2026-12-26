@@ -194,10 +194,10 @@ TEST_PY = ["tests/conftest.py", "tests/test_catalog.py",
            "tests/test_decimals.py", "tests/test_engine.py",
            "tests/test_first_run.py",
            "tests/test_menu.py", "tests/test_mineral_value.py",
-           "tests/test_results_view.py", "tests/test_run_pipeline.py",
+           "tests/test_run_pipeline.py",
            "tests/test_run_times.py", "tests/test_stage4_adapter.py",
-           "tests/test_ui_meta.py", "tests/test_verify_docs.py",
-           "tests/test_verify_stage2.py"]
+           "tests/test_ui.py", "tests/test_ui_meta.py",
+           "tests/test_verify_docs.py", "tests/test_verify_stage2.py"]
 
 MODULES = {
     "catalog":   "modules/catalog.py",
@@ -605,7 +605,7 @@ def check_structure() -> bool:
 
 
 # -------------------------------------------------------------------- 6. dashes
-ROOT_PY = ["ui.py", "results_view.py", "ui_meta.py", "orbital.py",
+ROOT_PY = ["ui.py", "ui_meta.py",
            "run_pipeline.py", "run_times.py", "menu.py",
            "master.py", "modules/__init__.py", "modules/_runtime.py",
            "launch_ui.py", "platform_check.py",
@@ -666,6 +666,35 @@ ENGINE_FILES = {
     "manylinux_2_28_x86_64": 'sys_platform == "linux" and platform_machine == "x86_64"',
     "manylinux_2_28_aarch64": 'sys_platform == "linux" and platform_machine == "aarch64"',
 }
+
+
+# THE PINS TYPED ONCE, the opposite arrangement on purpose.  spacecost's tag is
+# typed in several places and check 7 holds them together; samebytes (tree_check.py,
+# platform_check.py and verify_stage2.py's reader) and spaceview (the dashboard's
+# Results page) are one line each, which modules/_runtime.py READS.  So the check is
+# that there is exactly one copy, in that file: a second typed copy is where a repin
+# starts missing places.
+PINNED_ONCE = {"samebytes": "requirements-verify.txt", "spaceview": "requirements-ui.txt"}
+
+
+def pinned_once_findings(root: str) -> list:
+    """What is wrong with the pins that have one line each."""
+    bad = []
+    for package, home in PINNED_ONCE.items():
+        ref_re = re.compile(r"github\.com/loggger101/%s@(\S+?)[\"'\s,)]" % package)
+        hits = []
+        for rel in sorted(set(FIRST_PARTY_PY + DOCS + CAMPAIGN_DOCS + [
+                "requirements.txt", "requirements-verify.txt", "requirements-ui.txt",
+                "requirements-lock.txt", "Dockerfile",
+                ".github/workflows/verify.yml", "run.bat", "run.sh"])):
+            path = os.path.join(root, rel)
+            if os.path.exists(path):
+                hits += [(rel, ref) for ref in ref_re.findall(read(path) + "\n")]
+        if [rel for rel, _ in hits] != [home]:
+            bad.append("%s must be pinned exactly once, in %s (modules/_runtime.py "
+                       "reads it); found: %s" % (package, home, ", ".join(
+                           "%s in %s" % (ref, rel) for rel, ref in hits) or "none"))
+    return bad
 
 
 def rust_pin_findings(root: str) -> List[str]:
@@ -905,28 +934,8 @@ def check_manifests() -> bool:
                                % (rel, word, got, total,
                                   "; ".join(sorted(f for v in pins.values() for f in v))))
 
-    # THE samebytes PIN, the opposite arrangement on purpose.  spacecost's tag
-    # is typed in several places and the loop above holds them together;
-    # samebytes (tree_check.py, platform_check.py and verify_stage2.py's
-    # reader) is typed ONCE, as the one line in requirements-verify.txt, and
-    # modules/_runtime.py READS it.  So the check is that there is exactly one
-    # copy, in that file: a second typed copy is where a repin starts missing
-    # places.
-    sb_re = re.compile(r"github\.com/loggger101/samebytes@(\S+?)[\"'\s,)]")
-    sb_hits = []
-    for rel in sorted(set(FIRST_PARTY_PY + DOCS + CAMPAIGN_DOCS + [
-            "requirements.txt", "requirements-verify.txt", "requirements-ui.txt",
-            "requirements-lock.txt", "Dockerfile",
-            ".github/workflows/verify.yml", "run.bat", "run.sh"])):
-        path = os.path.join(REPO, rel)
-        if os.path.exists(path):
-            sb_hits += [(rel, ref) for ref in sb_re.findall(read(path) + "\n")]
-    n += 1
-    if [rel for rel, _ in sb_hits] != ["requirements-verify.txt"]:
-        bad.append("samebytes must be pinned exactly once, in "
-                   "requirements-verify.txt (modules/_runtime.py reads it); "
-                   "found: %s" % (", ".join("%s in %s" % (ref, rel)
-                                           for rel, ref in sb_hits) or "none"))
+    n += len(PINNED_ONCE)
+    bad += pinned_once_findings(REPO)
 
     # Stage 4's engine against the Stage 4 pinned beside it.
     n += 1
@@ -1203,8 +1212,7 @@ def check_runtime() -> bool:
 # ---------------------------------------------------------------- 11. docstrings
 # Every .py this repo owns.
 FIRST_PARTY_PY = (["master.py", "modules/__init__.py", "modules/_runtime.py",
-                   "run_pipeline.py", "run_times.py", "menu.py", "ui.py", "results_view.py",
-                   "ui_meta.py", "orbital.py",
+                   "run_pipeline.py", "run_times.py", "menu.py", "ui.py", "ui_meta.py",
                    "verify_stage1.py", "verify_stage2.py",
                    "tree_check.py",
                    "launch_ui.py", "platform_check.py",

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import functools
 import importlib.util
 import io
 import os
@@ -45,11 +46,19 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from modules import _runtime  # noqa: E402
 
-_said = io.StringIO()
-with contextlib.redirect_stdout(_said):
-    _runtime.install(["samebytes", "spacecost", "spacemission"])
-if _said.getvalue().replace("OK  All packages present\n", ""):
-    print(_said.getvalue(), end="")
+
+
+@functools.lru_cache(maxsize=None)
+def have_installed(*packages: str) -> None:
+    """`_runtime.install`, once a process: Streamlit runs ui.py again at every click."""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        _runtime.install(list(packages))
+    if said.getvalue().replace("OK  All packages present\n", ""):
+        print(said.getvalue(), end="")
+
+
+have_installed("samebytes", "spacecost", "spacemission")
 
 from samebytes.source import field_docs  # noqa: E402
 from spacemission import dials as _stage_4  # noqa: E402

@@ -6,7 +6,14 @@
 #
 #     pip install -r requirements.txt -r requirements-ui.txt
 
-streamlit>=1.30
+# 1.51 is the first with every width setting the pages use.  A new major version
+# may drop one, so moving past it is a change to test, here and in spaceview.
+streamlit>=1.51,<2
+
+# The Results page, which also opens any results file by itself.  THIS LINE IS THE
+# PIN: modules/_runtime.py reads the tag off it, and the dashboard installs it when
+# it is missing or at another tag.
+spaceview @ git+https://github.com/loggger101/spaceview@v0.1.2
 
 # The windowless launcher behind `_START HERE.vbs`, split out of this repo.
 # THIS LINE IS THE PIN: launch_ui.py reads the tag off it and holds the

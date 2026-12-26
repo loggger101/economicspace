@@ -80,14 +80,12 @@ requirements-rust.txt  Stage 4's Rust engine, ready made for Windows and Linux.
 Dockerfile             Container image for a second host. No CUDA layer, on purpose
 SPARK_SETUP.md         Standing this up on a DGX Spark (aarch64 Linux)
 master.py              Import surface: the four modules, their configs, the orchestrator
-ui.py                  Streamlit front end (optional): configure and run
-results_view.py        Its Results page, which also opens any results file alone
+ui.py                  Streamlit front end (optional): configure, run, and see the
+                       results, with the spaceview package's page
 ui_meta.py             Config introspection + curation for ui.py
 run_times.py           How long each measured full run took; every estimate
                        printed to a user derives from it
 runtimes/              The logs of the runs it quotes, held to it by check 9
-orbital.py             Elements to state vectors, numpy only; the orbit diagram
-                       draws with it
 modules/               A package: master.py imports it
     __init__.py        Imports no stage, so running one stage loads that one alone
     _runtime.py        What every stage does first: console encoding, worker
@@ -98,7 +96,7 @@ modules/               A package: master.py imports it
     transportation.py  Stage 3 - ADAPTER over the spacecost package
     calc.py            Stage 4 - ADAPTER over the spacemission package
 tests/                 pytest: what each stage installs, the Stage 4 adapter, the
-                       menu, the Results page, and the checkers' own checks
+                       menu, the dashboard, and the checkers' own checks
 campaign/              The archives of full runs (cells/, gitignored, so not in a
                        clone).  The spaceruns repository starts those runs and
                        keeps their records
@@ -128,13 +126,15 @@ Each document is the authority for one thing:
 | the [`spacemission`](https://github.com/loggger101/spacemission) repo | Stage 4's model: the mission search, the mass and cost cascade, the Rust engine, and [`MODEL.md`](https://github.com/loggger101/spacemission/blob/main/MODEL.md), which says what the model does with a kilogram and what it charges for, declines and cannot capture | what a run means |
 | the [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) repo | the catalog Stage 1 installs: the surveys it merges, their endpoints and quirks, the diameter and taxonomy rules, and the published `data-*` releases | where each body's size, mass and class came from |
 | the [`spacesheet`](https://github.com/loggger101/spacesheet) repo | one mission worked out again from the equations and held to its row, and the Stage 2 and 3 tables the oldest runs read | whether a row follows from the equations |
-| the [`spaceruns`](https://github.com/loggger101/spaceruns) repo | the tool that starts, checks and records a full run of Stage 4, and the record of every one so far | how a full run is made, and what each one measured |
+| the [`spaceruns`](https://github.com/loggger101/spaceruns) repo | the tool that starts, checks, records and publishes a full run of Stage 4, the record of every one so far, and the published ones' results | how a full run is made, and what each one measured |
 | the [`General_Research`](https://github.com/loggger101/General_Research) repo | the peer-reviewed and tiered-authoritative sources behind the model's weakest-sourced cells, with one extracted-data CSV per source | what backs a number, and how strongly |
 
-Four smaller ones hold tools rather than answers:
+Smaller ones hold tools rather than answers:
 [samebytes](https://github.com/loggger101/samebytes) (are these two runs, trees
 or computers the same?), [quietlaunch](https://github.com/loggger101/quietlaunch)
 (the dashboard without a console window),
+[spaceview](https://github.com/loggger101/spaceview) (its Results page, which also opens
+any results file by itself),
 [quietqueue](https://github.com/loggger101/quietqueue) (the queue spaceruns
 leaves running unattended) and
 [starred-repos](https://github.com/loggger101/starred-repos) (what other
@@ -290,7 +290,7 @@ pinned here.
 other three stages. Whether a number moved is argued there, with
 [`verify.py`](https://github.com/loggger101/spacemission#verifying-a-change).
 
-**spacemission is pinned to a tagged release**, `v0.3.0`, in all five places
+**spacemission is pinned to a tagged release**, `v0.4.0`, in all five places
 that type it: as a URL in `requirements.txt`, and in `PIP_SPEC` in
 `modules/_runtime.py` (what Stage 4 installs from at import); and in prose
 here, in [CLAUDE.md](CLAUDE.md) and in [CITATIONS.md](CITATIONS.md). It needs
@@ -303,8 +303,7 @@ above; Stage 4 installs the one for this computer the first time it loads and
 after a repin. Where there is no file, or it cannot be fetched, Stage 4 runs in
 Python and says so. `ECONOMICSPACE_RUST=0` asks for that.
 
-`run.bat`, `menu.py`, `run_pipeline.py`, `ui.py`, `results_view.py` and
-`ui_meta.py` sit at the root rather than in `modules/` on purpose: that package
+`run.bat`, `menu.py`, `run_pipeline.py`, `ui.py` and `ui_meta.py` sit at the root rather than in `modules/` on purpose: that package
 holds the four stages and nothing else.
 
 Each module is a standalone file: run it directly to build just that stage, or
@@ -580,13 +579,19 @@ The UI ranks by `total_cost_usd / gross_value_usd` rather than `profit_usd`,
 for the reason given in [Reading `profitability_catalog.csv`](#reading-profitability_catalogcsv).
 It reads and displays only; every number still comes from the pipeline.
 
-The Results page is a file of its own, `results_view.py`. It imports nothing of
-the pipeline, so it also opens a results file by itself, an archived full run
-included, with the Stage 1 catalog after it for the orbits:
+The Results page is a package of its own,
+[spaceview](https://github.com/loggger101/spaceview), which the dashboard installs at
+the tag `requirements-ui.txt` pins. It imports nothing of the pipeline, so it also opens
+a results file by itself, an archived full run included, with the Stage 1 catalog after
+it for the orbits:
 
 ```bash
-py -m streamlit run results_view.py -- campaign/cells/NAME.csv.gz asteroid_pipeline/asteroid_catalog.csv
+py -m spaceview campaign/cells/NAME.csv.gz asteroid_pipeline/asteroid_catalog.csv
 ```
+
+**The full runs behind the numbers below can be downloaded**, each destination whole or
+as a small copy that needs no catalog, from
+[spaceruns' releases](https://github.com/loggger101/spaceruns/releases).
 
 ### Stage dependencies
 
@@ -1252,5 +1257,3 @@ upstream data the pipeline fetches at run time or the third-party code adapted
 into it, and [`CITATIONS.md`](CITATIONS.md) is the license position for both.
 Two sources require citation as a condition of use, not as a courtesy, and
 those citations travel with any published figure derived from this pipeline.
-The adapted routine in `orbital.py` is MIT,
-Copyright (c) 2013-2018 Brandon Rhodes.
