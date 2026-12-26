@@ -102,9 +102,10 @@ tests/                 pytest: what each stage installs, the Stage 4 adapter, th
 campaign/              The archives of full runs (cells/, gitignored, so not in a
                        clone).  The spaceruns repository starts those runs and
                        keeps their records
-docs/superpowers/      The design and plan of the work in hand. The finished ones,
-                       how the project was split into repositories in 2026-12
-                       among them, are at the tag notes-v1.107.0
+docs/superpowers/      The design and plan of work in hand, when there is any. The
+                       finished ones are at tags: how the project was split into
+                       repositories in 2026-12 at notes-v1.107.0, and into
+                       smaller pieces after that at notes-v1.109.0
 README.md              This file: what it is, how to run it, current numbers
 versions.md            Every release in a line, the latest notes in full, and where
                        the older ones are: the tag notes-v1.105.0

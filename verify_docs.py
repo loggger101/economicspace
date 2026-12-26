@@ -181,11 +181,9 @@ CAMPAIGN_DOCS = [
                  # The citation authority.  It carries two attribution
                  # obligations that are conditions of use rather than
                  # courtesies, so it is prose that must not rot quietly.
-                 "CITATIONS.md",
-                 # The design and plan of work in hand.  Finished ones go to a
-                 # `notes-` tag with the older release notes.
-                 "docs/superpowers/plans/2026-12-25-smaller-pieces.md",
-                 "docs/superpowers/specs/2026-12-25-smaller-pieces-design.md"]
+                 "CITATIONS.md"]
+# The design and plan of work in hand are listed here too, by name, while there
+# are any; finished ones go to a `notes-` tag with the older release notes.
 # The starred-repo audit (research/starred-repos/) was checked here too until
 # 2026-10-20, when it became the starred-repos repository: a frozen audit,
 # and nothing here reads it any more.

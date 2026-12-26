@@ -381,6 +381,9 @@ changes here.
   the pinned release, whatever was on disk.
 - **`verify_stage1.py` check 8 reads the labels from the release's manifest**, which
   counts them since this release, so it runs in CI and no longer reads the catalog.
+- **This is the last of the [smaller pieces](https://github.com/loggger101/economicspace/blob/notes-v1.109.0/docs/superpowers/specs/2026-12-25-smaller-pieces-design.md)** begun with
+  [master v1.107.1](#master-v11071). Their design and plan leave
+  `docs/superpowers/` for the tag `notes-v1.109.0`.
 - **README's settings table keeps the settings that are the pipeline's**; the 42 of
   the model are in [spacemission's](https://github.com/loggger101/spacemission#the-settings-that-move-the-answer).
 
@@ -499,7 +502,7 @@ flown by master v1.107.0), paired by body with the same cells at calc 1.50.0 on
 *2026-12-25. No module stamp moves and no number moves.*
 
 The first of the
-[smaller pieces](docs/superpowers/specs/2026-12-25-smaller-pieces-design.md).
+[smaller pieces](https://github.com/loggger101/economicspace/blob/notes-v1.109.0/docs/superpowers/specs/2026-12-25-smaller-pieces-design.md).
 
 - **`verify_stage2.py` reads the whole table.** Its recomputation compares two
   of the table's 27 columns, so three edits planted in the installed table each
