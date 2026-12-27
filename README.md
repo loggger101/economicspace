@@ -411,10 +411,10 @@ still runs unattended; the menu asks.
 
 ⚠️  **The presets exist because the pipeline's own defaults are a long run**:
 a configure-nothing run is the full catalog, beneficiated, with the programme
-search on, at `earth_surface` (the wall clocks are tabled under
+and the rig size searched, at `earth_surface` (the wall clocks are tabled under
 [What a first run costs](#what-a-first-run-costs)). That is the right default for the model and
 a hostile one for a double-click, so `quick` and `standard` cap the rows and
-fly run-of-mine ore at N = 1. The row cap is a **stride sample across the
+fly run-of-mine ore at N = 1 with one rig size. The row cap is a **stride sample across the
 whole belt**, not the innermost N bodies.
 
 **`full` is the only preset that overrides nothing**, and every run says so

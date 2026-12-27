@@ -509,7 +509,8 @@ def preset_summary(name: str) -> str:
     rows = "every row" if not s["rows"] else f"{s['rows']:,} rows"
     ore = "run-of-mine ore" if s["raw"] else "beneficiated"
     prog = "programme search" if s["search"] else "single mission"
-    return f"{rows}, {ore}, {prog}"
+    rig = "rig size searched" if s["rig"] else "one rig size"
+    return f"{rows}, {ore}, {prog}, {rig}"
 
 
 def apply_run_preset(name: str) -> None:
@@ -527,8 +528,8 @@ def apply_run_preset(name: str) -> None:
 
     Which session keys to clear is DERIVED, by snapshotting every introspected
     field before and after and dropping the ones that moved, rather than by
-    listing the four fields `run_pipeline.apply_preset` happens to write today.
-    A fifth field added there would otherwise be written onto the config and
+    listing the fields `run_pipeline.apply_preset` happens to write today.
+    Another field added there would otherwise be written onto the config and
     then immediately overwritten from a stale session value, which is a silent
     wrong answer rather than an error.
     """
@@ -1113,7 +1114,7 @@ def render_sidebar() -> None:
     st.sidebar.caption(
         "The same three presets `run.bat` and `run.sh` offer, imported from "
         "`run_pipeline.py` so they cannot drift apart. Each one writes the row "
-        "caps and the two big flags; everything else is left alone, and you "
+        "cap and the three big flags; everything else is left alone, and you "
         "can still edit any dial afterwards on the Configure page."
     )
     # Stacked rather than in three columns: a sidebar is ~250 px wide, and
@@ -1143,7 +1144,9 @@ def render_sidebar() -> None:
         + ("beneficiated" if effective("calc", "use_beneficiation")
            else "run-of-mine ore") + ", "
         + ("programme search" if effective("calc", "optimise_programme_scale")
-           else "single mission") + "."
+           else "single mission") + ", "
+        + ("rig size searched" if effective("calc", "search_rig_size")
+           else "one rig size") + "."
     )
 
     st.sidebar.subheader("Stages to run")

@@ -119,23 +119,23 @@ def _surplus_default():
 # differ.  `full`'s is derived, in `preset_blurb`.
 PRESETS = {
     "quick": dict(
-        rows=400, raw=True, search=False,
+        rows=400, raw=True, search=False, rig=False,
         blurb="400-row stride sample, run-of-mine ore, single mission "
               "(minutes once the catalog is installed)",
     ),
     "standard": dict(
-        rows=20_000, raw=True, search=False,
+        rows=20_000, raw=True, search=False, rig=False,
         blurb="20,000-row stride sample of the full catalog, run-of-mine ore, "
               "single mission (tens of minutes)",
     ),
     "full": dict(
-        rows=0, raw=False, search=True,
+        rows=0, raw=False, search=True, rig=True,
         blurb="THE PIPELINE DEFAULTS -- every row, beneficiated, programme "
-              "search on",
+              "and rig size searched",
     ),
 }
 
-# `full` is the one preset that overrides nothing: its three values are the
+# `full` is the one preset that overrides nothing: its values are the
 # dataclass defaults verbatim, which is what makes it the slow one. Asserted
 # at startup against the dataclasses rather than trusted, so that a default
 # flipped in a module cannot leave this claim standing while it stops being
@@ -378,6 +378,17 @@ def build_parser(destinations) -> argparse.ArgumentParser:
                       help="price one mission per asteroid (N = 1)")
     p.set_defaults(search=None)
 
+    # calc v1.52.0: every rig size is a search of its own, so a quick look
+    # flies the one size.
+    rig = p.add_mutually_exclusive_group()
+    rig.add_argument("--rig-search", dest="rig", action="store_true",
+                     help="give each asteroid its own rig size (several "
+                          "times slower)")
+    rig.add_argument("--no-rig-search", dest="rig", action="store_false",
+                     help="fly the one rig of `mining_hardware_kg` for every "
+                          "asteroid")
+    p.set_defaults(rig=None)
+
     # calc v1.21.0.  Choices come from master rather than from a list here, for
     # the reason the dashboard's dropdown does: a fifth model added in calc.py
     # should not need this file edited to be reachable.
@@ -450,7 +461,7 @@ def resolve(args) -> dict:
     """Preset first, then any explicit flag laid on top of it."""
     settings = dict(PRESETS[args.preset])
     settings.pop("blurb")
-    for key in ("rows", "raw", "search"):
+    for key in ("rows", "raw", "search", "rig"):
         if getattr(args, key) is not None:
             settings[key] = getattr(args, key)
     return settings
@@ -477,7 +488,7 @@ def declared_default(config_obj, field_name):
 def apply_preset(cfg, settings: dict) -> None:
     """Write one resolved preset onto the live config objects.
 
-    The three assignments below are the WHOLE meaning of a preset, and they used
+    The assignments below are the WHOLE meaning of a preset, and they used
     to sit inline in `main()` where only this file could reach them.  The
     dashboard offers the same three presets, so a second copy of this mapping
     would be two definitions of "quick" waiting to disagree, which is the
@@ -492,6 +503,7 @@ def apply_preset(cfg, settings: dict) -> None:
     cfg.calc.eval_row_cap = settings["rows"]
     cfg.calc.use_beneficiation = not settings["raw"]
     cfg.calc.optimise_programme_scale = settings["search"]
+    cfg.calc.search_rig_size = settings["rig"]
 
 
 def check_defaults_preset(cfg) -> None:
@@ -506,6 +518,7 @@ def check_defaults_preset(cfg) -> None:
         "rows":      declared_default(cfg.calc,    "eval_row_cap"),
         "raw":   not declared_default(cfg.calc,    "use_beneficiation"),
         "search":    declared_default(cfg.calc,    "optimise_programme_scale"),
+        "rig":       declared_default(cfg.calc,    "search_rig_size"),
     }
     actual = {k: v for k, v in PRESETS[PIPELINE_DEFAULTS_PRESET].items()
               if k != "blurb"}
@@ -705,6 +718,7 @@ def print_banner(args, settings, cfg, stages) -> None:
     d_rel    = declared_default(cfg.catalog, "catalog_release")
     d_benef  = declared_default(cfg.calc,    "use_beneficiation")
     d_search = declared_default(cfg.calc,    "optimise_programme_scale")
+    d_rig    = declared_default(cfg.calc,    "search_rig_size")
     d_dest   = declared_default(cfg.mineral, "delivery_destination")
     d_market = declared_default(cfg.calc,    "market_model")
     d_surp   = declared_default(cfg.calc,    "sell_surplus_at_discount")
@@ -745,6 +759,11 @@ def print_banner(args, settings, cfg, stages) -> None:
             return "single mission (N = 1)"
         return "fleet x campaigns searched (~%.1fx slower)" % (
             run_times.programme_search_cost_ratio(not settings["raw"]))
+
+    def fmt_rig(v):
+        """The rig, by the size every asteroid gets when none is searched."""
+        return ("size searched per asteroid" if v else
+                "{:,.0f} kg for every asteroid".format(cfg.calc.mining_hardware_kg))
 
     def fmt_market(v):
         """The market model, said in terms of what it does to programme size.
@@ -805,6 +824,8 @@ def print_banner(args, settings, cfg, stages) -> None:
          mark(not settings["raw"], d_benef, lambda b: fmt_ore(not b))),
         ("Programme",    fmt_prog(settings["search"]),
          mark(settings["search"], d_search, fmt_prog)),
+        ("Mining rig",   fmt_rig(settings["rig"]),
+         mark(settings["rig"], d_rig, fmt_rig)),
         ("Market",       fmt_market(cfg.calc.market_model),
          mark(cfg.calc.market_model, d_market, fmt_market)),
         ("Surplus",      fmt_surplus(surplus),
