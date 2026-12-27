@@ -11,8 +11,10 @@
 # `spacemission` is Stage 4 itself, the mission search and the cost cascade,
 # which used to be modules/calc.py.  It needs none of the others.  Its Rust
 # engine is a file of its own: requirements-rust.txt.
-# None is on PyPI yet, so each is pinned to a TAGGED git ref; an untagged
-# URL would change what a fresh install gets without anything here moving.
+# None is on PyPI, so each is pinned to a TAGGED git ref; an untagged URL would
+# change what a fresh install gets without anything here moving.  THESE LINES ARE
+# THE PINS: modules/_runtime.py reads the tags off them, so a repin is one line,
+# and it stops when it cannot read one.
 # Their table sizes are not spelled here: the stage banners print them.
 #
 # Stage 1 installs no package.  It downloads a pinned, published build of the

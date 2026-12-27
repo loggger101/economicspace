@@ -18,7 +18,7 @@ under a heading of the same name (frozen 2026-10-17, read on demand at the tag
 | [`spacevalue`](https://github.com/loggger101/spacevalue) | Stage 2's pricing (reference table, destinations, utility, demand, metal quotes), the `prices-*` releases Stage 2 installs, and the installer it installs them with |
 | [`spacemission`](https://github.com/loggger101/spacemission) | Stage 4: the model, its settings and how the dashboard shows them (`spacemission.dials`), which input files it needs and whether they are fit (`spacemission.ready`), its Rust engine, `verify.py`, `MODEL.md` (what the model does, charges for, declines and cannot capture), and [the rules for editing it](https://github.com/loggger101/spacemission/blob/main/CLAUDE.md) |
 | [`quietlaunch`](https://github.com/loggger101/quietlaunch) | the windowless dashboard launcher `launch_ui.py` hands over to, and its Windows traps |
-| [`samebytes`](https://github.com/loggger101/samebytes) | the tree and host-parity checks the shims `tree_check.py` and `platform_check.py` hand over to, `verify_stage2.py`'s exact reader, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 and check 7's pin comparison (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
+| [`samebytes`](https://github.com/loggger101/samebytes) | the tree and host-parity checks the shims `tree_check.py` and `platform_check.py` hand over to, `verify_stage2.py`'s exact reader, `verify_docs.py` checks 4, 5, 6, 10, 11 and 12 (`samebytes.docs`, `samebytes.source`), the config-help scraper `ui_meta` calls (`source.field_docs`, so the dashboard installs samebytes too), and the `.githooks/` it copies; pinned by the one line in `requirements-verify.txt`, which `_runtime.install()` reads and auto-installs |
 | [`spacesheet`](https://github.com/loggger101/spacesheet) | the verification worksheet and the worked calculation: one mission derived from the equations and held to its row, the published figure beside each quantity, and the Stage 2 and 3 tables frozen before master v1.59.0; it reads this checkout, and spacemission's CI runs its `--check` |
 | [`spaceruns`](https://github.com/loggger101/spaceruns) | full Stage 4 runs: the tool that starts, checks and records them (`runs.py`), and the record of every one so far; it queues them on [`quietqueue`](https://github.com/loggger101/quietqueue). The archives stay in `campaign/cells/`, and a published run's are on its release too |
 | [`AsteroidCatalog`](https://github.com/loggger101/AsteroidCatalog) | builds and publishes the Stage 1 catalog |
@@ -100,7 +100,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.50.1`, master `1.110.1` (checked by `verify_docs.py` check 2; the master
+calc `1.50.1`, master `1.110.2` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -291,6 +291,12 @@ lists every file it touched.
 
 ## The stages live in other repositories
 
+- **A package's pin is its one line**: in `requirements.txt` for spacecost, spacevalue
+  and spacemission, `requirements-verify.txt` for samebytes, `requirements-ui.txt` for
+  spaceview (and quietlaunch, which `launch_ui.py` reads itself). `_runtime.PINNED_IN`
+  names the file and `PIP_SPEC` reads the line; `install()` refuses one it cannot read,
+  because the bare name is anybody's to register on PyPI. Check 7 fails on a second
+  copy, a document that states the tag included.
 - **Stage 1 downloads a published catalog**; AsteroidCatalog builds and gates
   it. The pinned catalog release is `data-2026-12-03b`
   (`CatalogConfig.catalog_release`). It installs the columns read here, as two
@@ -310,20 +316,12 @@ lists every file it touched.
   The pinned price release is `prices-2026-12-02c` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2
-  imports spacevalue itself, pinned to tag `v0.11.0`, for that installer and
-  for the names it re-exports
+  imports spacevalue itself, for that installer and for the names it re-exports
   (`verify_stage2.py` recomputes the installed table through them). A repin of
-  the package moves no number; one of `price_release` does. The pin is typed in
-  five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
-  prose in README, CITATIONS.md and this sentence.
-- **Stage 3 is an adapter over spacecost, pinned to tag `v0.24.0`**, and
-  spacevalue imports `spacecost.delivery` too, so a dropped name fails Stage 2
-  first. The pin is typed in five places: `requirements.txt`, `PIP_SPEC` in
-  `modules/_runtime.py`, and prose in README, CITATIONS.md and this sentence.
-  Check 7 holds every package's copies together.
-- **Stage 4 is an adapter over spacemission, pinned to tag `v0.4.1`.** The pin is typed in
-  five places: `requirements.txt`, `PIP_SPEC` in `modules/_runtime.py`, and
-  prose in README, CITATIONS.md and this sentence. `requirements-rust.txt`
+  the package moves no number; one of `price_release` does.
+- **Stage 3 is an adapter over spacecost**, and spacevalue imports
+  `spacecost.delivery` too, so a dropped name fails Stage 2 first.
+- **Stage 4 is an adapter over spacemission.** `requirements-rust.txt`
   names its engine's files at the same tag, each by the sha256 in that
   release's `SHA256SUMS`; check 7 holds the tag and that there is a checksum,
   and pip the bytes.

@@ -123,32 +123,45 @@ def test_a_missing_file_is_a_finding(root):
     assert verify_docs.rust_pin_findings(str(root)) == ["requirements-rust.txt is missing"]
 
 
-def test_a_pin_of_one_line_is_held_to_it(root):
-    """A second copy, or none, is where a repin starts missing places."""
-    for name in verify_docs.PINNED_ONCE.values():
+@pytest.fixture
+def pins(root):
+    """Every requirements file with a pin in it, and nothing wrong with any."""
+    for name in set(_runtime.PINNED_IN.values()):
         shutil.copy(os.path.join(REPO, name), root)
     assert verify_docs.pinned_once_findings(str(root)) == []
-    line = next(l for l in (root / "requirements-ui.txt").read_text(encoding="utf-8").splitlines()
-                if l.startswith("spaceview @"))
-    with open(root / "requirements.txt", "a", encoding="utf-8") as fh:
-        fh.write(line + "\n")
-    found = verify_docs.pinned_once_findings(str(root))
-    assert len(found) == 1 and "requirements.txt" in found[0] and "spaceview" in found[0]
-    edit(root / "requirements-ui.txt", line, "")
-    edit(root / "requirements.txt", line, "")
-    found = verify_docs.pinned_once_findings(str(root))
-    assert len(found) == 1 and found[0].endswith("found: none")
+    return root
 
 
-def test_a_pin_count_is_read_across_a_line_break_and_for_its_own_package():
-    """Both faults this had: a wrapped sentence was not read, and a package
-    whose own count was not read was credited with its neighbour's."""
-    text = ("Stage 2 imports spacevalue, pinned here. The pin is typed in\n"
-            "  four places.\n- Stage 3 reads spacecost, as spacevalue does;\n"
-            "  spacecost's pin is typed in five places.\n")
-    packages = ["spacecost", "spacevalue", "spacemission"]
-    assert [verify_docs.spelled_pin_counts(text, name, packages) for name in packages] \
-        == [["five"], ["four"], []]
+@pytest.mark.parametrize("package, home", _runtime.PINNED_IN.items())
+def test_a_pin_typed_twice_or_nowhere_is_named(pins, package, home):
+    """A second copy is where a repin starts missing places."""
+    line = "%s @ %s\n" % (package, _runtime.PIP_SPEC[package])
+    (pins / "ui.py").write_text("SPEC = '%s'\n" % line.strip(), encoding="utf-8")
+    found = verify_docs.pinned_once_findings(str(pins))
+    assert len(found) == 1 and package in found[0] and home in found[0] and "ui.py" in found[0]
+    (pins / "ui.py").unlink()
+    edit(pins / home, line, "")
+    found = verify_docs.pinned_once_findings(str(pins))
+    assert len(found) == 1 and package in found[0] and found[0].endswith("found: none")
+
+
+@pytest.mark.parametrize("doc", ["README.md", "CLAUDE.md", "CITATIONS.md"])
+@pytest.mark.parametrize("says", [
+    "imports spacevalue, pinned to tag `v9.9.9`, for its installer",
+    "**spacecost is pinned to a tagged release**, `v9.9.9`, in one place",
+    "spacemission is pinned to\n  tag `v9.9.9`."])
+def test_a_tag_a_document_states_is_named(pins, doc, says):
+    (pins / doc).write_text("# Title\n\n%s\n" % says, encoding="utf-8")
+    found = verify_docs.pinned_once_findings(str(pins))
+    assert len(found) == 1 and doc in found[0] and "v9.9.9" in found[0]
+
+
+def test_what_a_number_was_measured_at_is_not_a_pin(pins):
+    (pins / "README.md").write_text(
+        "`data-2026-12-03` at calc 1.50.1 (spacecost `v0.24.0`, spacevalue `v0.10.1`).\n"
+        "It is pinned by one line in `requirements.txt`, and had `v0.3.0` before.\n",
+        encoding="utf-8")
+    assert verify_docs.pinned_once_findings(str(pins)) == []
 
 
 def test_a_destination_stage_4_cannot_fly_is_named(monkeypatch, capsys):

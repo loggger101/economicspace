@@ -26,11 +26,6 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 from modules import _runtime  # noqa: E402
 
-if "samebytes" not in _runtime.PIP_SPEC:
-    raise SystemExit("tree_check: requirements-verify.txt has no single "
-                     "`samebytes @ git+...@vX.Y.Z` line, so the pinned "
-                     "samebytes cannot be named")
-
 # install() says "OK  All packages present" when there is nothing to do; every
 # harness imports this file, so only what it says otherwise is passed on.
 _said = io.StringIO()
