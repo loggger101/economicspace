@@ -509,8 +509,8 @@ def preset_summary(name: str) -> str:
     rows = "every row" if not s["rows"] else f"{s['rows']:,} rows"
     ore = "run-of-mine ore" if s["raw"] else "beneficiated"
     prog = "programme search" if s["search"] else "single mission"
-    rig = "rig size searched" if s["rig"] else "one rig size"
-    return f"{rows}, {ore}, {prog}, {rig}"
+    own = "rig, burn and load searched" if s["mission"] else "one rig and burn time"
+    return f"{rows}, {ore}, {prog}, {own}"
 
 
 def apply_run_preset(name: str) -> None:
@@ -1145,8 +1145,9 @@ def render_sidebar() -> None:
            else "run-of-mine ore") + ", "
         + ("programme search" if effective("calc", "optimise_programme_scale")
            else "single mission") + ", "
-        + ("rig size searched" if effective("calc", "search_rig_size")
-           else "one rig size") + "."
+        + ("rig, burn and load searched"
+           if all(effective("calc", f) for f in run_pipeline.MISSION_SEARCHES)
+           else "not every mission search on") + "."
     )
 
     st.sidebar.subheader("Stages to run")
