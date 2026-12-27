@@ -2,12 +2,13 @@
 # as the Python, many times faster, and used wherever it is installed.
 #
 # Nobody has to install it by hand.  Stage 4 fetches the file for this system the
-# first time it loads, and after a repin (modules/_runtime.py, install_engine),
-# and pip holds the file to the checksum on its line.  ECONOMICSPACE_RUST=0 runs
-# the Python and fetches nothing; =1 refuses to start without the engine.
+# first time it loads, and when the engine here moves (modules/_runtime.py,
+# install_engine), and pip holds the file to the checksum on its line.
+# ECONOMICSPACE_RUST=0 runs the Python and fetches nothing; =1 refuses to start
+# without the engine.
 #
-# The first three lines are the files spacemission's release carries, each built
-# and tested by its CI on that system.  The last is for any other system, such as a
+# The first three lines are the files of the engine's own release, each built and
+# tested by spacemission's CI on that system.  The last is for any other system, such as a
 # Mac: it builds from source, so it is only done when this file is asked for by
 # name, with a Rust toolchain (rustup) and maturin installed first:
 #
@@ -17,9 +18,12 @@
 # (inside a synced folder the build fails with "output path is not a writable
 # directory" unless CARGO_TARGET_DIR points outside it.)
 #
-# Every line is the release requirements.txt pins spacemission at; verify_docs.py
-# check 7 holds them together.  The checksums are the release's own SHA256SUMS.
-es_core @ https://github.com/loggger101/spacemission/releases/download/v0.5.0/es_core-0.5.0-cp312-abi3-win_amd64.whl#sha256=753c3d855ab0ed7cf3d4ba4bf8fcd765e88d09c8f27339502f4f527c2f9c4111 ; sys_platform == "win32" and platform_machine == "AMD64"
-es_core @ https://github.com/loggger101/spacemission/releases/download/v0.5.0/es_core-0.5.0-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=c85b12a4231c72b7b6d61aa54491afe5b804408a4679be42ad604ef37973391d ; sys_platform == "linux" and platform_machine == "x86_64"
-es_core @ https://github.com/loggger101/spacemission/releases/download/v0.5.0/es_core-0.5.0-cp312-abi3-manylinux_2_28_aarch64.whl#sha256=f56515253f882c09bbeca4be6b44c2ee6042da3ccb05e240731e6e5fbcbfad8f ; sys_platform == "linux" and platform_machine == "aarch64"
-es_core @ git+https://github.com/loggger101/spacemission@v0.5.0#subdirectory=rust/es_core ; (sys_platform != "win32" or platform_machine != "AMD64") and (sys_platform != "linux" or platform_machine not in "x86_64 aarch64")
+# The engine has a version and releases (engine-X.Y.Z) of its own, which move only
+# when its Rust does, so most repins of spacemission leave this file alone.  Every
+# line is the engine the spacemission in requirements.txt uses, its
+# `ES_CORE_VERSION`; verify_docs.py check 7 holds them together.  The checksums are
+# the engine release's own SHA256SUMS.
+es_core @ https://github.com/loggger101/spacemission/releases/download/engine-1.0.0/es_core-1.0.0-cp312-abi3-win_amd64.whl#sha256=b2ad48f0b510a84e7a27330168d1a73dd764e2441a2f7256d73fdd95509359e4 ; sys_platform == "win32" and platform_machine == "AMD64"
+es_core @ https://github.com/loggger101/spacemission/releases/download/engine-1.0.0/es_core-1.0.0-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=cb5cbebe89c96fa34732e7fb2bd9209886d5734395f527af64199dfc26354560 ; sys_platform == "linux" and platform_machine == "x86_64"
+es_core @ https://github.com/loggger101/spacemission/releases/download/engine-1.0.0/es_core-1.0.0-cp312-abi3-manylinux_2_28_aarch64.whl#sha256=0532a2aa8663d13f37302c343999178387d5843334fe80a8853d53a58e4c016d ; sys_platform == "linux" and platform_machine == "aarch64"
+es_core @ git+https://github.com/loggger101/spacemission@engine-1.0.0#subdirectory=rust/es_core ; (sys_platform != "win32" or platform_machine != "AMD64") and (sys_platform != "linux" or platform_machine not in "x86_64 aarch64")

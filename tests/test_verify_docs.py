@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 import pytest
+import spacemission
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
@@ -20,15 +21,21 @@ import master  # noqa: E402
 import verify_docs  # noqa: E402
 from modules import _runtime  # noqa: E402
 
-PINS = ("requirements.txt", "requirements-rust.txt")
+ENGINE = spacemission.ES_CORE_VERSION
 
 
 @pytest.fixture
 def root(tmp_path):
-    """The two requirement files, free to be edited."""
-    for name in PINS:
-        shutil.copy(os.path.join(REPO, name), tmp_path)
+    """requirements-rust.txt, free to be edited."""
+    shutil.copy(os.path.join(REPO, "requirements-rust.txt"), tmp_path)
     return tmp_path
+
+
+def edit_all(path, old, new):
+    """Replace every `old` in the file; there must be one."""
+    text = path.read_text(encoding="utf-8")
+    assert old in text, old
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 
 def edit(path, old, new):
@@ -38,39 +45,46 @@ def edit(path, old, new):
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
-def tag_of(package):
-    """The tag modules/_runtime.py pins `package` at."""
-    return _runtime.PIP_SPEC[package].rsplit("@", 1)[-1]
-
-
 def test_the_rust_pins_agree(root):
-    assert verify_docs.rust_pin_findings(str(root)) == []
+    assert verify_docs.rust_pin_findings(str(root), ENGINE) == []
 
 
-@pytest.mark.parametrize("line, other", [
-    ("spacemission@%s#subdirectory=rust/es_core", "v0.0.1"),
-    ("/%s/es_core-{0}-cp312-abi3-win_amd64.whl", "v0.0.1"),
-    ("/{1}/es_core-%s-cp312-abi3-win_amd64.whl", "0.0.1"),
-    ("/%s/es_core-{0}-cp312-abi3-manylinux_2_28_aarch64.whl", "v0.0.1")])
-def test_an_engine_of_another_release_is_named(root, line, other):
-    tag = tag_of("spacemission")
-    line = line.format(tag[1:], tag)
-    edit(root / "requirements-rust.txt",
-         line % (tag if other[0] == "v" else tag[1:]), line % other)
-    found = verify_docs.rust_pin_findings(str(root))
-    assert len(found) == 1 and "0.0.1" in found[0] and tag in found[0]
+def test_every_line_is_named_when_the_model_uses_another_engine(root):
+    """A repin of spacemission whose Rust changed, with these lines forgotten."""
+    found = verify_docs.rust_pin_findings(str(root), "9.9.9")
+    assert len(found) == 4 and all("es_core 9.9.9" in one for one in found)
+
+
+@pytest.mark.parametrize("line", [
+    "spacemission@engine-%s#subdirectory=rust/es_core",
+    "/engine-%s/es_core-{0}-cp312-abi3-win_amd64.whl",
+    "/engine-{0}/es_core-%s-cp312-abi3-win_amd64.whl",
+    "/engine-%s/es_core-{0}-cp312-abi3-manylinux_2_28_aarch64.whl"])
+def test_an_engine_of_another_release_is_named(root, line):
+    line = line.format(ENGINE)
+    edit(root / "requirements-rust.txt", line % ENGINE, line % "0.0.1")
+    found = verify_docs.rust_pin_findings(str(root), ENGINE)
+    assert len(found) == 1 and "0.0.1" in found[0] and ENGINE in found[0]
+
+
+@pytest.mark.parametrize("of", ["/engine-%s/", "spacemission@engine-%s#"])
+def test_an_engine_from_the_models_own_release_is_named(root, of):
+    """Where it was until spacemission 0.6.0, whose releases have no files."""
+    edit_all(root / "requirements-rust.txt", of % ENGINE, of.replace("engine-%s", "v0.6.0"))
+    found = verify_docs.rust_pin_findings(str(root), ENGINE)
+    assert found and all("v0.6.0" in one for one in found)
 
 
 @pytest.mark.parametrize("old, new", [
     ("#sha256=", "#md5="),                       # pip would take any file
     ("es_core @ git+", "./rust/es_core #"),      # what it said while the engine was here
     ("es_core @ git+", "another @ git+"),
-    ("-cp312-abi3-win", "0-cp312-abi3-win"),     # 0.3.00 is not 0.3.0
+    ("-cp312-abi3-win", "0-cp312-abi3-win"),     # 1.0.00 is not 1.0.0
     (" ; ", " # ")])                             # installed everywhere, so nowhere else
 def test_a_line_that_is_neither_a_checked_file_nor_the_pinned_build_is_named(root, old, new):
     path = root / "requirements-rust.txt"
     path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
-    found = verify_docs.rust_pin_findings(str(root))
+    found = verify_docs.rust_pin_findings(str(root), ENGINE)
     assert len(found) == 1 and "from source" in found[0]
 
 
@@ -79,7 +93,7 @@ def test_a_line_that_is_neither_a_checked_file_nor_the_pinned_build_is_named(roo
     ('platform_machine == "aarch64"', 'platform_machine == "arm64"')])
 def test_a_file_offered_to_another_system_is_named(root, old, new):
     edit(root / "requirements-rust.txt", old, new)
-    found = verify_docs.rust_pin_findings(str(root))
+    found = verify_docs.rust_pin_findings(str(root), ENGINE)
     assert len(found) == 1 and "another system" in found[0]
 
 
@@ -88,7 +102,7 @@ def test_a_system_whose_file_is_not_listed_is_named(root, ending):
     path = root / "requirements-rust.txt"
     path.write_text("".join(line for line in path.read_text(encoding="utf-8").splitlines(True)
                             if ending + ".whl" not in line), encoding="utf-8")
-    found = verify_docs.rust_pin_findings(str(root))
+    found = verify_docs.rust_pin_findings(str(root), ENGINE)
     assert len(found) == 1 and ending in found[0]
 
 
@@ -97,7 +111,7 @@ def test_one_checksum_on_two_files_is_named(root):
     text = path.read_text(encoding="utf-8")
     first, second = re.findall("sha256=([0-9a-f]{64})", text)[:2]
     path.write_text(text.replace(first, second), encoding="utf-8")
-    found = verify_docs.rust_pin_findings(str(root))
+    found = verify_docs.rust_pin_findings(str(root), ENGINE)
     assert len(found) == 1 and second in found[0]
 
 
@@ -105,22 +119,13 @@ def test_an_engine_nobody_can_install_is_named(root):
     path = root / "requirements-rust.txt"
     path.write_text("".join(l for l in path.read_text(encoding="utf-8").splitlines(True)
                             if l.startswith("#")), encoding="utf-8")
-    assert len(verify_docs.rust_pin_findings(str(root))) == 1
-
-
-@pytest.mark.parametrize("pins", [0, 2])
-def test_an_engine_needs_one_model_to_be_the_engine_of(root, pins):
-    path = root / "requirements.txt"
-    path.write_text("".join(line * (pins if line.startswith("spacemission @") else 1)
-                            for line in path.read_text(encoding="utf-8").splitlines(True)),
-                    encoding="utf-8")
-    found = verify_docs.rust_pin_findings(str(root))
-    assert len(found) == 1 and "found %d" % pins in found[0]
+    assert len(verify_docs.rust_pin_findings(str(root), ENGINE)) == 1
 
 
 def test_a_missing_file_is_a_finding(root):
     (root / "requirements-rust.txt").unlink()
-    assert verify_docs.rust_pin_findings(str(root)) == ["requirements-rust.txt is missing"]
+    assert verify_docs.rust_pin_findings(str(root), ENGINE) == [
+        "requirements-rust.txt is missing"]
 
 
 @pytest.fixture

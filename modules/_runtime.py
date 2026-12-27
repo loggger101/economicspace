@@ -328,8 +328,8 @@ def install(required):
 # -----------------------------------------------------------------------------
 # Stage 4 gives the same numbers without `es_core`, many times slower, so this
 # is the one package nothing here insists on.  It is fetched all the same: a
-# spacemission uses the engine of its own release and no other, so without this
-# every repin would leave a machine on the slow path until somebody read why.
+# spacemission uses the one engine it names and no other, so without this a repin
+# that moves it would leave a machine on the slow path until somebody read why.
 # requirements-rust.txt has a line for each system there is a ready-made file
 # for, and a file's name says which system that is.
 
@@ -350,7 +350,7 @@ def _engine_file():
 
 
 def install_engine():
-    """Install the pinned spacemission's own engine, if there is a file for this system.
+    """Install the engine requirements-rust.txt names, if there is a file for this system.
 
     Never fatal.  A worker has nothing to fetch: its parent has been here.
     """

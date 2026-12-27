@@ -182,12 +182,7 @@ CAMPAIGN_DOCS = [
                  # The citation authority.  It carries two attribution
                  # obligations that are conditions of use rather than
                  # courtesies, so it is prose that must not rot quietly.
-                 "CITATIONS.md",
-                 # The two releases in hand.
-                 "docs/superpowers/specs/2026-12-26-pins-in-one-place-design.md",
-                 "docs/superpowers/specs/2026-12-26-engine-version-design.md",
-                 "docs/superpowers/plans/2026-12-26-pins-in-one-place.md",
-                 "docs/superpowers/plans/2026-12-26-engine-version.md"]
+                 "CITATIONS.md"]
 # The design and plan of work in hand are listed here too, by name, while there
 # are any; finished ones go to a `notes-` tag with the older release notes.
 # The starred-repo audit (research/starred-repos/) was checked here too until
@@ -649,8 +644,8 @@ def check_dashes() -> bool:
 
 
 # ---------------------------------------------------------------- 7. manifests
-# The engine files a spacemission release carries: how a name ends, and the system
-# its line must be for.
+# The files an engine's release carries: how a name ends, and the system its line
+# must be for.
 ENGINE_FILES = {
     "win_amd64": 'sys_platform == "win32" and platform_machine == "AMD64"',
     "manylinux_2_28_x86_64": 'sys_platform == "linux" and platform_machine == "x86_64"',
@@ -689,36 +684,28 @@ def pinned_once_findings(root: str) -> List[str]:
                   for tag in STATED_PIN.findall(texts.get(rel, ""))]
 
 
-def rust_pin_findings(root: str) -> List[str]:
-    """requirements-rust.txt's engines, against the spacemission pinned here.
+def rust_pin_findings(root: str, engine: str) -> List[str]:
+    """requirements-rust.txt's lines, against `engine`, the es_core the pinned
+    spacemission uses (its `ES_CORE_VERSION`).
 
-    Each line installs `es_core`: a file of that release, held to a checksum, or
-    a build of its source.  One of another release is an engine the model beside
-    it does not use, so every run would be the slow one.
+    Each line installs `es_core`: a file of that engine's release, held to a
+    checksum, or a build of its source.  The model beside it uses no other, so
+    with another here every run would be the slow one.
     A checksum that is not its file's is CI's to find (verify.yml downloads each).
     """
-    texts, bad = {}, []
-    for rel in ("requirements.txt", "requirements-rust.txt"):
-        path = os.path.join(root, rel)
-        if os.path.exists(path):
-            texts[rel] = read(path)
-        else:
-            bad.append("%s is missing" % rel)
-    if bad:
-        return bad
-    tags = re.findall(r"^spacemission @ git\+https://github\.com/loggger101/spacemission"
-                      r"@(\S+)$", texts["requirements.txt"], re.M)
-    if len(tags) != 1:
-        return ["requirements.txt must pin spacemission once; found %d" % len(tags)]
-    repo, tag = "https://github.com/loggger101/spacemission", re.escape(tags[0])
+    path = os.path.join(root, "requirements-rust.txt")
+    if not os.path.exists(path):
+        return ["requirements-rust.txt is missing"]
+    repo, version = "https://github.com/loggger101/spacemission", re.escape(engine)
     good = re.compile(
-        r"es_core @ (?:%s/releases/download/%s/es_core-%s-cp\d+-abi3-(\w+)\.whl"
+        r"es_core @ (?:%s/releases/download/engine-%s/es_core-%s-cp\d+-abi3-(\w+)\.whl"
         r"#sha256=([0-9a-f]{64})"
-        r"|git\+%s@%s#subdirectory=rust/es_core) ; (\S.*)" % (repo, tag, tag[1:], repo, tag))
-    lines = [line for line in texts["requirements-rust.txt"].splitlines()
+        r"|git\+%s@engine-%s#subdirectory=rust/es_core) ; (\S.*)"
+        % (repo, version, version, repo, version))
+    lines = [line for line in read(path).splitlines()
              if line.strip() and not line.startswith("#")]
-    bad = ["requirements-rust.txt: not es_core at %s, by a file with its sha256 or from "
-           "source: %s" % (tags[0], line) for line in lines if not good.match(line)]
+    bad = ["requirements-rust.txt: not es_core %s, by a file with its sha256 or from "
+           "source: %s" % (engine, line) for line in lines if not good.match(line)]
     if bad or not lines:
         return bad or ["requirements-rust.txt installs no engine"]
     files = [found.groups() for found in map(good.match, lines) if found.group(1)]
@@ -852,9 +839,10 @@ def check_manifests() -> bool:
     n += len(_runtime.PINNED_IN) + len(DOCS + CAMPAIGN_DOCS)
     bad += pinned_once_findings(REPO)
 
-    # Stage 4's engine against the Stage 4 pinned beside it.
+    # Stage 4's engine against the one the pinned Stage 4 uses.  load_modules() has
+    # been, so the spacemission installed is the one requirements.txt names.
     n += 1
-    bad += rust_pin_findings(REPO)
+    bad += rust_pin_findings(REPO, importlib.import_module("spacemission").ES_CORE_VERSION)
 
     # THE CATALOG RELEASE PIN, `CatalogConfig.catalog_release`.  Typed once in
     # code, and stated in prose wherever a reader is told which catalog the

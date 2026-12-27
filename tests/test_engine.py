@@ -8,13 +8,14 @@ import subprocess
 import sys
 
 import pytest
+import spacemission
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
 
 from modules import _runtime  # noqa: E402
 
-TAG = _runtime.PIP_SPEC["spacemission"].rsplit("@", 1)[-1]
+ENGINE = spacemission.ES_CORE_VERSION
 
 
 @pytest.fixture
@@ -43,7 +44,7 @@ def test_each_system_gets_its_own_file_with_its_checksum(pip, monkeypatch, syste
     _runtime.install_engine()
     address = pip[0][-1]
     assert len(pip) == 1 and "--no-deps" in pip[0]
-    assert "/spacemission/releases/download/%s/es_core-%s-" % (TAG, TAG[1:]) in address
+    assert "/spacemission/releases/download/engine-%s/es_core-%s-" % (ENGINE, ENGINE) in address
     name, _, checksum = address.partition("#sha256=")
     assert name.endswith(ending) and len(checksum) == 64
 
@@ -57,7 +58,7 @@ def test_a_system_without_a_file_is_left_alone(pip, monkeypatch, system):
 
 
 def test_the_engine_of_another_release_is_replaced_and_its_own_is_kept(pip, monkeypatch):
-    monkeypatch.setattr(_runtime.metadata, "version", lambda name: TAG[1:])
+    monkeypatch.setattr(_runtime.metadata, "version", lambda name: ENGINE)
     _runtime.install_engine()
     assert pip == []
     monkeypatch.setattr(_runtime.metadata, "version", lambda name: "0.0.1")
