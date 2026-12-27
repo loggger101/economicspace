@@ -100,7 +100,7 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 ## Versions and release notes
 
 Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.51.0`, master `1.111.0` (checked by `verify_docs.py` check 2; the master
+calc `1.51.0`, master `1.112.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -321,10 +321,11 @@ lists every file it touched.
   the package moves no number; one of `price_release` does.
 - **Stage 3 is an adapter over spacecost**, and spacevalue imports
   `spacecost.delivery` too, so a dropped name fails Stage 2 first.
-- **Stage 4 is an adapter over spacemission.** `requirements-rust.txt`
-  names its engine's files at the same tag, each by the sha256 in that
-  release's `SHA256SUMS`; check 7 holds the tag and that there is a checksum,
-  and pip the bytes.
+- **Stage 4 is an adapter over spacemission.** Its Rust engine has releases of
+  its own, tagged `engine-X.Y.Z`: `requirements-rust.txt` names the files of the
+  one the pinned spacemission uses (`ES_CORE_VERSION`), each by the sha256 in that
+  release's `SHA256SUMS`, and moves only when the engine does. Check 7 holds the
+  version and that there is a checksum, and pip the bytes.
 - **A model change is four steps**: change, verify and release spacemission; run
   spacesheet's `--check` on a row the release wrote; repin here with a master
   release; re-measure if a number moved.

@@ -102,8 +102,9 @@ campaign/              The archives of full runs (cells/, gitignored, so not in 
                        keeps their records
 docs/superpowers/      The design and plan of work in hand, when there is any. The
                        finished ones are at tags: how the project was split into
-                       repositories in 2026-12 at notes-v1.107.0, and into
-                       smaller pieces after that at notes-v1.109.0
+                       repositories in 2026-12 at notes-v1.107.0, into smaller
+                       pieces after that at notes-v1.109.0, and the pins and the
+                       engine's own releases at notes-v1.111.0
 README.md              This file: what it is, how to run it, current numbers
 versions.md            Every release in a line, the latest notes in full, and where
                        the older ones are: the tag notes-v1.105.0
@@ -295,9 +296,9 @@ other package of this project's.
 
 **Its Rust engine comes with it.** The same numbers many times faster, one
 ready-made file for each of Windows, Linux on Intel or AMD, and Linux on ARM.
-`requirements-rust.txt` names them, with their checksums, at the same release;
-Stage 4 installs the one for this computer the first time it loads and
-after a repin. Where there is no file, or it cannot be fetched, Stage 4 runs in
+`requirements-rust.txt` names them, with their checksums. The engine has
+releases of its own, which move only when its Rust does; Stage 4 installs the one
+for this computer the first time it loads and when the engine moves. Where there is no file, or it cannot be fetched, Stage 4 runs in
 Python and says so. `ECONOMICSPACE_RUST=0` asks for that.
 
 `run.bat`, `menu.py`, `run_pipeline.py`, `ui.py` and `ui_meta.py` sit at the root rather than in `modules/` on purpose: that package
@@ -929,7 +930,7 @@ py verify_docs.py
 | 4 | links | a markdown link to a file that is not there, or an anchor that does not resolve |
 | 5 | structure | unbalanced fences, ragged tables, heading-level jumps, duplicate h1/h2, in every markdown file in the repo |
 | 6 | dashes | an em- or en-dash in prose a reader sees, or a line left opening with a bare comma: the docs, the root scripts, the tests, and comments in `modules/` |
-| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases against every document that names them, each package's tag typed on its one line and nowhere else, the Rust engine's files against the spacemission pinned beside them, and the launcher's options above against `menu.py` |
+| 7 | manifests | a list documented in one place drifting from the list defined in another: `requirements.txt` against the modules' `_REQUIRED_PKGS`, CLAUDE.md's alias table against `master.py`, the pinned releases against every document that names them, each package's tag typed on its one line and nowhere else, the Rust engine's files against the engine the pinned spacemission uses, and the launcher's options above against `menu.py` |
 | 8 | help | a config dial the dashboard renders with no help text, because the UI scrapes its help from the field's own comment |
 | 9 | runtime | the thirty-two-cell wall-clock table under [What a first run costs](#what-a-first-run-costs) and every "N h at &lt;destination&gt;" in this file drifting from `run_times.py`, and any second there from the log of the run that took it |
 | 10 | transfer | a measurement dropped rather than moved during a reorganisation, `--before OLD.md NEW.md ...` |
