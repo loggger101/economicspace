@@ -1012,6 +1012,11 @@ def confirm_long_run(cfg, rows) -> bool:
     if secs is None:
         print("  `%s` has never been run on the full catalog, so there is no" % dest)
         print("  measured time for this setting there.")
+    elif dest == "solar_system":
+        print("  `%s` flies to every place in space in one run. The runs of those" % dest)
+        print("  places by themselves took %s together (calc %s)."
+              % (human(secs), " and ".join(sorted({run_times.MEASURED_CELL_CALC,
+                                                   run_times.MEASURED_DEST_CALC}))))
     else:
         source = ((run_times.measured_cell_provenance(cfg.calc.pipeline_version)
                    or " (at this release)") if dest == "cislunar"

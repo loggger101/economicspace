@@ -99,6 +99,16 @@ def test_a_run_record_is_read_the_way_spaceruns_writes_it(tmp_path):
         ("1.50.0", "leo", True, False): 12.5}
 
 
+def test_the_solar_system_takes_the_time_of_every_place_in_space():
+    """Not of one of them, and not Earth's, which it does not fly to."""
+    import spacevalue
+    for ore in (False, True):
+        for search in (False, True):
+            each = [run_times.expected_cell_seconds(hub, ore, search) for hub in spacevalue.HUBS]
+            assert run_times.expected_cell_seconds("solar_system", ore, search) == sum(each)
+    assert run_times.expected_cell_seconds("venus_orbit") is None
+
+
 def test_a_figure_says_when_it_is_older_than_the_model():
     """And says nothing where it is not."""
     assert run_times.measured_cell_provenance(run_times.MEASURED_CELL_CALC) == ""

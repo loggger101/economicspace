@@ -132,12 +132,19 @@ def expected_cell_seconds(destination: str, beneficiated: bool = True,
     once a cell is measured, and a KeyError here would crash the reader that
     asked instead of letting it say there is no figure.
 
+    `solar_system` is a run of every place in space at once, and nobody has timed
+    one: its figure is theirs added up, without the minutes its programmes take
+    after that, which are the same for a big catalog and a small one.
+
     🚨  NEVER TAKE A RATIO OF TWO OF THESE.  Two destinations can come back
     from different releases, and a cross-release ratio is the arithmetic this
     project has failed at repeatedly.  `dest_cost_span` exists for that
     question and deliberately reads the campaign table alone, so every
     destination in it shares one release.
     """
+    if destination == "solar_system":
+        return sum(expected_cell_seconds(place, beneficiated, search)
+                   for place in MEASURED_DEST_SECONDS if place != "earth_surface")
     if destination == "cislunar":
         return MEASURED_CELL_SECONDS[(bool(beneficiated), bool(search))]
     if destination not in MEASURED_DEST_SECONDS:
