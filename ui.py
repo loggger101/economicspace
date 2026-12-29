@@ -124,7 +124,7 @@ CONFIG_OBJECTS: Dict[str, Any] = {
     "calc":      MASTER.calc,
 }
 
-DESTINATIONS = sorted(master.DELIVERY_DESTINATIONS.keys())
+DESTINATIONS = sorted(master.DELIVERY_DESTINATIONS)
 
 BUILDERS = {
     "catalog":   master.build_asteroid_catalog,
@@ -1098,7 +1098,11 @@ def render_sidebar() -> None:
         "Delivery destination", DESTINATIONS, key="destination",
         help="Sets Stage 2 pricing AND Stage 4 architecture together. They are "
              "meaningless apart, so the UI writes both through "
-             "MASTER_CONFIG.delivery_destination.",
+             "MASTER_CONFIG.delivery_destination. `solar_system` flies to every "
+             "place in space in one run: each asteroid at its best one, then "
+             "programmes to all of them in markets they share. It takes about as "
+             "long as the seven runs it stands for, and some minutes more for "
+             "the programmes.",
     )
     destination = st.session_state["destination"]
     # Derived, never stored: a flag set at seeding time would still be claiming

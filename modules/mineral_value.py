@@ -151,7 +151,8 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 #
 #   DELIVERY_DESTINATIONS    the destination list: run_pipeline.py's
 #                            --destination choices, the dashboard's selector,
-#                            verify_docs check 17
+#                            verify_docs check 17.  Every place the release has a
+#                            table for, and `solar_system`: every hub at once
 #   the judgement tables     verify_stage2.py recomputes every row of the
 #                            installed table through them, which is what says
 #                            the release on disk is what the pinned package
@@ -161,7 +162,7 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 #
 # spacevalue's tests/test_consumer_contract.py names every one, so dropping
 # one there is a breaking change it has to declare.
-DELIVERY_DESTINATIONS      = spacevalue.DELIVERY_DESTINATIONS
+DELIVERY_DESTINATIONS      = spacevalue.INSTALLABLE
 MINERAL_REFERENCE          = spacevalue.MINERAL_REFERENCE
 ANNUAL_WORLD_PRODUCTION_KG = spacevalue.ANNUAL_WORLD_PRODUCTION_KG
 annual_market_kg           = spacevalue.annual_market_kg

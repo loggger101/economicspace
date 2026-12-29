@@ -171,15 +171,14 @@ def test_what_a_number_was_measured_at_is_not_a_pin(pins):
 
 def test_a_destination_stage_4_cannot_fly_is_named(monkeypatch, capsys):
     assert verify_docs.check_destination_lists()
-    fewer = dict(master.DELIVERY_ARCHITECTURES)
-    del fewer["gto"]
-    monkeypatch.setattr(master.calc, "DELIVERY_ARCHITECTURES", fewer)
+    fewer = [place for place in master.DESTINATIONS if place != "gto"]
+    monkeypatch.setattr(master.calc, "DESTINATIONS", fewer)
     assert not verify_docs.check_destination_lists()
     assert "gto" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name, old, new", [
-    ("menu.py", '"geo", "gto")', '"geo")'),
+    ("menu.py", '"geo", "gto",', '"geo",'),
     ("README.md", "`gto`", "`geo`")])
 def test_a_menu_that_lost_a_destination_is_named(name, old, new, tmp_path,
                                                  monkeypatch, capsys):

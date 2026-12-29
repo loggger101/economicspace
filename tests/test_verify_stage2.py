@@ -57,6 +57,31 @@ def test_a_table_spacevalue_wrote_passes(table, capsys):
     assert "ALL IDENTICAL" in said and "UNBOUNDED" not in said
 
 
+def test_the_solar_systems_table_is_recomputed_at_every_hub(table, capsys):
+    """Every hub's rows, each held to its own hub's ceiling and utility."""
+    folder = table.parent
+    parts = []
+    for hub in spacevalue.HUBS:
+        spacevalue.build_mineral_value_catalog(spacevalue.MineralValueConfig(
+            delivery_destination=hub, output_dir=str(folder),
+            quote_snapshot=sorted(f[:-4] for f in os.listdir(spacevalue.QUOTES_DIR)
+                                  if f.endswith(".csv"))[-1]))
+        parts.append(table.read_bytes().split(b"\r\n", 1))
+    table.write_bytes(parts[0][0] + b"\r\n" + b"".join(rows for _head, rows in parts))
+    assert verify_stage2.check_stage2(master)
+    said = capsys.readouterr().out
+    assert "ALL IDENTICAL" in said
+    assert all("resolve to a market at %s\n" % hub in said for hub in spacevalue.HUBS)
+
+    frame = pd.read_csv(table, float_precision="round_trip")
+    leo, geo = (frame.index[(frame["name"] == "iron") & (frame["delivery_destination"] == d)][0]
+                for d in ("leo", "geo"))
+    frame.loc[geo, "annual_market_kg"] = frame.loc[leo, "annual_market_kg"]
+    frame.to_csv(table, index=False)
+    assert not verify_stage2.check_stage2(master)
+    assert "iron" in capsys.readouterr().out
+
+
 def test_a_ceiling_that_moved_is_named(table, capsys):
     frame = pd.read_csv(table, float_precision="round_trip")
     frame.loc[0, "annual_market_kg"] *= 2

@@ -669,12 +669,10 @@ def preflight(cfg, stages, destination_given: bool) -> list:
         return []                       # Stage 2 is about to re-price anyway
 
     from spacemission import ready
-    stamped = ready.priced_for(cfg.calc)
-    if stamped is None:
-        return []                       # pre-v1.3.0 catalog; Stage 4 warns
     mine = str(cfg.delivery_destination).strip().lower()
-    if stamped == mine:
-        return []
+    stamped = ready.mismatch(dataclasses.replace(cfg.calc, delivery_destination=mine))
+    if stamped is None:
+        return []         # the right one, or pre-v1.3.0 with no stamp; Stage 4 warns
 
     why = ([] if destination_given else [
         "No --destination was given, so this run took the config default,",

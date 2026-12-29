@@ -46,7 +46,7 @@ counts-in-prose failure this file was written to catch:
                      on `_runtime.confirm_overwrite` and exits on a refusal
    17. dest lists    the destinations menu.py offers, README's
                      delivery_destination row and Stage 4's
-                     DELIVERY_ARCHITECTURES, against
+                     DESTINATIONS, against
                      `master.DELIVERY_DESTINATIONS`.  MODEL.md's table of the
                      same destinations is spacemission's, and so is its check
    18. shim         every `master.<name>` the repo's own Python reads
@@ -1512,10 +1512,10 @@ def check_destination_lists() -> bool:
 
     A destination added to the model and not to a launcher's menu cannot be
     chosen from it, and README's Tuning row left `gto` off for as long as `gto`
-    existed.  Stage 4's own table is on the list for a harder reason: Stage 2
+    existed.  Stage 4's own list is there for a harder reason: Stage 2
     prices a destination off DELIVERY_DESTINATIONS and Stage 4 flies it off
-    DELIVERY_ARCHITECTURES, in two packages now, so a row in one alone is a
-    destination the pipeline offers and cannot run.
+    DESTINATIONS (its architectures, and `solar_system`), in two packages now,
+    so a name in one alone is a destination the pipeline offers and cannot run.
     """
     try:
         sys.path.insert(0, REPO)
@@ -1529,7 +1529,7 @@ def check_destination_lists() -> bool:
         return True
 
     problems = ["%s is not on disk" % g for g in absent(["menu.py", "README.md"])]
-    lists = {"Stage 4's DELIVERY_ARCHITECTURES": set(_m.DELIVERY_ARCHITECTURES)}
+    lists = {"Stage 4's DESTINATIONS": set(_m.DESTINATIONS)}
     if not problems:
         lists["menu.py's DESTINATIONS"] = set(
             runpy.run_path(os.path.join(REPO, "menu.py"))["DESTINATIONS"])

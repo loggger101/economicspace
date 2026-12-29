@@ -28,6 +28,7 @@ from typing import Dict
 # has installed samebytes at the pinned tag (modules/_runtime.py) or refused.
 import tree_check
 from samebytes import frames as _frames  # noqa: E402
+from spacevalue.rock import sold_as  # noqa: E402
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 
@@ -106,10 +107,10 @@ def check_stage2(m) -> bool:
         return False
 
     d = _frames.read_exact(path)
-    dest = str(d["delivery_destination"].iloc[0])
+    places = list(d["delivery_destination"].astype(str).unique())   # several: solar_system
     bad = []
     for _, r in d.iterrows():
-        name = str(r["name"])
+        name, dest = str(r["name"]), str(r["delivery_destination"])
         route = str(r["value_route"]) if pd.notna(r.get("value_route")) else None
         if float(r["annual_market_kg"]) != m.annual_market_kg(name, dest, route):
             bad.append((name, "annual_market_kg"))
@@ -117,10 +118,11 @@ def check_stage2(m) -> bool:
                 float(r["in_space_utility"]) != m.in_space_utility(name, dest):
             bad.append((name, "in_space_utility"))
     ok = not bad
-    print(f"  recompute      {len(d):3d} rows at {dest:14s} "
+    print(f"  recompute      {len(d):3d} rows at {', '.join(places):14s} "
           f"{'ALL IDENTICAL' if ok else str(len(bad)) + ' DIFFER: ' + str(bad[:4])}")
 
-    names = {str(r["name"]) for r in m.MINERAL_REFERENCE}
+    # a pure mineral of the rock is bought as its family, and has that one's class
+    names = {sold_as(r["name"]) for r in m.MINERAL_REFERENCE}
     no_class = sorted(names - set(m._COMMODITY_CLASS))
     no_cap = sorted(n for n in names
                     if n not in m.ANNUAL_WORLD_PRODUCTION_KG)
@@ -141,29 +143,31 @@ def check_stage2(m) -> bool:
     # ⚠️  Tests the PHASE names, not the mineral names.  The block above checks
     # Stage 2's own rows, and the residual is not one of them -- which is
     # exactly how it slipped through for a release.
-    markets = m.market_table(d)
     phase_names = set(m.FRACTION_TO_MINERAL.values()) | {m._RESIDUAL_PHASE}
     # calc v1.24.0: and every MINERAL PHASE the installed catalog may carry,
     # read off its own taxonomy.json.  Before this, a phase added upstream with
     # no Stage 2 row would have passed the check written to catch exactly it.
     phase_names |= set(getattr(m, "PHASE_GROUP", {}) or {})
-    unbounded = sorted(p for p in phase_names
-                       if m.phase_market_kg(markets, p) == float("inf"))
-    ok &= not unbounded
-    print(f"  phase ceilings {len(phase_names) - len(unbounded)}/{len(phase_names)} "
-          f"payload phases resolve to a market"
-          + (f"  *** UNBOUNDED: {unbounded} ***" if unbounded else ""))
+    for place in places:
+        markets = m.market_table(d[d["delivery_destination"] == place])
+        at = f" at {place}" if len(places) > 1 else ""
+        unbounded = sorted(p for p in phase_names
+                           if m.phase_market_kg(markets, p) == float("inf"))
+        ok &= not unbounded
+        print(f"  phase ceilings {len(phase_names) - len(unbounded)}/{len(phase_names)} "
+              f"payload phases resolve to a market{at}"
+              + (f"  *** UNBOUNDED: {unbounded} ***" if unbounded else ""))
 
-    # And every phase's market KEY must name a real market, or the pooling in
-    # `_capped_sale_value` and the knapsack caps would pool onto a key nothing
-    # bounds.  Cheap, and it is the half an alias table can get wrong.
-    keys = {m.phase_market_key(markets, p) for p in phase_names}
-    stray, split = _market_key_faults(markets, keys)
-    ok &= not stray and not split
-    if stray:
-        print(f"  phase ceilings *** alias points at no market: {stray} ***")
-    if split:
-        print(f"  phase ceilings *** one market, several ceilings: {split} ***")
+        # And every phase's market KEY must name a real market, or the pooling in
+        # `_capped_sale_value` and the knapsack caps would pool onto a key nothing
+        # bounds.  Cheap, and it is the half an alias table can get wrong.
+        keys = {m.phase_market_key(markets, p) for p in phase_names}
+        stray, split = _market_key_faults(markets, keys)
+        ok &= not stray and not split
+        if stray:
+            print(f"  phase ceilings *** alias points at no market{at}: {stray} ***")
+        if split:
+            print(f"  phase ceilings *** one market, several ceilings{at}: {split} ***")
     return ok
 
 

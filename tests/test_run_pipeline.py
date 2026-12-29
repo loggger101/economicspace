@@ -53,6 +53,21 @@ def test_a_run_with_its_tables_starts(tables):
     assert refusal(tables) == ""
 
 
+@pytest.mark.parametrize("flown, fits", [
+    ("solar_system", True), ("leo", True), ("earth_surface", False)])
+def test_the_solar_systems_prices_are_every_hubs(tables, flown, fits):
+    """One table with several places in it: whatever place its first row is for."""
+    (tables.folder / tables.calc.mineral_catalog_file).write_text(PRICES + "iron,leo\n")
+    tables.delivery_destination = flown
+    said = refusal(tables)
+    assert said == "" if fits else "for : solar_system" in said
+
+
+def test_a_table_for_one_place_is_not_the_solar_systems(tables):
+    tables.delivery_destination = "solar_system"
+    assert "for : geo" in refusal(tables)
+
+
 def test_a_missing_table_names_the_stage_to_run(tables):
     (tables.folder / "transportation" / "propellants.csv").unlink()
     said = refusal(tables)

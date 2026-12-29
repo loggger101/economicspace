@@ -714,7 +714,7 @@ pipeline decides is here:
 | Knob | Default | Effect |
 |------|---------|--------|
 | `MASTER_CONFIG.output_dir` | platform-dependent | Where everything lands |
-| `MASTER_CONFIG.delivery_destination` | `"earth_surface"` | **Read [Where the material is sold](https://github.com/loggger101/spacemission/blob/main/MODEL.md#where-the-material-is-sold) before changing.** Sets every price *and* the mission architecture. One of `earth_surface`, `leo`, `gto`, `geo`, `cislunar`, `lunar_surface`, `mars_orbit`, `mars_surface`. Writes Stage 2 and Stage 4 together, never set the two sub-configs separately |
+| `MASTER_CONFIG.delivery_destination` | `"earth_surface"` | **Read [Where the material is sold](https://github.com/loggger101/spacemission/blob/main/MODEL.md#where-the-material-is-sold) before changing.** Sets every price *and* the mission architecture. One of `earth_surface`, `leo`, `gto`, `geo`, `cislunar`, `lunar_surface`, `mars_orbit`, `mars_surface`, `solar_system`. The last is every place in space in one run: each asteroid at its best hub, then programmes to all of them in shared markets. Writes Stage 2 and Stage 4 together, never set the two sub-configs separately |
 | `.catalog.catalog_release` | `"data-2026-12-03b"` | Which published catalog build Stage 1 installs. Changing it replaces the catalog every stage reads and moves every result; record a repin in versions.md. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
 | `.catalog.full_catalog` | `False` | Install the whole catalog, 135 columns and 2.5 GB, in place of the 48 columns this pipeline reads. The bodies and every result are the same. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
 | `.mineral.price_release` | `"prices-2026-12-02c"` | The spacevalue price release Stage 2 installs. A repin moves every price |
@@ -937,7 +937,7 @@ py verify_docs.py
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
 | 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README |
 | 15 | guards | a FETCHING stage module that would overwrite its own outputs when run directly: each must gate its build on `_runtime.confirm_overwrite` and exit on a refusal |
-| 17 | dest lists | the launcher menus, the `delivery_destination` row under [Tuning](#tuning) or Stage 4's `DELIVERY_ARCHITECTURES` offering a different set of destinations from `master.DELIVERY_DESTINATIONS` |
+| 17 | dest lists | the launcher menus, the `delivery_destination` row under [Tuning](#tuning) or Stage 4's `DESTINATIONS` offering a different set of destinations from `master.DELIVERY_DESTINATIONS` |
 | 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS` or `RUNS_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) and [spaceruns](https://github.com/loggger101/spaceruns) read from here, that has gone |
 | 19 | older notes | a link to an older release note or to LESSONS.md whose file or heading is not at its `notes-` tag, or a clone without the tag |
 

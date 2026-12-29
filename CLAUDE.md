@@ -278,8 +278,8 @@ lists every file it touched.
    destinations); then a package release (its tests hold PRICING.md's tables to
    the code) and a `prices-*` release, and repins of both here.
 3. spacemission: a `DELIVERY_ARCHITECTURES` row (with `window_phasing_au`;
-   check 17 holds its keys to `DELIVERY_DESTINATIONS`, and both stages refuse a
-   name they lack), its return legs in the per-asteroid Delta-v table, capture
+   check 17 holds them to `DELIVERY_DESTINATIONS`, and both stages refuse a
+   name they lack; `solar_system` is every hub at once and has none), its return legs in the per-asteroid Delta-v table, capture
    Delta-v, and MODEL.md's table under "What it costs to get there"; then a
    release and a repin.
 4. spacesheet, all three scripts: the return legs and their labels.
