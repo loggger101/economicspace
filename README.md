@@ -1035,94 +1035,82 @@ beside the code that writes them.
 
 ### What a configure-nothing run answers today
 
-*Measured at calc 1.51.0, and the model has changed a lot since
-([master v1.113.0](versions.md#master-v11130--mineral_value-v1260--calc-v1520)). Two things below no longer hold. Cargo landed on the
-Moon and Mars on an ion engine, which cannot do it, so the two surfaces looked far too good
-and are not the best places to sell. And ships were built for one trip, filled by one
-launch. In samples the best cases are now `cislunar` at about 2.6x and `mars_orbit` at about
-2.6x, and still no mission pays. The full runs come next.*
-
-**4.9030x, and still zero viable missions.** The default cell (`cislunar`,
-concentrate, programme search on) was run over every row of
-`data-2026-12-03b` at calc 1.51.0 (spacecost `v0.24.0`, spacevalue `v0.11.0`,
-`prices-2026-12-02c`) on 2026-12-26, Stage 4 in Rust ([master v1.112.1](versions.md#master-v11121)):
+**2.5736x, and still zero viable missions.** The default cell (`cislunar`,
+concentrate, every search on) was run over every row of
+`data-2026-12-03c` at calc 1.52.0 (spacecost `v0.24.0`, spacevalue `v0.12.0`,
+`prices-2026-12-02d`) on 2027-01-01, Stage 4 in Rust ([master v1.113.1](versions.md#master-v11131)):
 
 | | |
 |---|---|
-| best case | **2018 DT (M), 4.9030x**: New Glenn on iodine Hall thrusters, one ship flying 3 missions, concentrated 1.95x |
-| next | 2021 CX5 (D) 5.0075x, 2016 GS2 (D) 5.1139x, 2005 QP87 (X) 5.1643x, 2010 CE55 (X) 5.1644x |
-| evaluable bodies | 807,347 of 1,596,878 |
-| median body | 33.3803x |
+| best case | **2021 CX5 (D), 2.5736x**: New Glenn on water-fed ion engines, 2 ships flying 8 missions between them, each ship filled by 5 launches, a 16-tonne rig, concentrated 4.59x |
+| next | 2005 RK3 (C) 2.7226x, 2016 GS2 (D) 2.7359x, 678927 (D) 2.7602x, 162173 (Cb) 2.7917x |
+| evaluable bodies | 1,549,202 of 1,596,878 |
+| median body | 16.7679x |
 
-**The searches moved last** ([master v1.111.0](versions.md#master-v11110--calc-v1510)):
-how hard to concentrate and how many ships to fly are both searched more finely.
-Against the same cell at calc 1.50.1 the same bodies close and the best case is
-unmoved. Three quarters of them cost less for what they earn, a mean 0.7% over
-all of them, and 3 are worse, by 1.0% at most.
+**The best case costs about half what it did, and nearly twice as many bodies close.** Engines
+are sized on the fuel they burn now, and a mission is designed for its asteroid: its own rig,
+burn time and load, ships that are filled from a depot by several launches and fly again, and
+a hold joined in orbit ([master v1.113.0](versions.md#master-v11130--mineral_value-v1260--calc-v1520)). At calc
+1.51.0 the same cell answered 4.9030x, with 807,347 bodies and a median of 33.3803x; all
+of those close now and every one of them is better, by a paired median of 65%.
 
-**The prices moved before them, and this cell hardly noticed** ([master v1.108.3](versions.md#master-v11083)):
-at USGS's 2026 figures the same bodies close, none is worse and none is better
-by more than 0.01%. Only a delivery to Earth's surface moves, below.
+**Two things to know before quoting it.** Both make these programmes look a little better
+than they should, and the next model release is to change both.
 
-**The sizing search moved before the prices** ([master v1.101.0](versions.md#master-v11010--calc-v1500)):
-it now tries both engine layouts to the end and no longer refuses a mission a
-hair over its ceiling. Against the same cell before it (calc 1.49.13: 796,503
-bodies, median 33.2472x) the best case is unmoved, 10,844 more bodies close, none
-is lost and none is worse. The median rises because the bodies that joined are
-dear ones; the paired median does not move.
+- **The programmes are long.** A mining rig works for at most 15 years or 5 loads, and
+  then a new one may take over, for 30 years of launches. So the best case lasts 33 years,
+  and none at any destination lasts more than 52. With no rig after the first ones
+  (`programme_launch_years = 0`) the best of 60 leading bodies is 3.11x here instead of
+  2.57x, and lasts 18 years.
+- **A ship's 30 years leave out its waiting at the depot**, so some work for up to 37.
+  Counting it costs up to 2% on a destination's best case, and nothing at most.
 
-**The xenon tank moved before that** ([master v1.100.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v11000--transportation-v1320--calc-v14913)):
-Dawn's flown 0.051 of the load replaces 0.0205. Of the 6,841 bodies that stopped
-closing then (calc 1.49.10: 803,331 bodies, median 31.7741x), 3,461 close again
-now: the search had lost those, not the tank.
+#### Every destination at this release: the depots near the Moon and Mars are best
 
-That calc 1.49.10 cell, against the same cell at calc 1.48.0 on the inputs before master v1.89.0's
-repin (4.9024x, median 31.7599x, 795,944 bodies), the 795,364 bodies both
-evaluated moved by a paired median of 0.0007% (1st to 99th percentile 1.0000x
-to 1.0004x), and the catalog's update added 7,967 evaluable bodies and dropped
-580.
-
-🚨  **AT CALC 1.48.0 THE WINNER DID NOT MOVE AND THE POPULATION DID**, against
-the last full default cell before it (calc 1.46.0, 2026-11-14): 2018 DT is
-4.9027x there and 4.9024x at 1.48.0, while **601,713 of the 1,397,657 bodies that closed at 1.46.0 no longer
-close**, and the 795,944 that still do are worse by a paired median of
-**1.59x**. The release that removes bodies is calc 1.47.0, whose electric stage
-flies home instead of being left behind uncounted (its sample kept 57 of 106
-rows, at a median 2.05x); calc 1.48.0's cheaper dig moved a median 0.98x. The
-paired comparison at every destination is in
-[master v1.88.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1880).
-
-#### Every destination at this release: Mars surface is still the best case
-
-The default cell at every destination, over the whole catalog on 2026-12-26/27
-([run16](https://github.com/loggger101/spaceruns/blob/main/runs/run16/record.json), calc 1.51.0), is the answer to "where is it
+The default cell at every destination, over the whole catalog on 2027-01-01
+([run17](https://github.com/loggger101/spaceruns/blob/main/runs/run17/record.json), calc 1.52.0), is the answer to "where is it
 best to deliver" today:
 
 | destination | cost / revenue | winner | median body |
 |---|---|---|---|
-| **`mars_surface`** | **1.6005x** | 2005 QP87 (X), New Glenn on iodine, 3 missions, concentrated 4.00x | **3.7533x** |
-| `lunar_surface` | 2.7859x | 2018 DT (M), Falcon Heavy (expendable) on iodine, 3 missions | 21.5162x |
-| `mars_orbit` | 4.6088x | 350751 (B), New Glenn on iodine, 12 missions by 4 ships | 16.9243x |
-| `cislunar` | 4.9030x | 2018 DT (M), above | 33.3803x |
-| `geo` | 6.9701x | 2021 CX5 (D), New Glenn on iodine, 12 missions by 3 ships | 162.3240x |
-| `gto` | 9.4187x | 2021 CX5 (D), New Glenn on water-electric, 21 missions by 7 ships | 190.6674x |
-| `leo` | 17.5147x | 2018 DT (M), Falcon Heavy (expendable) on iodine, 27 missions by 9 ships | 99.8243x |
-| `earth_surface` | 5,887.41x† | 2014 YN (M), Falcon Heavy (expendable) on iodine, 128 missions by 64 ships | 43,842.31x |
+| **`cislunar`** | **2.5736x** | 2021 CX5 (D), above | 16.7679x |
+| `mars_orbit` | 2.6492x | 2014 UV210 (C), New Glenn on iodine, 6 missions by 2 ships | **8.2486x** |
+| `lunar_surface` | 4.0351x | 2022 NX1 (Xk), New Glenn on iodine, 4 missions by 4 ships | 18.3098x |
+| `geo` | 4.1254x | 2021 CX5 (D), New Glenn on iodine, 8 missions by 3 ships | 60.6880x |
+| `gto` | 4.7055x | 2021 CX5 (D), New Glenn on water-electric, 8 missions by 2 ships | 64.3572x |
+| `mars_surface` | 6.6239x | 65679 (B), Falcon Heavy (expendable) on iodine, 8 missions by 8 ships | 10.5471x |
+| `leo` | 8.7186x | 2021 CX5 (D), New Glenn on iodine, 32 missions by 12 ships | 46.2216x |
+| `earth_surface` | 4,634.87x | 2018 DT (M), New Glenn on iodine, 6 missions by 6 ships | 24,454.26x |
 
-† At `max_fleet_ships`, so the ladder's top rung, not an optimum.
+Against calc 1.51.0, paired by body, the same 6,851,808 rows close and 5,800,492 more do.
+Every body is better at the six other places, but for 8 at `earth_surface`. **The Moon's and
+Mars's surfaces look worse because they were wrong**: an ion engine used to set cargo down
+on them, which it cannot do. A rocket stage lands it now, so
+`mars_surface`, the best place to sell until this release at 1.6005x, is the sixth
+([master v1.113.1](versions.md#master-v11131)).
 
-Against calc 1.50.1 on the same prices, paired by body, the same 6,851,808
-rows close and every destination keeps its best body. Three of the eight are
-concentrated differently, and `leo`'s flies 9 ships on iodine where it flew 7 on
-xenon. A body costs a mean 0.6% to 1.8% less for what it earns. 1,230 rows are
-worse, by 3.3% at most, and 1,137 of those are at `gto`
-([master v1.112.1](versions.md#master-v11121)).
+#### The solar system as one economy
 
-All thirty-two cells (both ore states, both programme settings) were last run
-together on 2026-12-19/20 (run12, calc 1.49.10), before the xenon tank, the
-prices and the searches moved, so `leo`'s default cell reads 17.4186x here
-and `earth_surface`'s 5,935.04x. The best case of every cell, and how
-much each setting buys the median body
+`solar_system` tries every asteroid at the seven places in space and then picks
+programmes one at a time, all selling into the same markets. A place that asteroids
+supply grows, by at most 5% a year. Nothing pays here either.
+
+| | programmes | cost / revenue, all together | what it means |
+|---|---|---|---|
+| the best set | 2 | **2.5371x** | 2021 CX5 and 2018 DT, both to `cislunar`: a third one makes it worse |
+| every programme that beats flying to `leo` | 34 | 3.9912x | 13 to `cislunar`, 10 to `mars_orbit`, 3 each to `lunar_surface`, `geo` and `gto`, 2 to `mars_surface` |
+
+The search goes on to 40. They supply 99% of the water and metal the depots at `cislunar` and
+in Mars orbit ask for, and those two grow to twice their size. Each programme
+after the first few sells into markets the ones before it have filled, which is why the
+whole set costs more for what it earns than its best members.
+
+#### Both ore states and both programme settings
+
+All thirty-two cells were last run together on 2026-12-19/20 (run12, calc 1.49.10), with
+the landing that is now known to be wrong and before depots and rig sizes, so read them
+for what each setting is worth and not for how good a place is. The best case of every
+cell, and how much each setting buys the median body
 (`median(1 - r)` over bodies paired by designation; `r` is the setting on over
 off):
 
@@ -1141,46 +1129,16 @@ Each range is the setting's effect at the other setting's two values. Neither
 setting made any body worse, with one exception, as at calc 1.48.0: one `gto`
 body is 0.015% worse searched than at N = 1 on concentrate.
 
-#### What moved since calc 1.48.0
-
-The thirty-two cells before these were calc 1.48.0 (run10, 2026-11-23 to
-2026-12-05) on `data-2026-11-13`, `prices-2026-11-20` and spacecost
-`v0.19.0`; [master v1.89.0 / catalog v1.13.0 / mineral_value v1.23.0 / transportation v1.31.1 / calc v1.49.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1890--catalog-v1130--mineral_value-v1230--transportation-v1311--calc-v1490)
-repinned all three. The default cell of run12, before the xenon tank moved,
-paired by body against run10:
-
-| destination | winner | calc 1.48.0 | calc 1.49.10 | the median body |
-|---|---|---|---|---|
-| **`mars_surface`** | 2005 QP87 | 1.21169x | **1.60419x** | +32.4% |
-| `lunar_surface` | 2018 DT | 2.78734x | 2.78782x | +0.0003% |
-| `mars_orbit` | 350751 | 4.60761x | 4.60875x | +0.0008% |
-| `cislunar` | 2018 DT | 4.90243x | 4.90304x | +0.0007% |
-| `geo` | 2021 CX5 | 6.98827x | 6.99030x | +0.0238% |
-| `gto` | 2021 CX5 | 9.41870x | 9.41875x | +0.0539% |
-| `leo` | 2018 DT | 17.41724x | 17.41864x | +0.0152% |
-| `earth_surface` | 2014 YN | 5,482.60x | 5,935.04x | +7.7% |
-
-- **Mars surface moves as one**: spacecost v0.23.0 drops the landing burn the
-  entry fraction already covered, so a kilogram there is worth a quarter less
-  and every mission costs a third more for what it earns. It is still the best
-  case.
-- **earth_surface follows the precious-metal closes** of 2026-12-01, which fell
-  13% (gold) to 30% (silver).
-- **The catalog moved no winner.** Gaia DR4 typed 23,904 bodies no source had
-  typed; master v1.89.0's samples found no new winner and could not rule one
-  out, and the full cells do: every destination's winner is the body the
-  samples named, at the value they gave to five figures. The update added
-  7,701-9,065 evaluable bodies to each default cell and dropped 14-1,158.
-- **Winners move far less than populations**: the paired comparison of
-  calc 1.48.0 against the cells before it is in
-  [master v1.88.0](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v1880), and this one in
-  [master v1.99.12](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19912).
-
 #### Older full matrices
 
 The earlier full measurements tested older models on older inputs, and are kept
 in the history:
 
+- **The eight default cells of calc 1.50.1 and 1.51.0** (run15 and run16, 2026-12-25/26), where
+  `mars_surface` was the best case at 1.6005x and `cislunar` answered 4.9030x:
+  [master v1.112.1](versions.md#master-v11121) and [master v1.108.3](versions.md#master-v11083).
+- **The thirty-two cells of calc 1.48.0** (run10, 2026-11-23 to 2026-12-05) against the table above:
+  [master v1.99.12](https://github.com/loggger101/economicspace/blob/notes-v1.105.0/versions.md#master-v19912).
 - **The seven default cells of 2026-09-30 to 2026-10-03** (calc 1.26.0, with
   `lunar_surface` re-run at calc 1.27.0), where a configure-nothing run
   answered 4.8379x and `mars_surface` first became the best case:
