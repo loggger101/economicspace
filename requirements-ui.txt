@@ -13,7 +13,7 @@ streamlit>=1.51,<2
 # The Results page, which also opens any results file by itself.  THIS LINE IS THE
 # PIN: modules/_runtime.py reads the tag off it, and the dashboard installs it when
 # it is missing or at another tag.
-spaceview @ git+https://github.com/loggger101/spaceview@v0.1.2
+spaceview @ git+https://github.com/loggger101/spaceview@v0.2.0
 
 # The windowless launcher behind `_START HERE.vbs`, split out of this repo.
 # THIS LINE IS THE PIN: launch_ui.py reads the tag off it and holds the

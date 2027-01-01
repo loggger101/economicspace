@@ -99,8 +99,8 @@ Rust), bit-identical, so a harness that means Python sets `=0`.
 
 ## Versions and release notes
 
-Current: catalog `1.13.0`, mineral_value `1.25.0`, transportation `1.32.0`,
-calc `1.51.0`, master `1.112.1` (checked by `verify_docs.py` check 2; the master
+Current: catalog `1.13.0`, mineral_value `1.26.0`, transportation `1.32.0`,
+calc `1.52.0`, master `1.113.0` (checked by `verify_docs.py` check 2; the master
 version is `MASTER_VERSION` in `master.py`).
 
 - Each module's `pipeline_version` is stamped into every CSV it writes.
@@ -298,7 +298,7 @@ lists every file it touched.
   because the bare name is anybody's to register on PyPI. Check 7 fails on a second
   copy, a document that states the tag included.
 - **Stage 1 downloads a published catalog**; AsteroidCatalog builds and gates
-  it. The pinned catalog release is `data-2026-12-03b`
+  it. The pinned catalog release is `data-2026-12-03c`
   (`CatalogConfig.catalog_release`). It installs the columns read here, as two
   files: a row a body, and a row a class with what the class is made of.
   `spacemission.ready.inputs()` says which files a catalog on disk needs; never
@@ -313,7 +313,7 @@ lists every file it touched.
   readers that branch on them updated (`verify_stage1.py` check 8 catches
   unknown ones).
 - **Stage 2 downloads published prices**; spacevalue builds and gates them.
-  The pinned price release is `prices-2026-12-02c` (`MineralValueConfig.price_release`),
+  The pinned price release is `prices-2026-12-02d` (`MineralValueConfig.price_release`),
   checked like the catalog: contract first, every table's sha256, cache
   under `asteroid_pipeline/mineral_value/<tag>/`, manifest last. Stage 2
   imports spacevalue itself, for that installer and for the names it re-exports
