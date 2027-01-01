@@ -235,7 +235,7 @@ actually reads**:
 
 | file | stage that writes it | size |
 |---|---|---|
-| `asteroid_catalog.csv` | 1 | 490 MB on `data-2026-12-03b` (2.5 GB with `full_catalog`) |
+| `asteroid_catalog.csv` | 1 | 490 MB on `data-2026-12-03c` (2.5 GB with `full_catalog`) |
 | `catalog_composition.csv` | 1 | tens of KB; not with `full_catalog` |
 | `mineral_value_catalog.csv` | 2 | tens of KB |
 | `transportation/launch_vehicles.csv` | 3 | tens of KB |
@@ -312,7 +312,7 @@ and is the part that is easy to miss:
 
 | | size |
 |---|---|
-| the inputs Stage 4 reads | 490 MB on `data-2026-12-03b`, nearly all of it the catalog; `./run.sh inputs` prints each file |
+| the inputs Stage 4 reads | 490 MB on `data-2026-12-03c`, nearly all of it the catalog; `./run.sh inputs` prints each file |
 | `profitability_catalog.csv`, rewritten per cell | 350-500 MB |
 | `campaign/cells/`, one gzipped archive per cell | 20 GB for the 28 cells of 2026-09; 8.1 GB for the twenty of 2026-08 |
 

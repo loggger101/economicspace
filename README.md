@@ -194,7 +194,7 @@ frozen catalog, gated before it is published (every source must have
 contributed, the stamps must be current, and it must not have shrunk) and
 checksummed.
 
-Stage 1 installs **one pinned release**. The pinned catalog release is `data-2026-12-03b` (data contract 1.13.0),
+Stage 1 installs **one pinned release**. The pinned catalog release is `data-2026-12-03c` (data contract 1.13.0),
 set by `CatalogConfig.catalog_release` in `modules/catalog.py`. Stage 1
 downloads the release's manifest, refuses it unless it is this pipeline's data
 contract (`CatalogConfig.pipeline_version`), downloads the catalog, checks
@@ -204,7 +204,8 @@ disk. With the pinned release already installed it downloads nothing.
 **What is installed is a fifth of the whole catalog.** Of the 135 columns this
 pipeline reads 48, and twelve of those say what a body is made of, which is the
 same for every body of one class. So the release also has its catalog as two
-files: 36 columns of every body, and one row a class. Stage 4 joins them when it
+files: 36 columns of every body, and one row a class, which also has every mineral the
+class holds (`comp_makeup`, since `data-2026-12-03c`). Stage 4 joins them when it
 loads them, to the same values. Every body is in both forms, and
 `CatalogConfig.full_catalog = True` installs the whole one, for the columns
 nothing here reads.
@@ -236,16 +237,18 @@ repository **publishes** price releases: each `prices-YYYY-MM-DD`
 destination's table built from one recorded quote snapshot, gated before it is
 published and checksummed.
 
-Stage 2 installs **one pinned release**. The pinned price release is `prices-2026-12-02c`,
+Stage 2 installs **one pinned release**. The pinned price release is `prices-2026-12-02d`,
 set by `MineralValueConfig.price_release` in `modules/mineral_value.py`.
 It is priced from the five COMEX and NYMEX closes of 2026-12-01 (the
 `metals-2026-12-02` snapshot), where every release from `prices-2026-10-07` to
-`prices-2026-11-20` used the `metals-2026-10-07` closes, by spacevalue 0.10.1 on
+`prices-2026-11-20` used the `metals-2026-10-07` closes, by spacevalue 0.12.0 on
 spacecost's v0.24.0 delivery chains, with six reference prices and six
-world-production ceilings at USGS's 2026 figures. spacevalue's own installer
+world-production ceilings at USGS's 2026 figures. Nothing sells on the Moon or Mars for
+more than a new base there would pay to make it. spacevalue's own installer
 puts it in place (`spacevalue.install_release`): it downloads the release's
 manifest, refuses it unless it is this pipeline's data contract
-(`MineralValueConfig.pipeline_version`), downloads all eight tables, checks
+(`MineralValueConfig.pipeline_version`), downloads all nine tables, one for
+each place and one for the seven in space together (`solar_system`), checks
 every byte against the manifest, keeps them under
 `asteroid_pipeline/mineral_value/<tag>/`, and installs the one for
 `delivery_destination`. With the release kept it downloads nothing, so a
@@ -312,9 +315,9 @@ namespaces (see [Stage dependencies](#stage-dependencies)).
 | Stage | Module | Version | What it does |
 |-------|--------|---------|--------------|
 | 1 | `modules/catalog.py` | 1.13.0 | Installs the pinned, published [`asteroid_catalog`](https://github.com/loggger101/AsteroidCatalog) release: JPL SBDB + MP3C + SsODNet ssoBFT + NEOWISE + AKARI AcuA + Gaia DR4, every body re-keyed onto JPL's designation, merged, validated, enriched with per-spectral-type composition and, since 1.7.0, the mineral phases it is made of (since 1.8.0 with the alloy and the sulfides resolved). Downloads rather than builds since master v1.34.0; the version is the catalog's data contract |
-| 2 | `modules/mineral_value.py` | 1.25.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
+| 2 | `modules/mineral_value.py` | 1.26.0 | Installs the pinned, published [`spacevalue`](https://github.com/loggger101/spacevalue) price release: for the destination, every commodity priced from recorded COMEX and NYMEX closes and dated USGS/LME/LBMA reference prices, with in-space utility, demand ceilings and per-destination discounts. Downloads rather than prices since master v1.59.0; the version is spacevalue's data contract |
 | 3 | `modules/transportation.py` | 1.32.0 | Drives [**spacecost**](https://github.com/loggger101/spacecost): launch vehicles (incl. non-rocket concepts), propellants with storage class and tankage, Δv segments (incl. the delivery ladder above LEO), operational costs, storage systems, and since v1.15.0 the `environments` table Stage 4 does not yet read. The row counts are under [The propulsion and storage catalog](https://github.com/loggger101/spacemission/blob/main/MODEL.md#the-propulsion-and-storage-catalog) |
-| 4 | `modules/calc.py` | 1.51.0 | Drives [**spacemission**](https://github.com/loggger101/spacemission): per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule**, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
+| 4 | `modules/calc.py` | 1.52.0 | Drives [**spacemission**](https://github.com/loggger101/spacemission): per-asteroid Δv **and mission architecture**, and, by default since 1.17.0, **programme size, fleet size and schedule** and, since 1.52.0, **the rig, the burn time and the load**, fuel depots and ships that fly again, in-space delivery, beneficiation, rocket-equation mass cascade (incl. tankage) + cost cascade → net profit, ROI, $/kg-returned |
 
 The version column is held to each module's `pipeline_version` by
 `verify_docs.py` check 2, and the dataclass field is the authority. **What
@@ -411,10 +414,10 @@ still runs unattended; the menu asks.
 
 ⚠️  **The presets exist because the pipeline's own defaults are a long run**:
 a configure-nothing run is the full catalog, beneficiated, with the programme
-search on, at `earth_surface` (the wall clocks are tabled under
+and each asteroid's rig, burn time and load searched, at `earth_surface` (the wall clocks are tabled under
 [What a first run costs](#what-a-first-run-costs)). That is the right default for the model and
 a hostile one for a double-click, so `quick` and `standard` cap the rows and
-fly run-of-mine ore at N = 1. The row cap is a **stride sample across the
+fly run-of-mine ore at N = 1 with one rig and one burn time. The row cap is a **stride sample across the
 whole belt**, not the innermost N bodies.
 
 **`full` is the only preset that overrides nothing**, and every run says so
@@ -605,7 +608,7 @@ full `master.py` at least once, or run stages 1-3 individually first.
 > interactive.
 
 - **Stage 1** downloads the pinned catalog release once: a **~140 MB** gzip
-  that decompresses to a **490 MB** CSV (the `data-2026-12-03b` release:
+  that decompresses to a **490 MB** CSV (the `data-2026-12-03c` release:
   1,596,882 bodies, 36 columns), and a table of what each class is made of,
   checksummed before either replaces anything. Installing them on 2026-12-26
   took **26 s** end to end; the whole catalog, 135 columns and 2.5 GB, took
@@ -714,10 +717,10 @@ pipeline decides is here:
 | Knob | Default | Effect |
 |------|---------|--------|
 | `MASTER_CONFIG.output_dir` | platform-dependent | Where everything lands |
-| `MASTER_CONFIG.delivery_destination` | `"earth_surface"` | **Read [Where the material is sold](https://github.com/loggger101/spacemission/blob/main/MODEL.md#where-the-material-is-sold) before changing.** Sets every price *and* the mission architecture. One of `earth_surface`, `leo`, `gto`, `geo`, `cislunar`, `lunar_surface`, `mars_orbit`, `mars_surface`. Writes Stage 2 and Stage 4 together, never set the two sub-configs separately |
-| `.catalog.catalog_release` | `"data-2026-12-03b"` | Which published catalog build Stage 1 installs. Changing it replaces the catalog every stage reads and moves every result; record a repin in versions.md. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
+| `MASTER_CONFIG.delivery_destination` | `"earth_surface"` | **Read [Where the material is sold](https://github.com/loggger101/spacemission/blob/main/MODEL.md#where-the-material-is-sold) before changing.** Sets every price *and* the mission architecture. One of `earth_surface`, `leo`, `gto`, `geo`, `cislunar`, `lunar_surface`, `mars_orbit`, `mars_surface`, `solar_system`. The last is every place in space in one run: each asteroid at its best hub, then programmes to all of them in shared markets. Writes Stage 2 and Stage 4 together, never set the two sub-configs separately |
+| `.catalog.catalog_release` | `"data-2026-12-03c"` | Which published catalog build Stage 1 installs. Changing it replaces the catalog every stage reads and moves every result; record a repin in versions.md. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
 | `.catalog.full_catalog` | `False` | Install the whole catalog, 135 columns and 2.5 GB, in place of the 48 columns this pipeline reads. The bodies and every result are the same. See [Stage 1 downloads the catalog](#stage-1-downloads-the-catalog-it-does-not-build-it) |
-| `.mineral.price_release` | `"prices-2026-12-02c"` | The spacevalue price release Stage 2 installs. A repin moves every price |
+| `.mineral.price_release` | `"prices-2026-12-02d"` | The spacevalue price release Stage 2 installs. A repin moves every price |
 | `.transport.quote_snapshot` | `"fuel-2026-10-17"` | The recorded fuel quotes Stage 3 prices from. A repin moves the propellant prices |
 
 What the model decides, every `.calc` setting that moves the answer with its
@@ -937,7 +940,7 @@ py verify_docs.py
 | 11 | docstrings | a module, class or function in the repo's own Python with no docstring |
 | 12 | pairs | one measurement quoted in CLAUDE.md, which quotes none, and in README |
 | 15 | guards | a FETCHING stage module that would overwrite its own outputs when run directly: each must gate its build on `_runtime.confirm_overwrite` and exit on a refusal |
-| 17 | dest lists | the launcher menus, the `delivery_destination` row under [Tuning](#tuning) or Stage 4's `DELIVERY_ARCHITECTURES` offering a different set of destinations from `master.DELIVERY_DESTINATIONS` |
+| 17 | dest lists | the launcher menus, the `delivery_destination` row under [Tuning](#tuning) or Stage 4's `DESTINATIONS` offering a different set of destinations from `master.DELIVERY_DESTINATIONS` |
 | 18 | shim | a `master.<name>` the repo's own Python reads that `master.py` cannot resolve, or that two modules define differently; and a name on `WORKSHEET_READS` or `RUNS_READS`, which [spacesheet](https://github.com/loggger101/spacesheet) and [spaceruns](https://github.com/loggger101/spaceruns) read from here, that has gone |
 | 19 | older notes | a link to an older release note or to LESSONS.md whose file or heading is not at its `notes-` tag, or a clone without the tag |
 
@@ -1005,7 +1008,7 @@ rewrite to CRLF would put every line of every source into one diff.
     catalog_taxonomy.json              ← Stage 1 (the build's composition tables)
     mineral_value_catalog.csv          ← Stage 2 (the destination's table)
     mineral_value_manifest.json        ← Stage 2 (which release and destination)
-    mineral_value/<tag>/               ← Stage 2 (the pinned release, all eight)
+    mineral_value/<tag>/               ← Stage 2 (the pinned release, all nine)
     transportation/
         launch_vehicles.csv            ← Stage 3
         propellants.csv                ← Stage 3
@@ -1031,6 +1034,13 @@ beside the code that writes them.
 ## Results
 
 ### What a configure-nothing run answers today
+
+*Measured at calc 1.51.0, and the model has changed a lot since
+([master v1.113.0](versions.md#master-v11130--mineral_value-v1260--calc-v1520)). Two things below no longer hold. Cargo landed on the
+Moon and Mars on an ion engine, which cannot do it, so the two surfaces looked far too good
+and are not the best places to sell. And ships were built for one trip, filled by one
+launch. In samples the best cases are now `cislunar` at about 2.6x and `mars_orbit` at about
+2.6x, and still no mission pays. The full runs come next.*
 
 **4.9030x, and still zero viable missions.** The default cell (`cislunar`,
 concentrate, programme search on) was run over every row of

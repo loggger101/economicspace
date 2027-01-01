@@ -124,7 +124,7 @@ CONFIG_OBJECTS: Dict[str, Any] = {
     "calc":      MASTER.calc,
 }
 
-DESTINATIONS = sorted(master.DELIVERY_DESTINATIONS.keys())
+DESTINATIONS = sorted(master.DELIVERY_DESTINATIONS)
 
 BUILDERS = {
     "catalog":   master.build_asteroid_catalog,
@@ -205,7 +205,7 @@ def _cell_time(beneficiated, searched):
 
     ⚠️  DERIVED, NOT TYPED.  These four numbers were hand-written into five
     files at once and went stale together, and `MEASURED_CELL_SECONDS` in
-    run_times.py is the single place they live now.  `_SECONDS_PER_ROW` further down
+    run_times.py is the single place they live now.  `_stage_minutes` further down
     this file already reads them; this blurb did not, which made ui.py the one
     file that both derived them and restated them.  Re-measure there and the
     sidebar moves with it.
@@ -227,7 +227,7 @@ def _cell_time(beneficiated, searched):
 # others do not all run longer, and one of the seven runs faster on all four
 # cells.  The comment here used to say "if that table is ever machine-read,
 # derive it"; it is machine-read now, so this derives.
-# Read from run_times, like `_cell_time` and `_SECONDS_PER_ROW`: one
+# Read from run_times, like `_cell_time` and `_stage_minutes`: one
 # definition with several readers is the whole point, and a private copy of the
 # span here would be the second copy of exactly the table this replaced.
 _DEST_LO, _DEST_HI = run_times.dest_cost_span(True, True)   # the default cell
@@ -235,7 +235,7 @@ _DEST_LO, _DEST_HI = run_times.dest_cost_span(True, True)   # the default cell
 # offers every destination, and `gto` has no measured cell to quote.
 _N_MEASURED = len(run_times.MEASURED_DEST_SECONDS)
 _UNMEASURED = [d for d in master.DELIVERY_DESTINATIONS
-               if d not in run_times.MEASURED_DEST_SECONDS]
+               if run_times.expected_cell_seconds(d) is None]
 
 
 STAGES = [
@@ -509,7 +509,8 @@ def preset_summary(name: str) -> str:
     rows = "every row" if not s["rows"] else f"{s['rows']:,} rows"
     ore = "run-of-mine ore" if s["raw"] else "beneficiated"
     prog = "programme search" if s["search"] else "single mission"
-    return f"{rows}, {ore}, {prog}"
+    own = "rig, burn and load searched" if s["mission"] else "one rig and burn time"
+    return f"{rows}, {ore}, {prog}, {own}"
 
 
 def apply_run_preset(name: str) -> None:
@@ -527,8 +528,8 @@ def apply_run_preset(name: str) -> None:
 
     Which session keys to clear is DERIVED, by snapshotting every introspected
     field before and after and dropping the ones that moved, rather than by
-    listing the four fields `run_pipeline.apply_preset` happens to write today.
-    A fifth field added there would otherwise be written onto the config and
+    listing the fields `run_pipeline.apply_preset` happens to write today.
+    Another field added there would otherwise be written onto the config and
     then immediately overwritten from a stale session value, which is a silent
     wrong answer rather than an error.
     """
@@ -629,17 +630,14 @@ def _stage_minutes(key: str) -> float:
     # contradicted by this stage's own blurb four lines of sidebar away, which
     # already carried the right figure. A stale estimate beside a correct
     # sentence is the exact failure CLAUDE.md is written to catch. (Both
-    # numbers are calc 1.16.0; the blurb and _SECONDS_PER_ROW now read the
+    # numbers are calc 1.16.0; the blurb and this estimate now read the
     # measured cells off run_times rather than carrying a figure.)
     search = st.session_state.get("cfg::calc::optimise_programme_scale",
                                   MASTER.calc.optimise_programme_scale)
 
-    # Seconds per row, read straight off `run_times.MEASURED_CELL_SECONDS` --
-    # the four cislunar cells at the newest release that measured them
-    # (run_times.MEASURED_CELL_CALC; the banner names it when it is behind),
-    # not README's campaign table, which is `MEASURED_DEST_SECONDS`.  The two
-    # agree about this cell only while one campaign measured both; see the
-    # block above the constant.  12 workers, over
+    # Seconds per row, read off `run_times.expected_cell_seconds`: the newest
+    # full run of the chosen destination at these two settings, and for
+    # `solar_system` the seven it stands for.  12 workers, over
     # run_times.MEASURED_CELL_ROWS (the 1,596,882-row catalog those cells were
     # measured on; 1,596,878 of them carry positive mass, a 0.0003% difference
     # that does not matter to an estimate the stage bar replaces within a
@@ -649,8 +647,8 @@ def _stage_minutes(key: str) -> float:
     # 1.17.7 values (733 / 1,253 / 3,424 / 5,692), and went on doing so after
     # the constant it documents moved to 947 / 2,888 / 4,967 / 9,878.  A
     # comment that restates the values of the dict on the next line is a copy
-    # like any other; the current figures are in `MEASURED_CELL_SECONDS` and
-    # are deliberately not repeated here.
+    # like any other; the current figures are in run_times.py and are
+    # deliberately not repeated here.
     #
     # The old pair of rates carried a beneficiated:raw ratio of 3.12x, taken
     # from a stride sample. The older release notes retire it by name -- and
@@ -663,20 +661,15 @@ def _stage_minutes(key: str) -> float:
     # them; the 20-cell campaign supplied one, and they were worth 1.78x to
     # 4.32x -- so the default estimate was reading 4.3x high, not slightly.
     # Read from there rather than restated here. These four numbers used to
-    # be typed into five files at once and went stale together; run_times.py's
-    # MEASURED_CELL_SECONDS is the one place they live now.
-    _CELL_ROWS = run_times.MEASURED_CELL_ROWS
-    _SECONDS_PER_ROW = {k: v / _CELL_ROWS
-                        for k, v in run_times.MEASURED_CELL_SECONDS.items()}
-    # Measured at CISLUNAR, which is the second-cheapest destination to RUN and
-    # not the cheapest: in the campaign at calc 1.49.10 `lunar_surface` takes
-    # 0.73-0.88x these figures and every other destination 1.20-2.40x, so this
-    # prior reads HIGH at lunar_surface and LOW at the other six rather than low
-    # everywhere.  It does not try to model that, because it is a prior and the
-    # stage bar replaces it with measured progress within the first minute; the
-    # span itself is derived by `run_times.dest_cost_span` for the sidebar blurb,
-    # where a user actually budgets.
-    return rows * _SECONDS_PER_ROW[(bool(benef), bool(search))] / 60.0
+    # be typed into five files at once and went stale together; run_times.py is
+    # the one place they live now.
+    #
+    # A destination nobody has run yet takes cislunar's figure: this is a prior,
+    # and the stage bar replaces it with measured progress in the first minute.
+    dest = st.session_state.get("destination", MASTER.delivery_destination)
+    seconds = (run_times.expected_cell_seconds(dest, benef, search)
+               or run_times.expected_cell_seconds("cislunar", benef, search))
+    return rows * seconds / run_times.MEASURED_CELL_ROWS / 60.0
 
 
 # Progress signals the pipeline already emits. These are PARSED rather than
@@ -1097,7 +1090,11 @@ def render_sidebar() -> None:
         "Delivery destination", DESTINATIONS, key="destination",
         help="Sets Stage 2 pricing AND Stage 4 architecture together. They are "
              "meaningless apart, so the UI writes both through "
-             "MASTER_CONFIG.delivery_destination.",
+             "MASTER_CONFIG.delivery_destination. `solar_system` flies to every "
+             "place in space in one run: each asteroid at its best one, then "
+             "programmes to all of them in markets they share. It takes about as "
+             "long as the seven runs it stands for, and some minutes more for "
+             "the programmes.",
     )
     destination = st.session_state["destination"]
     # Derived, never stored: a flag set at seeding time would still be claiming
@@ -1113,7 +1110,7 @@ def render_sidebar() -> None:
     st.sidebar.caption(
         "The same three presets `run.bat` and `run.sh` offer, imported from "
         "`run_pipeline.py` so they cannot drift apart. Each one writes the row "
-        "caps and the two big flags; everything else is left alone, and you "
+        "cap and the three big flags; everything else is left alone, and you "
         "can still edit any dial afterwards on the Configure page."
     )
     # Stacked rather than in three columns: a sidebar is ~250 px wide, and
@@ -1143,7 +1140,10 @@ def render_sidebar() -> None:
         + ("beneficiated" if effective("calc", "use_beneficiation")
            else "run-of-mine ore") + ", "
         + ("programme search" if effective("calc", "optimise_programme_scale")
-           else "single mission") + "."
+           else "single mission") + ", "
+        + ("rig, burn and load searched"
+           if all(effective("calc", f) for f in run_pipeline.MISSION_SEARCHES)
+           else "not every mission search on") + "."
     )
 
     st.sidebar.subheader("Stages to run")

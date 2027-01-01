@@ -35,5 +35,5 @@ pandas<3.1
 numpy
 tqdm
 spacecost @ git+https://github.com/loggger101/spacecost@v0.24.0
-spacevalue @ git+https://github.com/loggger101/spacevalue@v0.11.0
-spacemission @ git+https://github.com/loggger101/spacemission@v0.6.0
+spacevalue @ git+https://github.com/loggger101/spacevalue@v0.12.0
+spacemission @ git+https://github.com/loggger101/spacemission@v0.7.0

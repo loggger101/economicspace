@@ -127,7 +127,7 @@ class CatalogConfig:
     # reads, and moves every number downstream: record a repin in versions.md.
     # The published tags are listed at
     # https://github.com/loggger101/AsteroidCatalog/releases
-    catalog_release: str = "data-2026-12-03b"
+    catalog_release: str = "data-2026-12-03c"
 
     # Whether to install every column the release publishes, five times the
     # size, for work of your own on the catalog.  Off, Stage 1 installs what the

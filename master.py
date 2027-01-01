@@ -27,7 +27,7 @@ same files on every run, but each still writes over what is on disk.
 run_pipeline.py is the entry point that asks first.
 """
 
-MASTER_VERSION = "1.112.1"
+MASTER_VERSION = "1.113.0"
 
 # Each module imports `modules._runtime` first, which fixes the console
 # encoding and silences spawned workers before anything prints.  Imported in
@@ -192,7 +192,7 @@ print(f"      Catalog release  : {MASTER_CONFIG.catalog.catalog_release}")
 print(f"      Eval row cap     : {MASTER_CONFIG.calc.eval_row_cap:,}")
 print(f"      Delivery dest    : {MASTER_CONFIG.delivery_destination}")
 print(f"      ISRU return      : {'available where the rock supplies the propellant' if MASTER_CONFIG.calc.use_isru_return_propellant else 'off'}")
-print(f"      Propellants      : {'flown hardware only' if MASTER_CONFIG.calc.operational_propellants_only else 'INCLUDING development / concept'}")
+print(f"      Propellants      : {'INCLUDING concepts' if not MASTER_CONFIG.calc.operational_propellants_only else 'flown and in development' if MASTER_CONFIG.calc.allow_development_hardware else 'flown hardware only'}")
 print(f"      Tank mass        : {'in the rocket equation' if MASTER_CONFIG.calc.model_tank_mass else 'off'}")
 print(f"      Architecture     : {'searched per asteroid' if MASTER_CONFIG.calc.optimise_architecture_per_asteroid else 'fixed by config'}")
 print(f"      NRE amortise     : over {MASTER_CONFIG.calc.nre_amortization_missions} mission(s)")

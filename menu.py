@@ -27,7 +27,7 @@ START_HERE = "_START HERE.vbs"
 # cislunar first, so it is the default: the prices on disk are normally its.
 # verify_docs.py check 17 holds this to the model's list.
 DESTINATIONS = ("cislunar", "lunar_surface", "leo", "mars_surface",
-                "earth_surface", "mars_orbit", "geo", "gto")
+                "earth_surface", "mars_orbit", "geo", "gto", "solar_system")
 
 # The three presets are run_pipeline.py's own.
 RUNS = {"quick": ("--preset", "quick"),

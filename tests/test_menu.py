@@ -103,10 +103,10 @@ def test_the_menu_takes_a_word_and_a_blank_destination(started, answers):
 
 
 def test_a_number_that_is_no_destination_flies_nowhere(started, answers, capsys):
-    answers("2", "9", "", "q")
+    answers("2", "10", "", "q")
     menu.main([])
     assert not started.calls
-    assert "9" in capsys.readouterr().out
+    assert "10" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("typed", [[], ["x"] * 9], ids=["nobody there", "nine wrong answers"])

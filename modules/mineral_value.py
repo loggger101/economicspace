@@ -91,7 +91,7 @@ class MineralValueConfig:
     # moves every price, and so every number downstream: record a repin in
     # versions.md.  The published tags are listed at
     # https://github.com/loggger101/spacevalue/releases
-    price_release: str = "prices-2026-12-02c"
+    price_release: str = "prices-2026-12-02d"
 
     # Where release assets are downloaded from; the tag and the asset name are
     # appended.  Plumbing: change it only to point at a mirror.
@@ -133,7 +133,7 @@ class MineralValueConfig:
     # touched, and Stage 4's stamp check compares the installed table with
     # it.  The record of what each contract changed is spacevalue's
     # CHANGELOG.md; this pipeline's is versions.md > Stage 2 changelog.
-    pipeline_version: str = "1.25.0"
+    pipeline_version: str = "1.26.0"
 
     # ─── DISPLAY ─────────────────────────────────────────────────────────────
     preview_rows:      int = 20   # rows per table in the end-of-run preview
@@ -151,7 +151,8 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 #
 #   DELIVERY_DESTINATIONS    the destination list: run_pipeline.py's
 #                            --destination choices, the dashboard's selector,
-#                            verify_docs check 17
+#                            verify_docs check 17.  Every place the release has a
+#                            table for, and `solar_system`: every hub at once
 #   the judgement tables     verify_stage2.py recomputes every row of the
 #                            installed table through them, which is what says
 #                            the release on disk is what the pinned package
@@ -161,7 +162,7 @@ os.makedirs(CONFIG.output_dir, exist_ok=True)
 #
 # spacevalue's tests/test_consumer_contract.py names every one, so dropping
 # one there is a breaking change it has to declare.
-DELIVERY_DESTINATIONS      = spacevalue.DELIVERY_DESTINATIONS
+DELIVERY_DESTINATIONS      = spacevalue.INSTALLABLE
 MINERAL_REFERENCE          = spacevalue.MINERAL_REFERENCE
 ANNUAL_WORLD_PRODUCTION_KG = spacevalue.ANNUAL_WORLD_PRODUCTION_KG
 annual_market_kg           = spacevalue.annual_market_kg
